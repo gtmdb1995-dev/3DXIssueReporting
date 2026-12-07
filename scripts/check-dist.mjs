@@ -7,12 +7,13 @@ const errors = [];
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((d) => d.isFile())
-  .map((d) => join(d.parentPath ?? d.path, d.name).slice(dist.length));
+  .map((d) => join(d.parentPath, d.name).slice(dist.length));
 if (files.length !== 1 || files[0] !== 'index.html') {
   errors.push(`dist/ must contain only index.html, found: ${files.join(', ')}`);
 }
 
 const html = readFileSync(join(dist, 'index.html'), 'utf8');
+/** @type {[RegExp, string][]} */
 const checks = [
   [/<script[^>]+\bsrc=/i, 'external <script src>'],
   [/<link[^>]+\bhref=/i, 'external <link href>'],
@@ -20,10 +21,9 @@ const checks = [
   [/url\(\s*['"]?(?!data:|#)[^)'"]+/i, 'CSS url() to a non-data resource'],
   [/\bimport\s*\(\s*["'`]/, 'dynamic import() of a chunk'],
   [/serviceWorker\s*\.\s*register/, 'service worker registration'],
-  [/Content-Security-Policy/, null], // must be present, checked below
 ];
 for (const [re, label] of checks) {
-  if (label && re.test(html)) errors.push(`Found ${label} in dist/index.html`);
+  if (re.test(html)) errors.push(`Found ${label} in dist/index.html`);
 }
 if (!/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
   errors.push("Missing CSP meta with connect-src 'none'");

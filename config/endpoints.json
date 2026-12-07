@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "_note": "Placeholders. VERIFY every path against the developer docs of our 3DEXPERIENCE release in the platform spike (CLAUDE.md rule 6).",
+  "endpoints": {
+    "search": { "service": "3dsearch", "method": "POST", "path": "TODO_VERIFY/search", "readOnly": true },
+    "object": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}" },
+    "expand": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}/{relationship}" },
+    "typeInfo": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/types" }
+  }
+}

@@ -3,10 +3,12 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import type { ReadOnlyGateway } from '../../api/gateway';
 import type { AttributeValue, PlatformObject, SchemaResponse } from '../../api/types';
 import { mergeImport, parseBoardsFile, serializeBoards } from '../../config-store/boards';
+import { copyFromLibrary, type LibraryEntry } from '../../config-store/library';
 import { DatasetFileError } from '../../config-store/datasets';
 import {
   allVisualIds,
   autoTitle,
+  checkBoards,
   compileReport,
   computeVisual,
   DatasetError,
@@ -19,6 +21,7 @@ import {
   emptyReport,
   newVisual,
   nextId,
+  OTHER_KEY,
   ROW_ID,
   ROW_TYPE,
   reportHint,
@@ -40,7 +43,8 @@ import { fileSlug } from '../../export';
 import { downloadFile } from '../download';
 import { clone, type Editable } from '../datasets/editable';
 import RelatedPanel from '../RelatedPanel.vue';
-import { persistBoards, persistDatasets, savedBoards, savedDatasets } from '../stores';
+import { persistBoards, persistDatasets, pinnedView, savedBoards, savedDatasets } from '../stores';
+import { teamReports } from '../library';
 import type { OptionContext } from './chart-option';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
@@ -53,6 +57,8 @@ const props = defineProps<{
   today: string;
   /** Offer the demo report (offline mode: it uses the synthetic schema's fields). */
   demo?: boolean;
+  /** Single-visual mode: show only this pinned visual. */
+  single?: { board: string; visual: string } | null;
 }>();
 
 type EditableBoard = Editable<BoardDef>;
@@ -78,7 +84,20 @@ const editor = ref<{ tabId: string; index: number; model: Editable<VisualDef> } 
 const selectedId = ref<string | null>(null);
 
 // ---- datasets and their rows -------------------------------------------------------------
-const datasetById = (id: string) => savedDatasets.value.find((d) => d.id === id);
+// ---- team reports (bundled, read-only) -------------------------------------------------------
+const showDrafts = ref(false);
+const hasDrafts = teamReports.some((e) => e.status === 'draft');
+/** The team report file the open board comes from (null: the user's own board). */
+const libraryFile = ref<string | null>(null);
+const libraryEntry = computed<LibraryEntry | undefined>(() => teamReports.find((e) => e.file === libraryFile.value));
+const teamList = computed(() =>
+  teamReports
+    .filter((e) => e.status === 'active' || showDrafts.value)
+    .map((e) => ({ entry: e, problems: e.error ? [e.error] : checkBoards(e, props.schema) })),
+);
+const importProblems = ref<string[]>([]);
+
+const datasetById = (id: string) => libraryEntry.value?.datasets.find((d) => d.id === id) ?? savedDatasets.value.find((d) => d.id === id);
 function fieldsOf(id: string): readonly FieldInfo[] {
   const run = runs.value.get(id)?.result;
   if (run) return run.fields;
@@ -166,6 +185,9 @@ const dirty = computed(() => {
 });
 
 function open(b: BoardDef, edit = false) {
+  libraryFile.value = null;
+  importProblems.value = [];
+  through.value = null;
   draft.value = clone(b);
   editing.value = edit;
   activeTab.value = b.tabs[0]?.id ?? '';
@@ -180,6 +202,24 @@ function open(b: BoardDef, edit = false) {
 function openDemo() {
   open(demoBoard(props.schema));
   notice.value = 'Demo report opened. It is built only from fields (click Edit, then Build on a visual to see how). Save it to keep it.';
+}
+/** Opens a team report, read-only. */
+function openTeam(entry: LibraryEntry, b: BoardDef) {
+  open(b);
+  libraryFile.value = entry.file;
+  notice.value = `"${b.name}" is a team report (read-only). Use “Copy to my reports” to change it.`;
+}
+function copyTeam() {
+  const entry = libraryEntry.value;
+  const b = draft.value;
+  if (!entry || !b) return;
+  const r = copyFromLibrary({ boards: saved.value, datasets: savedDatasets.value }, entry, b.id);
+  savedDatasets.value = r.datasets;
+  saved.value = r.boards;
+  persistDatasets();
+  const copy = r.boards.find((x) => x.id === r.importedBoards[0]);
+  if (copy) open(copy);
+  persist(`Copied "${b.name}" to your reports. You can change it now.`);
 }
 function newBoard() {
   open(emptyBoard(nextId('board', saved.value.map((b) => b.id))), true);
@@ -221,6 +261,8 @@ async function importFile(event: Event) {
     const first = r.boards.find((b) => b.id === r.importedBoards[0]);
     runs.value = new Map();
     if (first) open(first);
+    importProblems.value = checkBoards(incoming, props.schema, (id) => savedDatasets.value.find((d) => d.id === id));
+    if (importProblems.value.length) notice.value += ` Check found ${importProblems.value.length} problem${importProblems.value.length === 1 ? '' : 's'}:`;
   } catch (err) {
     notice.value = `Could not import: ${err instanceof DatasetFileError ? err.message : String(err)}`;
   } finally {
@@ -373,8 +415,48 @@ function toggleValue(index: number, value: string, on: boolean) {
 function filtersFor(v: VisualDef): ActiveFilter[] {
   const board = current.value?.filters ?? [];
   const c = cross.value;
-  return c && conceptOf(v) === c.concept ? [...board, c] : [...board];
+  const t = through.value;
+  return [
+    ...board,
+    ...(c && conceptOf(v) === c.concept ? [c] : []),
+    ...(t && tab.value?.id === t.tab && conceptOf(v) === t.concept ? [{ field: ROW_ID, values: t.ids }] : []),
+  ];
 }
+
+// ---- drill-through: a click opens another tab, filtered to the objects behind the point ----------
+const through = ref<{ tab: string; from: string; ids: string[]; concept: string; text: string } | null>(null);
+function goBack() {
+  const t = through.value;
+  through.value = null;
+  if (t) activeTab.value = t.from;
+}
+const tabName = (id: string | undefined) => (id ? draft.value?.tabs.find((t) => t.id === id)?.name : undefined);
+
+// ---- single-visual mode (Pin) -------------------------------------------------------------------
+function pin(v: VisualDef) {
+  if (!draft.value) return;
+  pinnedView.value = { board: draft.value.id, visual: v.id };
+  if (!persistBoards()) notice.value = 'Pinned, but it could not be kept here (no storage).';
+}
+function unpin() {
+  pinnedView.value = null;
+  persistBoards();
+}
+/** The visuals shown: all of the tab, or only the pinned one. */
+const shown = computed(() => {
+  const all = ((tab.value?.visuals ?? []) as VisualDef[]).map((v, i) => ({ v, i }));
+  return props.single ? all.filter((x) => x.v.id === props.single?.visual) : all;
+});
+watch(
+  () => props.single,
+  (s) => {
+    const b = s && saved.value.find((x) => x.id === s.board);
+    if (!b) return;
+    open(b);
+    activeTab.value = b.tabs.find((t) => t.visuals.some((v) => v.id === s.visual))?.id ?? activeTab.value;
+  },
+  { immediate: true },
+);
 
 // ---- what each visual shows ----------------------------------------------------------------
 const computed_ = computed(() => {
@@ -438,11 +520,19 @@ function select(stored: VisualDef, point: DrillPoint) {
     const label = run.fields.find((f) => f.id === g.field)?.label ?? g.field;
     cross.value = same
       ? null
-      : { field: g.field, ...(g.bucket ? { bucket: g.bucket } : {}), values: [point.category], sourceVisual: v.id, concept: conceptOf(stored), text: `${label} = ${point.category === EMPTY_KEY ? '(empty)' : point.category}` };
+      : { field: g.field, ...(g.bucket ? { bucket: g.bucket } : {}), values: point.category === OTHER_KEY && data.kind === 'chart' && data.otherKeys ? [...data.otherKeys] : [point.category], sourceVisual: v.id, concept: conceptOf(stored), text: `${label} = ${point.category === EMPTY_KEY ? '(empty)' : point.category}` };
   }
   const rows = drillRows(v, data, run.fields, point, props.today);
   const m = point.measureId ? v.measures.find((x) => x.id === point.measureId) : undefined;
   const parts = [v.title, point.category, point.pivotKey, m && v.measures.length > 1 ? m.label : undefined].filter((x) => x !== undefined);
+  if (stored.drillTo && stored.drillTo !== tab.value?.id && draft.value?.tabs.some((t) => t.id === stored.drillTo)) {
+    through.value = { tab: stored.drillTo, from: tab.value?.id ?? '', ids: [...new Set(rows.map((r) => String(r[ROW_ID])))], concept: conceptOf(stored), text: parts.join(' · ') };
+    activeTab.value = stored.drillTo;
+    cross.value = null;
+    drill.value = null;
+    related.value = null;
+    return;
+  }
   drill.value = { title: parts.join(' · '), rows, fields: run.fields };
   related.value = null;
 }
@@ -470,8 +560,12 @@ function openRow(row: Row) {
 </script>
 
 <template>
-  <div class="boards">
+  <div
+    class="boards"
+    :class="{ single: !!single }"
+  >
     <aside
+      v-if="!single"
       class="panel list"
       aria-label="Saved boards"
     >
@@ -574,21 +668,111 @@ function openRow(row: Row) {
       >
         {{ notice }}
       </p>
+      <ul
+        v-if="importProblems.length"
+        class="problems-list"
+        data-testid="import-problems"
+      >
+        <li
+          v-for="p in importProblems"
+          :key="p"
+        >
+          {{ p }}
+        </li>
+      </ul>
+
+      <section
+        v-if="teamReports.length"
+        class="team"
+        data-testid="team-reports"
+      >
+        <h3>Team reports</h3>
+        <ul class="saved">
+          <template
+            v-for="t in teamList"
+            :key="t.entry.file"
+          >
+            <li
+              v-for="b in t.entry.boards"
+              :key="`${t.entry.file}/${b.id}`"
+              :class="{ active: libraryFile === t.entry.file && draft?.id === b.id }"
+            >
+              <button
+                type="button"
+                class="item"
+                :data-testid="`team-${b.id}`"
+                :title="t.entry.description ?? ''"
+                @click="openTeam(t.entry, b)"
+              >
+                {{ b.name }}
+                <span
+                  v-if="t.entry.status === 'draft'"
+                  class="badge draft"
+                >Draft</span>
+                <span
+                  v-if="t.problems.length"
+                  class="badge bad"
+                  :title="t.problems.join('\n')"
+                >{{ t.problems.length }} problem{{ t.problems.length === 1 ? '' : 's' }}</span>
+                <span class="small muted">{{ t.entry.description }}<template v-if="t.entry.owner"> · {{ t.entry.owner }}</template></span>
+              </button>
+            </li>
+            <li
+              v-if="t.entry.error"
+              class="small"
+              :data-testid="`team-error-${t.entry.file}`"
+            >
+              {{ t.entry.file }} <span class="badge bad">cannot be read</span>
+              <ul class="problems-list">
+                <li>{{ t.entry.error }}</li>
+              </ul>
+            </li>
+          </template>
+        </ul>
+        <label
+          v-if="hasDrafts"
+          class="check small"
+        >
+          <input
+            v-model="showDrafts"
+            type="checkbox"
+            data-testid="show-drafts"
+          >
+          Show drafts
+        </label>
+      </section>
     </aside>
 
     <section
-      v-if="!draft"
+      v-if="!draft && !single"
       class="hint"
     >
       Open a report, or create one: add a visual, then drag fields onto it, as in Power BI.
     </section>
 
     <section
-      v-else
+      v-else-if="draft"
       class="board"
       aria-label="Board"
     >
-      <header class="board-head">
+      <header
+        v-if="single"
+        class="single-head"
+      >
+        <span class="small muted">{{ draft.name }}</span>
+        <button
+          type="button"
+          class="link"
+          data-testid="unpin"
+          @click="unpin"
+        >
+          Show the full report
+        </button>
+      </header>
+      <header
+        v-else
+        class="board-head"
+      >
         <input
           v-if="editing"
           v-model="draft.name"
@@ -604,11 +788,26 @@ function openRow(row: Row) {
           {{ draft.name }}
         </h2>
         <span
-          v-if="dirty"
+          v-if="libraryFile"
+          class="badge"
+          data-testid="team-badge"
+        >Team report · read-only</span>
+        <span
+          v-else-if="dirty"
           class="small muted"
         >{{ isSaved ? 'Unsaved changes' : 'Not saved yet' }}</span>
         <div class="row end">
           <button
+            v-if="libraryFile"
+            type="button"
+            class="primary"
+            data-testid="copy-report"
+            @click="copyTeam"
+          >
+            Copy to my reports
+          </button>
+          <button
+            v-if="!libraryFile"
             type="button"
             class="secondary"
             data-testid="toggle-edit"
@@ -617,6 +816,7 @@ function openRow(row: Row) {
             {{ editing ? 'View' : 'Edit' }}
           </button>
           <button
+            v-if="!libraryFile"
             type="button"
             class="primary"
             data-testid="save-board"
@@ -741,9 +941,23 @@ function openRow(row: Row) {
             @click="cross = null"
           >✕</button>
         </span>
+        <span
+          v-if="through && tab?.id === through.tab"
+          class="chip through"
+          data-testid="drill-through"
+        >
+          Drill-through: {{ through.text }} ({{ through.ids.length }})
+          <button
+            type="button"
+            class="link"
+            data-testid="drill-back"
+            @click="goBack"
+          >← Back</button>
+        </span>
       </div>
 
       <nav
+        v-if="!single"
         class="tabs board-tabs"
         role="tablist"
         aria-label="Board tabs"
@@ -757,7 +971,7 @@ function openRow(row: Row) {
             role="tab"
             :aria-selected="tab?.id === t.id"
             :data-testid="`board-tab-${t.id}`"
-            @click="activeTab = t.id; drill = null; related = null; cross = null"
+            @click="activeTab = t.id; drill = null; related = null; cross = null; through = null"
           >
             {{ t.name }}
           </button>
@@ -831,7 +1045,7 @@ function openRow(row: Row) {
           data-testid="board-grid"
         >
           <VisualCard
-            v-for="(v, i) in tab.visuals as VisualDef[]"
+            v-for="{ v, i } in shown"
             :key="v.id"
             :visual="viewOf(v)"
             :data="computed_.get(v.id)?.data ?? null"
@@ -844,6 +1058,9 @@ function openRow(row: Row) {
             :first="i === 0"
             :last="i === tab.visuals.length - 1"
             :filter-labels="filterLabels"
+            :drill-label="tabName(v.drillTo)"
+            :pinnable="!single && !editing && !libraryFile && isSaved && !dirty"
+            @pin="pin(v)"
             @select="(p: DrillPoint) => select(v, p)"
             @open-row="(r: Row) => openVisualRow(v, r)"
             @edit="editAt(i)"
@@ -860,6 +1077,7 @@ function openRow(row: Row) {
         <ReportPane
           v-if="selectedIndex >= 0"
           v-model:visual="tab.visuals[selectedIndex]!"
+          :tabs="draft.tabs.filter((t) => t.id !== tab!.id)"
           :schema="schema"
           :datasets="savedDatasets"
           :choices="(f: string) => choicesFor(tab!.visuals[selectedIndex] as VisualDef, f)"

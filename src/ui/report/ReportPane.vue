@@ -11,6 +11,9 @@ import {
   emptyReport,
   FILTER_OP_LABELS,
   filterOpsFor,
+  MAX_HIGHLIGHTS,
+  MAX_TOP,
+  TOP_KINDS,
   MAX_REPORT_FILTERS,
   MAX_TABLE_LIMIT,
   modelFieldMap,
@@ -25,6 +28,7 @@ import {
   VISUAL_SIZES,
   type Bucket,
   type DatasetDef,
+  type Level,
   type MeasureOp,
   type ModelField,
   type ReportFilterOp,
@@ -39,6 +43,8 @@ const props = defineProps<{
   datasets: readonly DatasetDef[];
   /** Values a field has in the visual's data, for filter choices. */
   choices: (field: string) => string[];
+  /** The board's other tabs, for drill-through. */
+  tabs?: readonly { id: string; name: string }[];
 }>();
 const v = defineModel<Editable<VisualDef>>('visual', { required: true });
 const emit = defineEmits<{ close: [] }>();
@@ -145,6 +151,11 @@ function setKind(kind: VisualKind) {
   if (kind === v.value.kind) return;
   v.value.size = defaultSize(kind);
   v.value.kind = kind;
+  // Format settings that the new type cannot use.
+  if (!TOP_KINDS.includes(kind)) delete v.value.top;
+  if (kind !== 'kpi') delete v.value.target;
+  if (kind !== 'table') delete v.value.highlights;
+  if (kind === 'kpi' || kind === 'table' || kind === 'pivot') delete v.value.drillTo;
   const s = r();
   if (kind === 'table') {
     if (s.columns.length === 0) s.columns = [...new Set([...s.axis.map((g) => g.field), ...(s.legend ? [s.legend.field] : [])])];
@@ -246,6 +257,68 @@ function toggleFilterValue(index: number, value: string, on: boolean) {
   f.values = on ? [...now, value] : now.filter((x) => x !== value);
   sync();
 }
+// ---- format: Top N, drill-through, KPI target, table highlights --------------------------------
+const canTop = computed(() => TOP_KINDS.includes(v.value.kind));
+function setTop(text: string) {
+  const n = Math.round(Number(text));
+  if (!text.trim() || !Number.isFinite(n) || n < 1) delete v.value.top;
+  else v.value.top = Math.min(MAX_TOP, n);
+}
+function setDrillTo(id: string) {
+  if (id) v.value.drillTo = id;
+  else delete v.value.drillTo;
+}
+function setTarget(key: 'better' | 'warning' | 'critical', text: string) {
+  const t = { ...(v.value.target ?? { better: 'lower' as const }) };
+  if (key === 'better') t.better = text === 'higher' ? 'higher' : 'lower';
+  else {
+    const n = Number(text);
+    const set = text.trim() !== '' && Number.isFinite(n);
+    if (key === 'warning') {
+      if (set) t.warning = n;
+      else delete t.warning;
+    } else if (set) t.critical = n;
+    else delete t.critical;
+  }
+  if (t.warning === undefined && t.critical === undefined && key !== 'better') delete v.value.target;
+  else v.value.target = t;
+}
+const LEVEL_LABELS: Record<Level, string> = { warning: '⚠ Warning', critical: '⛔ Critical' };
+const highlights = computed(() => v.value.highlights ?? []);
+function addHighlight() {
+  const field = tableColumns.value.find((c) => fields.value.get(c)?.dataType === 'date') ?? tableColumns.value[0];
+  if (!field) return;
+  const type = fields.value.get(field)?.dataType ?? 'string';
+  v.value.highlights = [...highlights.value, { field, op: filterOpsFor(type)[0] as ReportFilterOp, level: 'warning' as Level }].slice(0, MAX_HIGHLIGHTS);
+}
+function setHighlight(i: number, key: 'field' | 'op' | 'value' | 'level', text: string) {
+  const list = [...highlights.value];
+  const old = list[i];
+  if (!old) return;
+  const h = { ...old };
+  if (key === 'field') {
+    h.field = text;
+    h.op = filterOpsFor(fields.value.get(text)?.dataType ?? 'string')[0] as ReportFilterOp;
+    delete h.values;
+    delete h.value;
+  } else if (key === 'op') {
+    h.op = text as ReportFilterOp;
+    delete h.values;
+    delete h.value;
+  } else if (key === 'level') h.level = text as Level;
+  else if (h.op === 'in' || h.op === 'notIn') h.values = text ? [text] : [];
+  else h.value = text;
+  list[i] = h;
+  v.value.highlights = list;
+}
+function removeHighlight(i: number) {
+  const list = highlights.value.filter((_, j) => j !== i);
+  if (list.length) v.value.highlights = list;
+  else delete v.value.highlights;
+}
+/** Fields a highlight can use: the columns, then every other field of the root. */
+const highlightFields = computed(() => [...new Set([...tableColumns.value, ...[...fields.value.values()].filter((f) => f.path.length === 0).map((f) => f.id)])]);
+
 function filterChoices(field: string): string[] {
   const f = fields.value.get(field);
   const seen = props.choices(field);
@@ -578,6 +651,167 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         >
           Drag a field here to filter
         </p>
+      </section>
+
+      <section
+        class="well format"
+        data-testid="format"
+      >
+        <div class="well-head">
+          <strong>Format</strong>
+        </div>
+        <label
+          v-if="canTop"
+          class="pane-label"
+        >Show top
+          <input
+            :value="v.top ?? ''"
+            type="number"
+            min="1"
+            :max="MAX_TOP"
+            placeholder="all"
+            data-testid="format-top"
+            @change="setTop(($event.target as HTMLInputElement).value)"
+          >
+          <span class="small muted">categories, the rest as "Other"</span>
+        </label>
+        <template v-if="v.kind === 'kpi'">
+          <label class="pane-label">Target: better is
+            <select
+              :value="v.target?.better ?? 'lower'"
+              data-testid="target-better"
+              @change="setTarget('better', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="lower">lower</option>
+              <option value="higher">higher</option>
+            </select>
+          </label>
+          <label class="pane-label">⚠ Warning at
+            <input
+              :value="v.target?.warning ?? ''"
+              type="number"
+              data-testid="target-warning"
+              @change="setTarget('warning', ($event.target as HTMLInputElement).value)"
+            >
+          </label>
+          <label class="pane-label">⛔ Critical at
+            <input
+              :value="v.target?.critical ?? ''"
+              type="number"
+              data-testid="target-critical"
+              @change="setTarget('critical', ($event.target as HTMLInputElement).value)"
+            >
+          </label>
+        </template>
+        <template v-if="v.kind === 'table'">
+          <div
+            v-for="(h, i) in highlights"
+            :key="i"
+            class="slot filter-slot"
+            :data-testid="`highlight-${i}`"
+          >
+            <select
+              :value="h.field"
+              aria-label="Highlight field"
+              @change="setHighlight(i, 'field', ($event.target as HTMLSelectElement).value)"
+            >
+              <option
+                v-for="c in highlightFields"
+                :key="c"
+                :value="c"
+              >
+                {{ label(c) }}
+              </option>
+            </select>
+            <select
+              :value="h.op"
+              aria-label="Highlight condition"
+              :data-testid="`highlight-op-${i}`"
+              @change="setHighlight(i, 'op', ($event.target as HTMLSelectElement).value)"
+            >
+              <option
+                v-for="op in filterOpsFor(fields.get(h.field)?.dataType ?? 'string')"
+                :key="op"
+                :value="op"
+              >
+                {{ FILTER_OP_LABELS[op] }}
+              </option>
+            </select>
+            <select
+              v-if="h.op === 'in' || h.op === 'notIn'"
+              :value="h.values?.[0] ?? ''"
+              aria-label="Highlight value"
+              :data-testid="`highlight-value-${i}`"
+              @change="setHighlight(i, 'value', ($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">
+                (pick)
+              </option>
+              <option
+                v-for="c in filterChoices(h.field)"
+                :key="c"
+                :value="c"
+              >
+                {{ c }}
+              </option>
+            </select>
+            <input
+              v-else-if="['before', 'after', 'gt', 'lt'].includes(h.op)"
+              :value="h.value ?? ''"
+              :type="h.op === 'gt' || h.op === 'lt' ? 'number' : 'date'"
+              aria-label="Highlight value"
+              @change="setHighlight(i, 'value', ($event.target as HTMLInputElement).value)"
+            >
+            <select
+              :value="h.level"
+              aria-label="Highlight level"
+              :data-testid="`highlight-level-${i}`"
+              @change="setHighlight(i, 'level', ($event.target as HTMLSelectElement).value)"
+            >
+              <option
+                v-for="(text, l) in LEVEL_LABELS"
+                :key="l"
+                :value="l"
+              >
+                {{ text }}
+              </option>
+            </select>
+            <button
+              type="button"
+              class="link"
+              aria-label="Remove highlight"
+              @click="removeHighlight(i)"
+            >
+              ✕
+            </button>
+          </div>
+          <button
+            v-if="highlights.length < MAX_HIGHLIGHTS && tableColumns.length"
+            type="button"
+            class="link"
+            data-testid="add-highlight"
+            @click="addHighlight"
+          >
+            + Highlight cells
+          </button>
+        </template>
+        <label
+          v-if="tabs?.length && v.kind !== 'kpi' && v.kind !== 'table' && v.kind !== 'pivot'"
+          class="pane-label"
+        >Click opens
+          <select
+            :value="v.drillTo ?? ''"
+            data-testid="format-drill"
+            @change="setDrillTo(($event.target as HTMLSelectElement).value)"
+          >
+            <option value="">(filter this tab)</option>
+            <option
+              v-for="t in tabs"
+              :key="t.id"
+              :value="t.id"
+            >tab "{{ t.name }}" (drill-through)</option>
+          </select>
+        </label>
       </section>
 
       <label class="pane-label">Size

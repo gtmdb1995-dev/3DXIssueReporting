@@ -111,3 +111,20 @@ describe('checkBoards gives readable problems', () => {
     expect(didYouMean('Ownr', ['state', 'owner'])).toBe('owner');
   });
 });
+
+describe('single-visual mode is kept with the boards', () => {
+  it('saves and loads the pin in the same setting, and ignores a broken one', async () => {
+    const { loadPinnedView, loadSavedBoards, saveBoards, BOARDS_STORAGE_KEY } = await import('../../src/config-store/boards');
+    const store = new Map<string, string>();
+    const storage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) };
+    const b = board([visual('v1', {})]);
+    expect(saveBoards([b], storage, { board: 'b', visual: 'v1' })).toBe(true);
+    expect([...store.keys()]).toEqual([BOARDS_STORAGE_KEY]);
+    expect(loadPinnedView(storage)).toEqual({ board: 'b', visual: 'v1' });
+    expect(loadSavedBoards(storage).map((x) => x.id)).toEqual(['b']);
+    saveBoards([b], storage);
+    expect(loadPinnedView(storage)).toBeNull();
+    store.set(BOARDS_STORAGE_KEY, '{"view":{"board":1}}');
+    expect(loadPinnedView(storage)).toBeNull();
+  });
+});

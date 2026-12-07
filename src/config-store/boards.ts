@@ -290,9 +290,25 @@ export function loadSavedBoards(storage: Pick<Storage, 'getItem'> | undefined = 
   }
 }
 
-export function saveBoards(boards: readonly BoardDef[], storage: Pick<Storage, 'setItem'> | undefined = safeStorage()): boolean {
+/** Single-visual mode: the one visual this widget shows (kept with the boards, in the same setting). */
+export interface PinnedView {
+  readonly board: string;
+  readonly visual: string;
+}
+
+export function loadPinnedView(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): PinnedView | null {
   try {
-    storage?.setItem(BOARDS_STORAGE_KEY, JSON.stringify({ schemaVersion: 1, kind: BOARD_FILE_KIND, boards, datasets: [] }));
+    const raw: unknown = JSON.parse(storage?.getItem(BOARDS_STORAGE_KEY) ?? 'null');
+    const view = isObj(raw) ? raw.view : undefined;
+    return isObj(view) && typeof view.board === 'string' && typeof view.visual === 'string' ? { board: view.board, visual: view.visual } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveBoards(boards: readonly BoardDef[], storage: Pick<Storage, 'setItem'> | undefined = safeStorage(), view: PinnedView | null = null): boolean {
+  try {
+    storage?.setItem(BOARDS_STORAGE_KEY, JSON.stringify({ schemaVersion: 1, kind: BOARD_FILE_KIND, boards, datasets: [], ...(view ? { view } : {}) }));
     return storage !== undefined;
   } catch {
     return false;

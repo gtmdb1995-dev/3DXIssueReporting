@@ -22,6 +22,10 @@ const props = defineProps<{
   last: boolean;
   /** Label of the field the board filters by, for the "filtered by" note. */
   filterLabels: ReadonlyMap<string, string>;
+  /** Name of the tab a click opens (drill-through). */
+  drillLabel?: string;
+  /** Offer "Pin" (show only this visual). */
+  pinnable?: boolean;
 }>();
 const emit = defineEmits<{
   select: [point: DrillPoint];
@@ -29,7 +33,14 @@ const emit = defineEmits<{
   edit: [];
   remove: [];
   move: [step: -1 | 1];
+  pin: [];
 }>();
+const STATUS: Record<'good' | 'warning' | 'critical', { icon: string; word: string }> = {
+  good: { icon: '✓', word: 'On target' },
+  warning: { icon: '⚠', word: 'Warning' },
+  critical: { icon: '⛔', word: 'Critical' },
+};
+const LEVEL_ICON = { warning: '⚠', critical: '⛔' } as const;
 
 const chartView = ref<InstanceType<typeof ChartView> | null>(null);
 const label = (id: string) => props.filterLabels.get(id) ?? props.fields.find((f) => f.id === id)?.label ?? id;
@@ -146,6 +157,16 @@ function pickSeries(category: string, seriesId: string | undefined) {
         >
           PNG
         </button>
+        <button
+          v-if="pinnable"
+          type="button"
+          class="link"
+          data-testid="pin-visual"
+          title="Show only this visual in this widget (to build a dashboard from several small widgets)"
+          @click="emit('pin')"
+        >
+          Pin
+        </button>
       </div>
     </header>
 
@@ -177,6 +198,7 @@ function pickSeries(category: string, seriesId: string | undefined) {
         v-if="kpi"
         type="button"
         class="kpi"
+        :class="kpi.status ? `status-${kpi.status}` : ''"
         data-testid="kpi"
         :title="`Show the ${kpi.label.toLowerCase()} rows`"
         @click="emit('select', { measureId: visual.measures[0]?.id })"
@@ -186,6 +208,11 @@ function pickSeries(category: string, seriesId: string | undefined) {
           data-testid="kpi-value"
         >{{ formatValue(kpi.value) || '0' }}</span>
         <span class="label">{{ kpi.label }}</span>
+        <span
+          v-if="kpi.status"
+          class="status"
+          data-testid="kpi-status"
+        >{{ STATUS[kpi.status].icon }} {{ STATUS[kpi.status].word }}</span>
       </button>
 
       <template v-else-if="chart">
@@ -277,8 +304,14 @@ function pickSeries(category: string, seriesId: string | undefined) {
               <td
                 v-for="(v, j) in r"
                 :key="j"
-                :class="{ num: columnTypes[j] === 'number' }"
+                :class="[{ num: columnTypes[j] === 'number' }, tableLines.levels?.[i]?.[j] ? `lvl-${tableLines.levels[i]![j]}` : '']"
               >
+                <span
+                  v-if="tableLines.levels?.[i]?.[j]"
+                  class="lvl-icon"
+                  :title="tableLines.levels[i]![j]!"
+                  data-testid="cell-level"
+                >{{ LEVEL_ICON[tableLines.levels[i]![j]!] }}</span>
                 {{ formatValue(v) }}
               </td>
             </tr>
@@ -310,6 +343,13 @@ function pickSeries(category: string, seriesId: string | undefined) {
         class="small muted note"
       >
         {{ note }}
+      </p>
+      <p
+        v-if="drillLabel && !editing"
+        class="small muted note"
+        data-testid="drill-note"
+      >
+        Click a {{ chart?.chart === 'donut' ? 'slice' : 'bar' }} to open "{{ drillLabel }}" with those objects.
       </p>
     </template>
   </article>

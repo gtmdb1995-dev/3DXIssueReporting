@@ -10,6 +10,7 @@ import RequestInspector from './RequestInspector.vue';
 import ResultsTable from './ResultsTable.vue';
 import BoardsView from './boards/BoardsView.vue';
 import DatasetsView from './datasets/DatasetsView.vue';
+import { pinnedView, savedBoards } from './stores';
 
 const props = defineProps<{
   gateway: ReadOnlyGateway;
@@ -28,6 +29,12 @@ const selected = shallowRef<PlatformObject | null>(null);
 const busy = ref(false);
 const tab = ref<'boards' | 'datasets' | 'explore'>('boards');
 const error = ref('');
+
+/** Single-visual mode: a pinned visual that still exists in a saved report. */
+const single = computed(() => {
+  const p = pinnedView.value;
+  return p && savedBoards.value.some((b) => b.id === p.board && b.tabs.some((t) => t.visuals.some((v) => v.id === p.visual))) ? p : null;
+});
 
 const columns = computed<AttributeDef[]>(() => {
   const spec = lastSpec.value;
@@ -97,7 +104,7 @@ async function run(spec: QuerySpec) {
     </p>
 
     <nav
-      v-if="schema"
+      v-if="schema && !single"
       class="tabs"
       role="tablist"
       aria-label="Views"
@@ -132,7 +139,8 @@ async function run(spec: QuerySpec) {
     </nav>
 
     <BoardsView
-      v-if="schema && tab === 'boards'"
+      v-if="schema && (tab === 'boards' || single)"
+      :single="single"
       :gateway="gateway"
       :schema="schema"
       :today="asOf"
@@ -140,14 +148,14 @@ async function run(spec: QuerySpec) {
     />
 
     <DatasetsView
-      v-if="schema && tab === 'datasets'"
+      v-if="schema && !single && tab === 'datasets'"
       :gateway="gateway"
       :schema="schema"
       :today="asOf"
     />
 
     <main
-      v-if="schema && tab === 'explore'"
+      v-if="schema && !single && tab === 'explore'"
       class="layout"
     >
       <QueryPanel
@@ -355,6 +363,29 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; }
 .kpi .value { font-size: 40px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .kpi .label { color: var(--mute); font-size: 14px; }
 .kpi:hover .value { color: var(--accent); }
+/* Status (KPI target, table highlights): always an icon and a word or title, never colour alone. */
+.kpi { border-left: 4px solid transparent; padding-left: 8px; }
+.kpi.status-good { border-left-color: #0b7a28; }
+.kpi.status-warning { border-left-color: #b26b00; }
+.kpi.status-critical { border-left-color: #c62828; }
+.kpi .status { font-size: 13px; font-weight: 600; }
+.kpi.status-good .status { color: #0b7a28; }
+.kpi.status-warning .status { color: #8a5300; }
+.kpi.status-critical .status { color: #b71c1c; }
+td.lvl-warning { background: #fff4e0; }
+td.lvl-critical { background: #fde7e7; }
+.lvl-icon { margin-right: 4px; }
+.format .pane-label input[type='number'] { width: 6em; }
+.team { margin-top: 12px; border-top: 1px solid var(--rule); padding-top: 8px; }
+.team h3 { font-size: 13px; margin: 0 0 4px; }
+.badge { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); margin-left: 4px; }
+.badge.draft { background: #fff4e0; }
+.badge.bad { background: #fde7e7; }
+.problems-list { margin: 4px 0; padding-left: 18px; font-size: 12px; color: #b71c1c; }
+.chip.through { background: var(--accent-soft); }
+.single-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
+.single .board-grid { grid-template-columns: 1fr; }
+.single .visual { grid-column: 1 / -1; }
 .data-list summary { cursor: pointer; font-size: 13px; color: var(--mute); }
 .data-list .scroll { max-height: 220px; }
 .data-list th[scope='row'] { position: static; background: none; }

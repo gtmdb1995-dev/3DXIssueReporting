@@ -6,8 +6,9 @@ import { mergeImport, parseBoardsFile, serializeBoards } from '../../config-stor
 import { DatasetFileError } from '../../config-store/datasets';
 import {
   allVisualIds,
+  autoTitle,
+  compileReport,
   computeVisual,
-  datasetsOf,
   DatasetError,
   describeBoard,
   describeDataset,
@@ -15,15 +16,19 @@ import {
   drillRows,
   emptyBoard,
   EMPTY_KEY,
+  emptyReport,
   newVisual,
   nextId,
   ROW_ID,
   ROW_TYPE,
+  reportHint,
   rowTable,
   runDataset,
   valuesOf,
   type ActiveFilter,
   type BoardDef,
+  type CompiledReport,
+  type DatasetDef,
   type DatasetResult,
   type DrillPoint,
   type FieldInfo,
@@ -39,6 +44,7 @@ import { persistBoards, persistDatasets, savedBoards, savedDatasets } from '../s
 import type { OptionContext } from './chart-option';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
+import ReportPane from '../report/ReportPane.vue';
 
 const props = defineProps<{ gateway: ReadOnlyGateway; schema: SchemaResponse; today: string }>();
 
@@ -61,6 +67,8 @@ const cross = ref<(ActiveFilter & { text: string; concept: string }) | null>(nul
 const drill = shallowRef<{ title: string; rows: Row[]; fields: readonly FieldInfo[] } | null>(null);
 const related = shallowRef<PlatformObject | null>(null);
 const editor = ref<{ tabId: string; index: number; model: Editable<VisualDef> } | null>(null);
+/** The report visual being built in the side pane. */
+const selectedId = ref<string | null>(null);
 
 // ---- datasets and their rows -------------------------------------------------------------
 const datasetById = (id: string) => savedDatasets.value.find((d) => d.id === id);
@@ -72,27 +80,73 @@ function fieldsOf(id: string): readonly FieldInfo[] {
 }
 const fieldsOrNone = (id: string) => (datasetById(id) ? fieldsOf(id) : undefined);
 
+/** Report visuals (built from wells) compiled to the dataset they run and the visual they show. */
+const compiledReports = computed(() => {
+  const out = new Map<string, CompiledReport>();
+  for (const t of draft.value?.tabs ?? []) {
+    for (const v of t.visuals as VisualDef[]) if (v.report) out.set(v.id, compileReport(clone(v) as VisualDef, props.schema, datasetById));
+  }
+  return out;
+});
+/** What a visual's rows come from: a saved dataset, or the query its wells make (shared when equal). */
+function sourceOf(v: VisualDef): { key: string; def?: DatasetDef; missing: string } {
+  if (!v.report) return { key: v.dataset, missing: `Dataset "${v.dataset}" not found. Import it in the Datasets tab.`, ...(datasetById(v.dataset) ? { def: datasetById(v.dataset) as DatasetDef } : {}) };
+  const c = compiledReports.value.get(v.id);
+  const def = c?.dataset;
+  return def ? { key: `report:${JSON.stringify(def)}`, def, missing: '' } : { key: `report-missing:${v.id}`, missing: c?.problems.join(' · ') ?? 'Not found' };
+}
+const viewOf = (v: VisualDef): VisualDef => (v.report ? (compiledReports.value.get(v.id)?.visual ?? v) : v);
+function fieldsFor(v: VisualDef): readonly FieldInfo[] {
+  const s = sourceOf(v);
+  const run = runs.value.get(s.key)?.result;
+  if (run) return run.fields;
+  return s.def ? describeDataset(s.def, props.schema).fields : [];
+}
+const resultOf = (v: VisualDef) => runs.value.get(sourceOf(v).key)?.result;
+const conceptOf = (v: VisualDef) => sourceOf(v).def?.concept ?? '';
+const allVisuals = computed(() => (draft.value?.tabs ?? []).flatMap((t) => t.visuals as VisualDef[]));
+
+let again = false;
 async function runDatasets(force = false) {
   const b = draft.value;
   if (!b) return;
+  if (running.value) {
+    again = true;
+    return;
+  }
   running.value = true;
-  const ids = datasetsOf(b as BoardDef).filter((id) => force || !runs.value.get(id)?.result);
-  for (const id of ids) {
-    const def = datasetById(id);
+  const sources = new Map<string, { def?: DatasetDef; missing: string }>();
+  for (const v of allVisuals.value) {
+    const s = sourceOf(v);
+    if (!sources.has(s.key)) sources.set(s.key, s);
+  }
+  for (const [key, s] of sources) {
+    if (!force && runs.value.get(key)?.result) continue;
     const next = new Map(runs.value);
-    if (!def) {
-      next.set(id, { error: `Dataset "${id}" not found. Import it in the Datasets tab.` });
+    if (!s.def) {
+      next.set(key, { error: s.missing });
     } else {
       try {
-        next.set(id, { result: await runDataset(props.gateway, props.schema, def, { today: props.today, allAttributes: true }) });
+        next.set(key, { result: await runDataset(props.gateway, props.schema, s.def, { today: props.today, allAttributes: true }) });
       } catch (err) {
-        next.set(id, { error: err instanceof DatasetError ? err.problems.join(' · ') : String(err) });
+        next.set(key, { error: err instanceof DatasetError ? err.problems.join(' · ') : String(err) });
       }
     }
     runs.value = next;
   }
+  // Forget results no visual uses any more (e.g. after changing a visual's fields).
+  const inUse = new Set(allVisuals.value.map((v) => sourceOf(v).key));
+  if ([...runs.value.keys()].some((k) => !inUse.has(k))) runs.value = new Map([...runs.value].filter(([k]) => inUse.has(k)));
   running.value = false;
+  if (again) {
+    again = false;
+    void runDatasets();
+  }
 }
+watch(
+  () => allVisuals.value.map((v) => sourceOf(v).key).join('\n'),
+  () => void runDatasets(),
+);
 
 // ---- open, save, import, export ----------------------------------------------------------
 const saved = savedBoards;
@@ -112,6 +166,7 @@ function open(b: BoardDef, edit = false) {
   drill.value = null;
   related.value = null;
   editor.value = null;
+  selectedId.value = null;
   void runDatasets();
 }
 function newBoard() {
@@ -178,11 +233,55 @@ function removeTab(id: string) {
 }
 
 // ---- visuals --------------------------------------------------------------------------------
+/** A new report visual on the same object type as the last one on this tab, ready to build. */
 function addVisual() {
+  const b = draft.value;
+  const t = tab.value;
+  if (!b || !t) return;
+  const last = [...(t.visuals as VisualDef[])].reverse().find((x) => x.report);
+  const concept = last ? last.report?.concept : props.schema.concepts[0]?.name;
+  const v: VisualDef = {
+    id: nextId('v', allVisualIds(b as BoardDef)),
+    title: '',
+    kind: 'bar',
+    dataset: last && !last.report?.concept ? last.dataset : '',
+    groupBy: [],
+    measures: [],
+    columns: [],
+    size: 'l',
+    report: { ...emptyReport(concept), values: [{ id: 'm1', op: 'count' }] },
+  };
+  const c = compileReport(v, props.schema, datasetById);
+  t.visuals.push(clone({ ...c.visual, title: autoTitle(c.visual, props.schema, datasetById) }));
+  selectedId.value = v.id;
+  editor.value = null;
+}
+const selectedIndex = computed(() => (editing.value && selectedId.value ? (tab.value?.visuals.findIndex((x) => x.id === selectedId.value) ?? -1) : -1));
+function editAt(index: number) {
+  const v = tab.value?.visuals[index];
+  if (!v) return;
+  if (v.report) {
+    selectedId.value = v.id;
+    editor.value = null;
+  } else {
+    selectedId.value = null;
+    editVisual(index);
+  }
+}
+function removeAt(index: number) {
+  const list = tab.value?.visuals;
+  const v = list?.[index];
+  if (!list || !v) return;
+  if (v.id === selectedId.value) selectedId.value = null;
+  list.splice(index, 1);
+}
+/** Classic visual on a saved dataset (the M5 editor). */
+function addClassicVisual() {
   const b = draft.value;
   const t = tab.value;
   const ds = savedDatasets.value[0];
   if (!b || !t || !ds) return;
+  selectedId.value = null;
   const v = newVisual(nextId('v', allVisualIds(b as BoardDef)), 'bar', ds.id, fieldsOf(ds.id));
   editor.value = { tabId: t.id, index: -1, model: clone(v) };
 }
@@ -233,7 +332,7 @@ watch(
 // ---- board filters and cross-filter -------------------------------------------------------
 const allFields = computed(() => {
   const out = new Map<string, FieldInfo>();
-  for (const id of draft.value ? datasetsOf(draft.value as BoardDef) : []) for (const f of fieldsOf(id)) if (!out.has(f.id)) out.set(f.id, f);
+  for (const v of allVisuals.value) for (const f of fieldsFor(v)) if (!out.has(f.id)) out.set(f.id, f);
   return out;
 });
 const filterLabels = computed(() => new Map((draft.value?.filters ?? []).map((f) => [f.field, f.label])));
@@ -243,6 +342,11 @@ function addFilter() {
   if (!f || !draft.value) return;
   draft.value.filters.push({ field: f.id, label: f.label, values: [], ...(f.dataType === 'date' ? { bucket: 'month' as const } : {}) });
   newFilterField.value = '';
+}
+/** Values of a field in one visual's rows (for its own filters). */
+function choicesFor(v: VisualDef, field: string): string[] {
+  const run = resultOf(v);
+  return run ? valuesOf(field, [run]) : [];
 }
 function choices(field: string, bucket?: 'day' | 'week' | 'month' | 'quarter' | 'year'): string[] {
   const sets = [...runs.value.values()].flatMap((r) => (r.result ? [r.result] : []));
@@ -257,16 +361,27 @@ function toggleValue(index: number, value: string, on: boolean) {
 function filtersFor(v: VisualDef): ActiveFilter[] {
   const board = current.value?.filters ?? [];
   const c = cross.value;
-  return c && datasetById(v.dataset)?.concept === c.concept ? [...board, c] : [...board];
+  return c && conceptOf(v) === c.concept ? [...board, c] : [...board];
 }
 
 // ---- what each visual shows ----------------------------------------------------------------
 const computed_ = computed(() => {
-  const out = new Map<string, { data: VisualData | null; error: string }>();
+  const out = new Map<string, { data: VisualData | null; error: string; hint?: string }>();
   const t = tab.value;
   if (!t) return out;
-  for (const v of t.visuals as VisualDef[]) {
-    const run = runs.value.get(v.dataset);
+  for (const stored of t.visuals as VisualDef[]) {
+    const v = viewOf(stored);
+    const problems = stored.report ? (compiledReports.value.get(stored.id)?.problems ?? []) : [];
+    if (problems.length) {
+      out.set(v.id, { data: null, error: problems.join(' · ') });
+      continue;
+    }
+    const hint = reportHint(stored);
+    if (hint) {
+      out.set(v.id, { data: null, error: '', hint });
+      continue;
+    }
+    const run = runs.value.get(sourceOf(stored).key);
     if (!run) {
       out.set(v.id, { data: null, error: '' });
       continue;
@@ -289,8 +404,9 @@ const computed_ = computed(() => {
   }
   return out;
 });
-function contextOf(v: VisualDef): OptionContext {
-  const f = fieldsOf(v.dataset);
+function contextOf(stored: VisualDef): OptionContext {
+  const v = viewOf(stored);
+  const f = fieldsFor(stored);
   const values = (id: string | undefined) => f.find((x) => x.id === id)?.values;
   const cat = values(v.groupBy[0]?.field);
   const ser = values(v.pivot?.field);
@@ -298,10 +414,11 @@ function contextOf(v: VisualDef): OptionContext {
 }
 
 /** Click on a chart point: filter the other visuals by that category and show the rows behind it. */
-function select(v: VisualDef, point: DrillPoint) {
+function select(stored: VisualDef, point: DrillPoint) {
+  const v = viewOf(stored);
   const entry = computed_.value.get(v.id);
   const data = entry?.data;
-  const run = runs.value.get(v.dataset)?.result;
+  const run = resultOf(stored);
   if (!data || !run) return;
   const g = v.groupBy[0];
   if (point.category !== undefined && g && v.kind !== 'table') {
@@ -309,7 +426,7 @@ function select(v: VisualDef, point: DrillPoint) {
     const label = run.fields.find((f) => f.id === g.field)?.label ?? g.field;
     cross.value = same
       ? null
-      : { field: g.field, ...(g.bucket ? { bucket: g.bucket } : {}), values: [point.category], sourceVisual: v.id, concept: datasetById(v.dataset)?.concept ?? '', text: `${label} = ${point.category === EMPTY_KEY ? '(empty)' : point.category}` };
+      : { field: g.field, ...(g.bucket ? { bucket: g.bucket } : {}), values: [point.category], sourceVisual: v.id, concept: conceptOf(stored), text: `${label} = ${point.category === EMPTY_KEY ? '(empty)' : point.category}` };
   }
   const rows = drillRows(v, data, run.fields, point, props.today);
   const m = point.measureId ? v.measures.find((x) => x.id === point.measureId) : undefined;
@@ -326,7 +443,7 @@ const drillTable = computed(() => {
 });
 /** A row clicked in a table visual: show it with its related objects. */
 function openVisualRow(v: VisualDef, row: Row) {
-  const fields = runs.value.get(v.dataset)?.result?.fields ?? [];
+  const fields = resultOf(v)?.fields ?? [];
   drill.value = { title: `${v.title} · ${String(row.name ?? '')}`, rows: [row], fields };
   openRow(row);
 }
@@ -351,7 +468,6 @@ function openRow(row: Row) {
           type="button"
           class="primary"
           data-testid="new-board"
-          :disabled="savedDatasets.length === 0"
           @click="newBoard"
         >
           New board
@@ -372,12 +488,6 @@ function openRow(row: Row) {
           @change="importFile"
         >
       </div>
-      <p
-        v-if="savedDatasets.length === 0"
-        class="small muted"
-      >
-        A board shows datasets. Create or import datasets in the Datasets tab first, or import a board file (it brings its datasets).
-      </p>
       <ul
         class="saved"
         data-testid="board-list"
@@ -449,7 +559,7 @@ function openRow(row: Row) {
       v-if="!draft"
       class="hint"
     >
-      Open a board, or create one: add tabs, then KPI tiles, charts and tables that show your datasets.
+      Open a report, or create one: add a visual, then drag fields onto it, as in Power BI.
     </section>
 
     <section
@@ -481,7 +591,7 @@ function openRow(row: Row) {
             type="button"
             class="secondary"
             data-testid="toggle-edit"
-            @click="editing = !editing; editor = null"
+            @click="editing = !editing; editor = null; selectedId = null"
           >
             {{ editing ? 'View' : 'Edit' }}
           </button>
@@ -669,6 +779,15 @@ function openRow(row: Row) {
         >
           Add visual
         </button>
+        <button
+          v-if="savedDatasets.length"
+          type="button"
+          class="link"
+          data-testid="add-classic-visual"
+          @click="addClassicVisual"
+        >
+          Classic visual from a dataset
+        </button>
       </div>
 
       <VisualEditor
@@ -683,33 +802,48 @@ function openRow(row: Row) {
 
       <div
         v-if="tab"
-        class="grid"
-        data-testid="board-grid"
+        class="board-body"
+        :class="{ 'with-pane': selectedIndex >= 0 }"
       >
-        <VisualCard
-          v-for="(v, i) in tab.visuals as VisualDef[]"
-          :key="v.id"
-          :visual="v"
-          :data="computed_.get(v.id)?.data ?? null"
-          :error="computed_.get(v.id)?.error ?? ''"
-          :fields="fieldsOf(v.dataset)"
-          :context="contextOf(v)"
-          :editing="editing"
-          :first="i === 0"
-          :last="i === tab.visuals.length - 1"
-          :filter-labels="filterLabels"
-          @select="(p: DrillPoint) => select(v, p)"
-          @open-row="(r: Row) => openVisualRow(v, r)"
-          @edit="editVisual(i)"
-          @remove="tab.visuals.splice(i, 1)"
-          @move="(s: -1 | 1) => moveVisual(i, s)"
-        />
-        <p
-          v-if="tab.visuals.length === 0"
-          class="hint wide"
+        <div
+          class="grid"
+          data-testid="board-grid"
         >
-          {{ editing ? 'This tab is empty. Use “Add visual”.' : 'This tab is empty. Click Edit to add visuals.' }}
-        </p>
+          <VisualCard
+            v-for="(v, i) in tab.visuals as VisualDef[]"
+            :key="v.id"
+            :visual="viewOf(v)"
+            :data="computed_.get(v.id)?.data ?? null"
+            :error="computed_.get(v.id)?.error ?? ''"
+            :hint="computed_.get(v.id)?.hint ?? ''"
+            :selected="v.id === selectedId && editing"
+            :fields="fieldsFor(v)"
+            :context="contextOf(v)"
+            :editing="editing"
+            :first="i === 0"
+            :last="i === tab.visuals.length - 1"
+            :filter-labels="filterLabels"
+            @select="(p: DrillPoint) => select(v, p)"
+            @open-row="(r: Row) => openVisualRow(v, r)"
+            @edit="editAt(i)"
+            @remove="removeAt(i)"
+            @move="(s: -1 | 1) => moveVisual(i, s)"
+          />
+          <p
+            v-if="tab.visuals.length === 0"
+            class="hint wide"
+          >
+            {{ editing ? 'This tab is empty. Use “Add visual”.' : 'This tab is empty. Click Edit to add visuals.' }}
+          </p>
+        </div>
+        <ReportPane
+          v-if="selectedIndex >= 0"
+          v-model:visual="tab.visuals[selectedIndex]!"
+          :schema="schema"
+          :datasets="savedDatasets"
+          :choices="(f: string) => choicesFor(tab!.visuals[selectedIndex] as VisualDef, f)"
+          @close="selectedId = null"
+        />
       </div>
 
       <section

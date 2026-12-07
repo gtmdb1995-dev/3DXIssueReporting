@@ -10,11 +10,32 @@ The Insight Widget shows reports on Issues and Change Actions. You build every r
 2. A **visual** shows a dataset: a number, a chart or a table.
 3. A **board** holds visuals on one or more tabs, with filters for the whole board.
 
-The widget has three tabs: **Boards**, **Datasets** and **Explore**. At the bottom, the **Request inspector** lists every call the widget made, so you can always check that it only reads.
+The widget has three tabs: **Reports**, **Datasets (advanced)** and **Explore**. At the bottom, the **Request inspector** lists every call the widget made, so you can always check that it only reads.
 
-## Datasets
+## Reports: drag fields, like in Power BI
 
-Open **Datasets** and click **New dataset**. A dataset is built in five steps.
+Open **Reports**, click **New board**, then **Add visual**. A pane opens on the right:
+
+- **Visual**: the type (KPI, Bar, Stacked, Line, Donut, Table, Matrix) and boxes for fields:
+  - *X-axis* (or *Rows*, *Slices*): what the bars or rows are, e.g. Maturity State. Dates are grouped by month; change it to day, week, quarter or year.
+  - *Values*: what is counted. It starts as **Count of Issue**. A number field dropped here is summed (change it to average, lowest or highest); another field is counted (each different value once).
+  - *Legend* / *Stack by* / *One line per*: split each bar or line, e.g. by Priority.
+  - *Filters on this visual*: e.g. *Maturity State is not one of Closed*, *Due Date is before today*.
+  - *Columns* (Table): the columns, plus sort and number of rows.
+- **Data**: every field you can use.
+  - *Count objects of* says what is counted: Issue, Change Action, Item, or one of your datasets.
+  - Below it are the fields of that object, then the objects reached through relationships, e.g. *Change Action (Issue → Resolved By)* or *Item (Issue → Resolved By → Affected Item)*. Search finds a field by any words, e.g. "change action name".
+  - **Drag** a field onto a box, or **click** it: it goes to the box you chose (click a box's name), or to the obvious one.
+
+An object linked to several others counts once under each of them: a Change Action with a document and a part counts once under *Document* and once under *Part*. The rows behind a bar list each object once. The title follows the fields until you type your own. A visual that still misses a field says which one; the board can still be saved.
+
+"Classic visual from a dataset" still makes visuals on a dataset, as before.
+
+## Datasets (advanced)
+
+Use a dataset when you need your own formula (e.g. *days open*) or a special filter. A saved dataset can then be the root of a report (*Count objects of → Dataset: …*), and its calculated fields appear in the field list.
+
+Open **Datasets (advanced)** and click **New dataset**. A dataset is built in five steps.
 
 1. **Source.** Pick Issue or Change Action. Add conditions, e.g. *Maturity State is not Closed*. Use **Add group** for "this OR that". These conditions are sent with the search, so fewer objects come back.
 2. **Related fields.** Follow a relationship, one or two steps: e.g. *Resolved By* (Issue → Change Action), then *Affected Item*. Show the related objects as a **count**, **yes/no**, the **first** value or a **list** of values.

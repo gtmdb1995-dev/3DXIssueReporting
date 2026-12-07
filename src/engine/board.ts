@@ -33,9 +33,9 @@ export function emptyBoard(id: string, name = 'New board'): BoardDef {
   return { schemaVersion: 1, id, name, filters: [], tabs: [{ id: 'tab1', name: 'Overview', visuals: [] }] };
 }
 
-/** Datasets a board uses, in first-use order. */
+/** Saved datasets a board uses, in first-use order (report visuals on an object type use none). */
 export function datasetsOf(board: BoardDef): string[] {
-  return [...new Set(board.tabs.flatMap((t) => t.visuals.map((v) => v.dataset)))];
+  return [...new Set(board.tabs.flatMap((t) => t.visuals.map((v) => v.dataset)))].filter((id) => id !== '');
 }
 
 /** A free id with the given prefix, e.g. "v3". */
@@ -69,6 +69,8 @@ export function describeBoard(board: BoardDef, fieldsOf: (datasetId: string) => 
     for (const v of t.visuals) {
       if (visualIds.has(v.id)) errors.push(`Visual "${v.title}": id "${v.id}" is used twice`);
       visualIds.add(v.id);
+      // A report visual may be unfinished when saved, as in Power BI; its card says what is missing.
+      if (v.report) continue;
       errors.push(...describeVisual(v, fieldsOf(v.dataset)).map((e) => `Tab "${t.name}", ${e}`));
     }
   }

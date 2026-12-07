@@ -1,7 +1,7 @@
 import type { ReadOnlyGateway } from '../api/gateway';
 import type { AttributeValue, DataType, PlatformObject, SchemaResponse } from '../api/types';
-import { aggregate, rowTable, type ResultTable, type Row } from './aggregate';
-import { describeDataset, typeMap, type DatasetDef, type FieldInfo, type Measure } from './dataset';
+import { aggregate, eachKey, ROW_ID, ROW_TYPE, rowTable, type ResultTable, type Row } from './aggregate';
+import { describeDataset, pathKey, typeMap, type DatasetDef, type FieldInfo, type Measure } from './dataset';
 import { expandOne } from './expand';
 import { compileFormula, typeOfValue } from './formula';
 import { runSearch } from './search';
@@ -41,9 +41,10 @@ export interface RunOptions {
   readonly allAttributes?: boolean;
 }
 
-/** Every row carries its object's id and type under these keys (not valid field names, so no clash). */
-export const ROW_ID = '$id';
-export const ROW_TYPE = '$type';
+export { ROW_ID, ROW_TYPE };
+
+/** Splitting rows by related objects stops here, so a board cannot run the browser out of memory. */
+export const MAX_SPLIT_ROWS = 50_000;
 
 const IMPLICIT_COUNT: Measure = { id: 'count', label: 'Count', op: 'count' };
 
@@ -110,19 +111,24 @@ export async function runDataset(
     if (!hit) cache.set(key, (hit = expandOne(gateway, obj.type, obj.id, relationship, direction)));
     return hit;
   };
+  const endObjects = async (obj: PlatformObject, path: DatasetDef['related'][number]['path']) => {
+    let level: readonly PlatformObject[] = [obj];
+    for (const step of path) {
+      const next = new Map<string, PlatformObject>();
+      for (const o of level) for (const r of await expand(o, step.relationship, step.direction)) next.set(r.id, r);
+      level = [...next.values()];
+    }
+    return level;
+  };
   for (const field of def.related) {
+    if (field.output === 'each') continue;
     options.onProgress?.(`Following ${field.label || field.id}…`);
     const values: AttributeValue[] = new Array(rows.length).fill(null);
     await pool(
       search.rows.map((o, i) => [o, i] as const),
       options.concurrency ?? 8,
       async ([obj, i]) => {
-        let level: readonly PlatformObject[] = [obj];
-        for (const step of field.path) {
-          const next = new Map<string, PlatformObject>();
-          for (const o of level) for (const r of await expand(o, step.relationship, step.direction)) next.set(r.id, r);
-          level = [...next.values()];
-        }
+        const level = await endObjects(obj, field.path);
         if (field.output === 'count') values[i] = level.length;
         else if (field.output === 'exists') values[i] = level.length > 0;
         else {
@@ -134,13 +140,50 @@ export async function runDataset(
     rows.forEach((r, i) => (r[field.id] = values[i] ?? null));
   }
 
+  // 2b. Fields with output "each": one row per related object at the end of their path (a row
+  // with empty values when there is none). Fields on the same path share the split.
+  let all: Record<string, AttributeValue>[] = rows;
+  const eachPaths = new Map<string, { path: DatasetDef['related'][number]['path']; fields: DatasetDef['related'][number][] }>();
+  for (const field of def.related) {
+    if (field.output !== 'each') continue;
+    const via = pathKey(field.path);
+    const entry = eachPaths.get(via) ?? { path: field.path, fields: [] };
+    entry.fields.push(field);
+    eachPaths.set(via, entry);
+  }
+  if (eachPaths.size) {
+    const origin = new Map(rows.map((r, i) => [r, search.rows[i] as PlatformObject]));
+    for (const [via, { path, fields: group }] of eachPaths) {
+      options.onProgress?.(`Following ${group[0]?.label ?? via}…`);
+      const ends = new Map<PlatformObject, readonly PlatformObject[]>();
+      await pool(search.rows, options.concurrency ?? 8, async (obj) => {
+        ends.set(obj, await endObjects(obj, path));
+      });
+      const next: Record<string, AttributeValue>[] = [];
+      for (const r of all) {
+        const objs = ends.get(origin.get(r) as PlatformObject) ?? [];
+        const targets: (PlatformObject | null)[] = objs.length ? [...objs] : [null];
+        for (const o of targets) {
+          const copy: Record<string, AttributeValue> = { ...r, [eachKey(via)]: o?.id ?? null };
+          for (const f of group) copy[f.id] = o ? (o.attributes[f.attribute as string] ?? null) : null;
+          next.push(copy);
+          origin.set(copy, origin.get(r) as PlatformObject);
+        }
+        if (next.length > MAX_SPLIT_ROWS) {
+          throw new DatasetError([`Splitting by ${group[0]?.label ?? via} gives more than ${MAX_SPLIT_ROWS.toLocaleString('en')} rows; add a filter first`]);
+        }
+      }
+      all = next;
+    }
+  }
+
   // 3. Calculated fields, in order; each one's type is learned from its values.
   const calcTypes = new Map<string, DataType>();
   for (const c of def.calculated) {
     const fieldsSoFar = describeDataset({ ...def, calculated: def.calculated.slice(0, def.calculated.indexOf(c)) }, schema, calcTypes).fields;
     const f = compileFormula(c.formula, typeMap(fieldsSoFar));
     let type: DataType | null = null;
-    for (const r of rows) {
+    for (const r of all) {
       const v = f.evaluate((n) => r[n], ctx);
       r[c.id] = v;
       type ??= typeOfValue(v);
@@ -151,10 +194,10 @@ export async function runDataset(
   const types = typeMap(fields);
 
   // 4. Row filter.
-  let kept: Row[] = rows;
+  let kept: Row[] = all;
   if (def.rowFilter && def.rowFilter.trim()) {
     const f = compileFormula(def.rowFilter, types);
-    kept = rows.filter((r) => {
+    kept = all.filter((r) => {
       const v = f.evaluate((n) => r[n], ctx);
       return v !== null && v !== false && v !== 0 && v !== '';
     });

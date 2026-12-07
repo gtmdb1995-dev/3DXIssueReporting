@@ -222,6 +222,11 @@ Visual builder (KPI, bar, stacked bar, line, donut, table, pivot), board layout 
 *Done when:* the security review package can be assembled from repo contents.
 *As built:* the live transport is locked twice (`liveTransportEnabled: false` and any `TODO_VERIFY` path or URL, `config/platform.json` holds the service URLs). The owner approved one narrow write exception: the widget saves its own boards and datasets as two widget preferences, size-capped, through `src/config-store/widget-preferences.ts` only (CLAUDE.md rule 1, scan rule `preference-write`). Docs in `docs/`; `npm run security-package` assembles the package and fails if anything is missing or the scan finds anything.
 
+**M7 – Report editor (Power BI-like)**
+Build visuals by picking a type and dragging or clicking fields onto wells (X-axis, Values, Legend, Filters, Columns), with one field list that holds the root object type and the objects one or two relationships away. Datasets stay for calculated fields ("Datasets (advanced)") and can be the root of a report.
+*Done when:* a report with KPI tiles, a stacked bar, a chart on a field two objects away and a table is built with clicks and drags only, and its numbers match the M5 example board (`tests/e2e/report.spec.ts`).
+*As built:* `src/engine/model.ts` (field list), `src/engine/report.ts` (wells → dataset + visual), related output `each` (one row per related object; measures and drill-downs still count each object once), `src/ui/report/ReportPane.vue`. Every field from every root only reads (`tests/readonly/report-fields.test.ts`).
+
 **Later – Platform spike (on the on-premise test environment)**
 Verify the endpoint templates, enable `wafdata`, compare live responses with offline responses, register as an Additional App for a pilot group.
 

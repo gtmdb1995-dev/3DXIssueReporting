@@ -4,9 +4,10 @@
  * so board filters and cross-filters can be applied before counting.
  */
 import type { AttributeValue, DataType } from '../api/types';
-import { aggregate, bucketOf, EMPTY_KEY, rowTable, type ResultTable, type Row } from './aggregate';
+import { aggregate, bucketOf, EMPTY_KEY, ROW_ID, rowTable, type ResultTable, type Row } from './aggregate';
 import { ID_RE, typeMap, type Bucket, type FieldInfo, type GroupField, type Measure } from './dataset';
 import { compileFormula, FormulaError, truthy } from './formula';
+import type { ReportSpec } from './report';
 
 export type VisualKind = 'kpi' | 'bar' | 'stackedBar' | 'line' | 'donut' | 'table' | 'pivot';
 export const VISUAL_KINDS: readonly VisualKind[] = ['kpi', 'bar', 'stackedBar', 'line', 'donut', 'table', 'pivot'];
@@ -40,6 +41,11 @@ export interface VisualDef {
   readonly sort?: SortSpec;
   readonly limit?: number;
   readonly size: VisualSize;
+  /**
+   * Set for visuals built in the report editor: the wells. groupBy, measures, pivot, columns and
+   * where are then derived from them (see compileReport); dataset is "" or the root dataset.
+   */
+  readonly report?: ReportSpec;
 }
 
 /** A board filter or cross-filter: keep rows whose (bucketed) value is one of these keys. */
@@ -303,14 +309,25 @@ export function drillRows(v: VisualDef, data: VisualData, fields: readonly Field
   const g = v.groupBy[0];
   const m = point.measureId ? v.measures.find((x) => x.id === point.measureId) : undefined;
   const cond = compileCond(m?.where, known, today);
+  // Rows split by related objects repeat their object: list each object once.
+  const seen = new Set<string>();
   return data.rows.filter((r) => {
+    const id = r[ROW_ID];
+    if (typeof id === 'string') {
+      if (seen.has(id)) return false;
+    }
+    const keep = matches(r);
+    if (keep && typeof id === 'string') seen.add(id);
+    return keep;
+  });
+  function matches(r: Row): boolean {
     if (point.category !== undefined && g) {
       const field = m?.dateField && g.bucket ? m.dateField : g.field;
       if (bucketOf(r[field] ?? null, g.bucket) !== point.category) return false;
     }
     if (point.pivotKey !== undefined && v.pivot && bucketOf(r[v.pivot.field] ?? null, v.pivot.bucket) !== point.pivotKey) return false;
     return cond ? cond(r) : true;
-  });
+  }
 }
 
 /** Distinct (bucketed) values of a field over several row sets, for a board filter's choices. */

@@ -107,7 +107,12 @@ export function chartOption(data: ChartData, ctx: OptionContext = {}): ChartOpti
       data: [...data.categories],
       axisTick: { show: false },
       axisLine: { lineStyle: { color: AXIS } },
-      axisLabel: { color: TEXT_2, hideOverlap: true },
+      // Bars: every category gets its label (shortened, turned when there are many). Lines: time,
+      // where skipping labels that overlap reads fine.
+      axisLabel:
+        data.chart === 'line'
+          ? { color: TEXT_2, hideOverlap: true }
+          : { color: TEXT_2, interval: 0, overflow: 'truncate', width: data.categories.length > 6 ? 90 : 120, ...(data.categories.length > 6 ? { rotate: 30 } : {}) },
     },
     yAxis: {
       type: 'value',

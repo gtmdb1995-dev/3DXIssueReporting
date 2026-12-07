@@ -11,7 +11,13 @@ export interface RelationStep {
   readonly direction: Direction;
 }
 
-export type RelatedOutput = 'count' | 'exists' | 'first' | 'list';
+/**
+ * count, exists, first and list give one value per row. "each" gives one row per related object
+ * (a row with empty values when there is none): what a report needs to count Change Actions per
+ * affected item type. Measures still count each object once.
+ */
+export type RelatedOutput = 'count' | 'exists' | 'first' | 'list' | 'each';
+export const RELATED_OUTPUTS: readonly RelatedOutput[] = ['count', 'exists', 'first', 'list', 'each'];
 
 /** A field taken from related objects, up to two relationship steps away. */
 export interface RelatedField {
@@ -80,6 +86,13 @@ export interface FieldInfo {
   readonly dataType: DataType;
   readonly source: 'attribute' | 'related' | 'calculated';
   readonly values?: readonly string[];
+  /** Set for fields with output "each": the path the rows are split by (see pathKey). */
+  readonly via?: string;
+}
+
+/** A stable text key for a relationship path, e.g. "resolvedBy>|affectedItem>". */
+export function pathKey(path: readonly RelationStep[]): string {
+  return path.map((s) => `${s.relationship}${s.direction === 'out' ? '>' : '<'}`).join('|');
 }
 
 export const ID_RE = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
@@ -157,19 +170,19 @@ export function describeDataset(
     let dataType: DataType = 'number';
     let values: readonly string[] | undefined;
     if (r.output === 'exists') dataType = 'bool';
-    else if (r.output === 'first' || r.output === 'list') {
+    else if (r.output === 'first' || r.output === 'list' || r.output === 'each') {
       const attr = schema.concepts.find((c) => c.name === target)?.attributes.find((a) => a.name === r.attribute);
       if (!attr) {
         errors.push(`${what}: pick an attribute of ${target}`);
         continue;
       }
       dataType = r.output === 'list' ? 'string' : attr.dataType;
-      values = r.output === 'first' ? attr.values : undefined;
+      values = r.output === 'list' ? undefined : attr.values;
     } else if (r.output !== 'count') {
       errors.push(`${what}: unknown output "${String(r.output)}"`);
       continue;
     }
-    fields.push({ id: r.id, label: r.label || r.id, dataType, source: 'related', ...(values ? { values } : {}) });
+    fields.push({ id: r.id, label: r.label || r.id, dataType, source: 'related', ...(values ? { values } : {}), ...(r.output === 'each' ? { via: pathKey(r.path) } : {}) });
   }
 
   for (const c of def.calculated) {

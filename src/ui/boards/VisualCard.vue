@@ -12,6 +12,9 @@ const props = defineProps<{
   visual: VisualDef;
   data: VisualData | null;
   error: string;
+  /** What to add next, for an unfinished report visual. */
+  hint?: string;
+  selected?: boolean;
   fields: readonly FieldInfo[];
   context: OptionContext;
   editing: boolean;
@@ -69,12 +72,12 @@ function pickSeries(category: string, seriesId: string | undefined) {
 <template>
   <article
     class="visual"
-    :class="`size-${visual.size}`"
+    :class="[`size-${visual.size}`, { selected }]"
     :data-testid="`visual-${visual.id}`"
     :aria-label="visual.title"
   >
     <header>
-      <h3>{{ visual.title }}</h3>
+      <h3>{{ visual.title || 'New visual' }}</h3>
       <div
         v-if="editing"
         class="tools"
@@ -83,9 +86,10 @@ function pickSeries(category: string, seriesId: string | undefined) {
           type="button"
           class="link"
           data-testid="edit-visual"
+          :aria-pressed="selected"
           @click="emit('edit')"
         >
-          Edit
+          {{ visual.report ? 'Build' : 'Edit' }}
         </button>
         <button
           type="button"
@@ -152,6 +156,15 @@ function pickSeries(category: string, seriesId: string | undefined) {
     >
       {{ error }}
     </p>
+    <button
+      v-else-if="hint"
+      type="button"
+      class="visual-hint"
+      data-testid="visual-hint"
+      @click="emit('edit')"
+    >
+      {{ hint }}
+    </button>
     <p
       v-else-if="!data"
       class="muted small"

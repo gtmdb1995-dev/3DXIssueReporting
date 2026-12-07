@@ -35,7 +35,7 @@ interface VisualSpec {
 }
 
 async function addVisual(page: Page, v: VisualSpec) {
-  await page.getByTestId('add-visual').click();
+  await page.getByTestId('add-classic-visual').click();
   const ed = page.getByTestId('visual-editor');
   await ed.getByTestId('visual-dataset').selectOption({ label: v.dataset });
   await ed.getByTestId('visual-kind').selectOption(v.kind);

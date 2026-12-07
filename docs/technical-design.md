@@ -25,7 +25,7 @@ config-store ────────┘                                       �
 | `src/engine/` | Pure functions: search, expand, formulas, datasets, aggregation, visuals, boards | builders, types |
 | `src/config-store/` | Parse/validate/save datasets and boards; widget preference adapter | engine |
 | `src/export/` | CSV, ZIP, XLSX | engine, types |
-| `src/ui/` | Vue components | engine, config-store, export, gateway (types) |
+| `src/ui/` | Vue components (`ui/report/` is the report editor) | engine, config-store, export, gateway (types) |
 | `src/main.ts`, `src/widget.ts` | Entries: standalone and 3DDashboard | ui, gateway, config-store, config |
 
 ESLint (`eslint-plugin-boundaries`) enforces this table; `scripts/static-scan.mjs` enforces the network and write rules (§5).
@@ -37,6 +37,8 @@ ESLint (`eslint-plugin-boundaries`) enforces this table; `scripts/static-scan.mj
 3. **Dataset.** `engine/run-dataset.ts` runs search + expand, evaluates calculated fields (`engine/formula.ts`, a hand-written parser and evaluator; no `eval`), applies the row filter, then either returns rows or a summary (`engine/aggregate.ts`: group by with date buckets, measures with their own condition and date, pivot).
 4. **Visual.** `engine/visual.ts` turns the dataset rows into KPI, chart, table or pivot data after board filters and cross-filters, and gives the rows behind any point (`drillRows`).
 5. **UI.** Charts use ECharts 6 (tree-shaken, canvas). Every chart has a data list with the same numbers.
+
+**Report visuals (M7).** A visual built in the report editor keeps its wells in `VisualDef.report` (root object type or dataset, axis, values, legend, filters, columns). `engine/model.ts` lists the fields: the root's own, then those of objects one or two relationships away (field ids like `resolvedBy_state`). `engine/report.ts` compiles the wells into a dataset (root search + one related field with output `each` per related field used) and the visual's group, measures, series and condition (filters become formulas in the engine's own language). Output `each` gives one row per related object; measures count each object once (by `$id`, and by the related object for related values) and drill-downs list each object once. The board runs one query per distinct compiled dataset and shares equal ones.
 
 ## 4. Configuration and settings
 

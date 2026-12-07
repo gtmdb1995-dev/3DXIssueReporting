@@ -19,6 +19,15 @@ type Series = { type: string; name: string; color: string; stack?: string; data:
 const seriesOf = (o: unknown) => (o as { series: Series[] }).series;
 
 describe('chartOption', () => {
+  it('bars label every category; many categories turn; lines may skip labels', () => {
+    const label = (o: unknown) => (o as { xAxis: { axisLabel: Record<string, unknown> } }).xAxis.axisLabel;
+    expect(label(chartOption(data({})))).toMatchObject({ interval: 0, overflow: 'truncate' });
+    expect(label(chartOption(data({})))).not.toHaveProperty('rotate');
+    const many = Array.from({ length: 8 }, (_, i) => `C${i}`);
+    expect(label(chartOption(data({ categories: many, series: [{ id: 'c', label: 'c', measureId: 'c', values: many.map(() => 1) }] })))).toMatchObject({ rotate: 30 });
+    expect(label(chartOption(data({ chart: 'line' })))).toMatchObject({ hideOverlap: true });
+  });
+
   it('a single bar series has no legend and uses the first colour', () => {
     const o = chartOption(data({})) as { legend?: unknown };
     expect(o.legend).toBeUndefined();

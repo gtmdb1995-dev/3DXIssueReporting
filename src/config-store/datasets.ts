@@ -3,7 +3,7 @@
  * autosave in the browser. Imported files are checked field by field and never executed.
  */
 import { FILTER_OPS, type FilterNode, type OrderBy } from '../api/types';
-import { BUCKETS, MEASURE_OPS, type DatasetDef, type GroupField, type Measure } from '../engine';
+import { BUCKETS, MEASURE_OPS, RELATED_OUTPUTS, type DatasetDef, type GroupField, type Measure } from '../engine';
 
 export const FILE_KIND = 'insight-widget/datasets';
 export const STORAGE_KEY = 'insight-widget.datasets.v1';
@@ -102,7 +102,7 @@ export function parseDataset(raw: unknown, where = 'dataset'): DatasetDef {
           if (!isObj(p)) return fail(at, 'invalid relationship step');
           return { relationship: str(p, 'relationship', at) as string, direction: oneOf(p.direction, ['out', 'in'] as const, at, 'direction') };
         }),
-        output: oneOf(r.output, ['count', 'exists', 'first', 'list'] as const, at, 'output'),
+        output: oneOf(r.output, RELATED_OUTPUTS, at, 'output'),
         ...(attribute === undefined ? {} : { attribute }),
       };
     }),

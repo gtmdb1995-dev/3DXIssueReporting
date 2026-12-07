@@ -13,7 +13,7 @@ The Insight Widget **reads** Issues, Change Actions and related items from 3DEXP
 | # | Control | Where | Evidence (test) |
 | --- | --- | --- | --- |
 | C1 | Only `GET`, and `POST` to endpoints flagged `"readOnly": true`; never `PUT`, `PATCH`, `DELETE` | `src/api/gateway/read-only-gateway.ts`, `endpoint-config.ts` | `tests/readonly/gateway-rules.test.ts`, `endpoint-config.test.ts` |
-| C2 | Every request matches the endpoint allowlist (service, method, path template) | `src/api/gateway/allowlist.ts` | `gateway-rules.test.ts`, `builders-pass-gateway.test.ts` |
+| C2 | Every request matches the endpoint allowlist (service, method, path template) | `src/api/gateway/allowlist.ts` | `gateway-rules.test.ts`, `builders-pass-gateway.test.ts`, `report-fields.test.ts` (every field of the report editor, from every root) |
 | C3 | No security/anti-forgery tokens: rejected in headers, query, body and token paths | `read-only-gateway.ts` | `gateway-rules.test.ts`, `red-team.test.ts`, `live-transport.test.ts` |
 | C4 | Requests are snapshotted before checking (no change after approval); body size limit | `read-only-gateway.ts` | `red-team.test.ts` |
 | C5 | One door: only `src/api/gateway/` calls a transport; no `fetch`, `XMLHttpRequest`, `WAFData`, `WebSocket` etc. elsewhere | ESLint boundaries; `scripts/static-scan.mjs` | `static-scan.test.ts`; CI `npm run lint` |

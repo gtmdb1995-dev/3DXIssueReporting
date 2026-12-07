@@ -19,6 +19,12 @@ export interface ResultTable {
 
 export const EMPTY_KEY = '(empty)';
 
+/** Every row carries its object's id and type under these keys (not valid field names, so no clash). */
+export const ROW_ID = '$id';
+export const ROW_TYPE = '$type';
+/** Key of the related object a row was split by, for a path (see RelatedField output "each"). */
+export const eachKey = (via: string) => `$each:${via}`;
+
 /** Time bucket label of a YYYY-MM-DD date: 2026-W05, 2026-02, 2026-Q1, 2026. */
 export function bucketOf(value: AttributeValue, bucket: Bucket | undefined): string {
   if (value === null || value === '') return EMPTY_KEY;
@@ -46,15 +52,31 @@ export function bucketOf(value: AttributeValue, bucket: Bucket | undefined): str
   }
 }
 
-type Acc = { n: number; sum: number; min: AttributeValue; max: AttributeValue; distinct: Set<string> };
-const newAcc = (): Acc => ({ n: 0, sum: 0, min: null, max: null, distinct: new Set() });
+type Acc = { n: number; sum: number; min: AttributeValue; max: AttributeValue; distinct: Set<string>; seen: Set<string> };
+const newAcc = (): Acc => ({ n: 0, sum: 0, min: null, max: null, distinct: new Set(), seen: new Set() });
 
 function cmp(a: AttributeValue, b: AttributeValue): number {
   if (typeof a === 'number' && typeof b === 'number') return a - b;
   return String(a) < String(b) ? -1 : String(a) > String(b) ? 1 : 0;
 }
 
-function add(acc: Acc, m: Measure, row: Row) {
+/**
+ * Rows of a dataset split by related objects (output "each") repeat their object. A measure still
+ * counts each object once: Count once per object, a value once per object it belongs to.
+ */
+function objectKey(m: Measure, row: Row, fields: ReadonlyMap<string, FieldInfo>): string | undefined {
+  const id = row[ROW_ID];
+  if (typeof id !== 'string') return undefined;
+  if (m.op === 'count' || !m.field) return id;
+  const via = fields.get(m.field)?.via;
+  return via === undefined ? id : `${id}|${String(row[eachKey(via)] ?? '')}`;
+}
+
+function add(acc: Acc, m: Measure, row: Row, key: string | undefined) {
+  if (key !== undefined) {
+    if (acc.seen.has(key)) return;
+    acc.seen.add(key);
+  }
   if (m.op === 'count') {
     acc.n += 1;
     return;
@@ -150,6 +172,7 @@ export function aggregate(rows: readonly Row[], fieldList: readonly FieldInfo[],
         keys[timeIndex] = bucketOf(v, g.bucket);
       }
       const groupKey = keys.join(SEP);
+      const objKey = objectKey(m, row, fields);
       if (!groups.has(groupKey)) groups.set(groupKey, keys);
       pivotKeys.add(pivotKey);
       for (const [map, key] of [[cells, groupKey + SEP + pivotKey], [totals, groupKey]] as const) {
@@ -157,7 +180,7 @@ export function aggregate(rows: readonly Row[], fieldList: readonly FieldInfo[],
         if (!byMeasure) map.set(key, (byMeasure = new Map()));
         let acc = byMeasure.get(m.id);
         if (!acc) byMeasure.set(m.id, (acc = newAcc()));
-        add(acc, m, row);
+        add(acc, m, row, objKey);
       }
     }
   }

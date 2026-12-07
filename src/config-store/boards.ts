@@ -8,13 +8,18 @@ import {
   datasetsOf,
   MAX_FILTERS,
   MAX_TABS,
+  MAX_REPORT_FIELDS,
+  MAX_REPORT_FILTERS,
   MAX_VISUALS_PER_TAB,
+  MEASURE_OPS,
+  REPORT_FILTER_OPS,
   VISUAL_KINDS,
   VISUAL_SIZES,
   type BoardDef,
   type BoardFilterDef,
   type BoardTab,
   type DatasetDef,
+  type ReportSpec,
   type VisualDef,
 } from '../engine';
 import {
@@ -34,6 +39,51 @@ import {
 export const BOARD_FILE_KIND = 'insight-widget/boards';
 export const BOARDS_STORAGE_KEY = 'insight-widget.boards.v1';
 const MAX_BOARDS = 100;
+
+const names = (raw: Obj, key: string, at: string, max: number): string[] => {
+  const list = arr(raw, key, at);
+  if (list.length > max) fail(at, `at most ${max} ${key}`);
+  return list.map((x) => (typeof x === 'string' ? x : fail(at, `${key} must be text`)));
+};
+
+/** The wells of a report visual. Field names are checked against the schema when the board is shown. */
+function parseReport(raw: unknown, at: string): ReportSpec {
+  if (!isObj(raw)) return fail(at, 'invalid report');
+  const concept = str(raw, 'concept', at, true);
+  const values = arr(raw, 'values', at);
+  const filters = arr(raw, 'filters', at);
+  if (values.length > MAX_REPORT_FIELDS) fail(at, `at most ${MAX_REPORT_FIELDS} values`);
+  if (filters.length > MAX_REPORT_FILTERS) fail(at, `at most ${MAX_REPORT_FILTERS} filters`);
+  const axis = arr(raw, 'axis', at);
+  if (axis.length > MAX_REPORT_FIELDS) fail(at, `at most ${MAX_REPORT_FIELDS} axis fields`);
+  return {
+    ...(concept === undefined ? {} : { concept }),
+    axis: axis.map((g) => groupField(g, at)),
+    values: values.map((v) => {
+      if (!isObj(v)) return fail(at, 'invalid value');
+      const field = str(v, 'field', at, true);
+      const label = str(v, 'label', at, true);
+      return {
+        id: str(v, 'id', at) as string,
+        op: oneOf(v.op, MEASURE_OPS, at, 'op'),
+        ...(field === undefined ? {} : { field }),
+        ...(label === undefined ? {} : { label }),
+      };
+    }),
+    ...(raw.legend === undefined ? {} : { legend: groupField(raw.legend, at) }),
+    filters: filters.map((f) => {
+      if (!isObj(f)) return fail(at, 'invalid filter');
+      const value = str(f, 'value', at, true);
+      return {
+        field: str(f, 'field', at) as string,
+        op: oneOf(f.op, REPORT_FILTER_OPS, at, 'op'),
+        ...(f.values === undefined ? {} : { values: names(f, 'values', at, 1000) }),
+        ...(value === undefined ? {} : { value }),
+      };
+    }),
+    columns: names(raw, 'columns', at, MAX_REPORT_FIELDS),
+  };
+}
 
 function parseVisual(raw: unknown, at: string): VisualDef {
   if (!isObj(raw)) return fail(at, 'invalid visual');
@@ -60,6 +110,7 @@ function parseVisual(raw: unknown, at: string): VisualDef {
     ...(sort ? { sort } : {}),
     ...(limit === undefined ? {} : { limit: limit as number }),
     size: oneOf(raw.size ?? 'm', VISUAL_SIZES, where, 'size'),
+    ...(raw.report === undefined ? {} : { report: parseReport(raw.report, where) }),
   };
 }
 

@@ -14,7 +14,7 @@ The widget has three tabs: **Reports**, **Datasets (advanced)** and **Explore**.
 
 ## Reports: drag fields, like in Power BI
 
-Open **Reports**, click **New board**, then **Add visual**. A pane opens on the right:
+Open **Reports**, click **New board**, then **Add visual**. In the offline (synthetic data) version, **Demo report** opens a ready-made report built this way; `docs/demo-script.md` is a 15-minute walkthrough for showing it. A pane opens on the right:
 
 - **Visual**: the type (KPI, Bar, Stacked, Line, Donut, Table, Matrix) and boxes for fields:
   - *X-axis* (or *Rows*, *Slices*): what the bars or rows are, e.g. Maturity State. Dates are grouped by month; change it to day, week, quarter or year.

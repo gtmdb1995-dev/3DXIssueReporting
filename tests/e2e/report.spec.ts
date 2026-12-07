@@ -117,3 +117,27 @@ test('build a report by clicking and dragging fields; numbers match the example 
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('the demo report opens with every visual working, on every tab', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.getByTestId('load-demo').click();
+  await expect(page.getByTestId('board-title')).toHaveText('Demo: Issues & Change Actions');
+  for (const [tab, count] of [['tab1', 7], ['tab2', 3], ['tab3', 3]] as const) {
+    await page.getByTestId(`board-tab-${tab}`).click();
+    const grid = page.getByTestId('board-grid');
+    await expect(grid.locator('article.visual')).toHaveCount(count);
+    await expect(grid.getByText('Loading…')).toHaveCount(0);
+    await expect(grid.getByRole('alert')).toHaveCount(0);
+    await expect(grid.getByTestId('visual-hint')).toHaveCount(0);
+  }
+  // How it is built: Edit, then Build on a visual shows its wells.
+  await page.getByTestId('board-tab-tab1').click();
+  await page.getByTestId('toggle-edit').click();
+  await visual(page, 'Open Issues by state and priority').getByTestId('edit-visual').click();
+  await expect(pane(page).getByTestId('well-axis')).toContainText('Maturity State');
+  await expect(pane(page).getByTestId('well-legend')).toContainText('Priority');
+  await expect(page.getByTestId('inspector')).toContainText('0 rejected');
+  expect(errors).toEqual([]);
+});

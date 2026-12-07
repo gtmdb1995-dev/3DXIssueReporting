@@ -45,8 +45,15 @@ import type { OptionContext } from './chart-option';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
 import ReportPane from '../report/ReportPane.vue';
+import { demoBoard } from '../demo-board';
 
-const props = defineProps<{ gateway: ReadOnlyGateway; schema: SchemaResponse; today: string }>();
+const props = defineProps<{
+  gateway: ReadOnlyGateway;
+  schema: SchemaResponse;
+  today: string;
+  /** Offer the demo report (offline mode: it uses the synthetic schema's fields). */
+  demo?: boolean;
+}>();
 
 type EditableBoard = Editable<BoardDef>;
 interface Run {
@@ -168,6 +175,11 @@ function open(b: BoardDef, edit = false) {
   editor.value = null;
   selectedId.value = null;
   void runDatasets();
+}
+/** Opens the ready-made demo report (not saved until you click Save). */
+function openDemo() {
+  open(demoBoard(props.schema));
+  notice.value = 'Demo report opened. It is built only from fields (click Edit, then Build on a visual to see how). Save it to keep it.';
 }
 function newBoard() {
   open(emptyBoard(nextId('board', saved.value.map((b) => b.id))), true);
@@ -478,6 +490,15 @@ function openRow(row: Row) {
           @click="fileInput?.click()"
         >
           Import…
+        </button>
+        <button
+          v-if="demo"
+          type="button"
+          class="secondary"
+          data-testid="load-demo"
+          @click="openDemo"
+        >
+          Demo report
         </button>
         <input
           ref="fileInput"

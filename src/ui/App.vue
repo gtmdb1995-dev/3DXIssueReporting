@@ -136,6 +136,7 @@ async function run(spec: QuerySpec) {
       :gateway="gateway"
       :schema="schema"
       :today="asOf"
+      :demo="mode === 'offline'"
     />
 
     <DatasetsView

@@ -3,34 +3,10 @@
  * they are aligned with the real names of our 3DEXPERIENCE release in the platform spike.
  */
 
-export type DataType = 'string' | 'number' | 'date' | 'enum' | 'person' | 'bool';
-export type AttributeValue = string | number | boolean | null;
+import type { AttributeDef, DataType, SchemaResponse } from '../../../types';
 
-export interface AttributeDef {
-  readonly name: string;
-  readonly displayName: string;
-  readonly dataType: DataType;
-  /** Allowed values, for dataType "enum". */
-  readonly values?: readonly string[];
-}
-
-export interface ConceptDef {
-  readonly name: string;
-  readonly displayName: string;
-  readonly attributes: readonly AttributeDef[];
-}
-
-export interface RelationshipDef {
-  readonly name: string;
-  readonly displayName: string;
-  readonly from: string;
-  readonly to: string;
-}
-
-export interface Schema {
-  readonly concepts: readonly ConceptDef[];
-  readonly relationships: readonly RelationshipDef[];
-}
+export type { AttributeValue } from '../../../types';
+export type Schema = SchemaResponse;
 
 export const ISSUE_STATES = ['Draft', 'Assigned', 'Active', 'Review', 'Closed'] as const;
 export const ISSUE_PRIORITIES = ['Low', 'Medium', 'High', 'Urgent'] as const;

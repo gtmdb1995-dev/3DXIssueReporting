@@ -7,6 +7,8 @@ export interface RequestLogEntry {
   readonly service: string;
   readonly path: string;
   readonly query?: Readonly<Record<string, unknown>>;
+  /** Request body as sent (only for allowed calls). */
+  readonly body?: unknown;
   readonly purpose: string;
   readonly endpoint?: string;
   readonly requestBytes: number;

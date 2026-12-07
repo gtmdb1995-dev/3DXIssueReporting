@@ -8,7 +8,7 @@ test.beforeAll(() => {
   if (!existsSync(distIndex)) throw new Error('dist/index.html missing: run `npm run build` first');
 });
 
-test('dist/index.html opens from file:// with no network and shows Hello', async ({ page }) => {
+test('dist/index.html opens from file:// with no network and loads the schema', async ({ page }) => {
   const requests: string[] = [];
   const errors: string[] = [];
   page.on('request', (r) => {
@@ -22,7 +22,9 @@ test('dist/index.html opens from file:// with no network and shows Hello', async
   const url = pathToFileURL(distIndex).href;
   await page.goto(url);
 
-  await expect(page.getByTestId('hello')).toHaveText('Hello');
+  await expect(page.getByTestId('title')).toHaveText('Insight Widget');
+  await expect(page.getByTestId('concept')).toContainText('Change Action');
+  await expect(page.getByTestId('call')).toHaveCount(1);
   expect(requests, 'no network requests').toEqual([]);
   expect(errors, 'no console or page errors').toEqual([]);
 });

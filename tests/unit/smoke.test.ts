@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import App from '../../src/ui/App.vue';
 
-describe('App (M0 scaffold)', () => {
-  it('renders Hello', () => {
+describe('App', () => {
+  it('loads the schema through the gateway and runs a query', async () => {
     const wrapper = mount(App);
-    expect(wrapper.get('[data-testid="hello"]').text()).toBe('Hello');
+    expect(wrapper.get('[data-testid="title"]').text()).toBe('Insight Widget');
+    await flushPromises();
+    expect(wrapper.get('[data-testid="concept"]').text()).toContain('Change Action');
+    await wrapper.get('form').trigger('submit');
+    await flushPromises();
+    expect(Number(wrapper.get('[data-testid="total"]').text())).toBe(300);
+    // schema GET + 3 search pages of 100
+    expect(wrapper.findAll('[data-testid="call"]')).toHaveLength(4);
   });
 });

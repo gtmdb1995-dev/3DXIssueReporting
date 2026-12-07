@@ -172,6 +172,7 @@ export class ReadOnlyGateway {
       ...req,
       method: method as AllowedMethod,
       endpoint: match.endpoint,
+      params: { ...match.params },
       requestId: 0,
     }) as unknown as ApprovedRequest;
     return { allowed: true, request: approved };
@@ -201,6 +202,7 @@ export class ReadOnlyGateway {
     this.log.add({
       ...base,
       ...(request.query ? { query: request.query } : {}),
+      ...(request.body !== undefined ? { body: request.body } : {}),
       endpoint: request.endpoint,
       outcome: 'ok',
     });

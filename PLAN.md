@@ -17,6 +17,8 @@ A read-only reporting widget for 3DEXPERIENCE (3DDashboard), built so it can be 
 3. Every data access is expressed as an HTTP request object that passes the **read-only gateway**.
 4. Works fully offline on Excel exports; switchable to the live platform without changing UI or engine code.
 5. Hostable from a local folder (`file://`) and, later, from the on-premise web server.
+6. **First target concepts: Issue and Change Action** (with their related items). Other concepts (e.g. steel plates) come later and must need no code change, only a mapping profile.
+7. **Low-code reporting.** Users set up every report themselves in the UI (dataset → visual → board). No report is hard-coded; example reports are test cases, not features.
 
 **Non-goals (for now)**
 - Connecting to the live platform (only the transport stub and request builders are made).
@@ -89,10 +91,21 @@ After mapping, the engine works on this model:
 
 ### 4.4 Sample data
 
-Create **synthetic** sample workbooks in `samples/` (never real exports):
-- `change-actions.xlsx`: Change Actions plus affected Engineering Items, with a `Relationships` sheet.
-- `steel-plates.xlsx`: Structure Design units → Plates with thickness, material grade, mass, maturity.
-- One "messy" export (extra header rows, merged title row, Dutch decimal commas) to test mapping robustness.
+Create **synthetic** sample workbooks in `samples/` (never real exports). Issues and Change Actions come first:
+- `issues-change-actions.xlsx`:
+  - `Issue`: ID, name, title, type, maturity state, priority, owner, created, due date, closed date.
+  - `Change Action`: ID, name, title, type, maturity state, severity, responsible, created, due date, completed date.
+  - `Item`: the Engineering Items / documents the other two point to (ID, name, revision, type, maturity state).
+  - `Relationships` sheet (`fromId`, `relationship`, `toId`) covering four links:
+    - `reportedAgainst`: Issue → Item
+    - `resolvedBy`: Issue → Change Action
+    - `affectedItem`: Change Action → Item
+    - `realizedItem`: Change Action → Item
+  - Enough variety for the low-code test reports: open and closed items, overdue items, Issues without a CA, CAs without affected items, dates spread over 12+ months.
+- `issues-messy.xlsx`: the same Issue data as a "messy" export (extra header rows, merged title row, Dutch decimal commas and `dd-mm-yyyy` dates, a parent/level structure instead of a `Relationships` sheet) to test mapping robustness.
+- Later: `steel-plates.xlsx` (Structure Design units → Plates with thickness, material grade, mass, maturity), to prove a new concept needs only a mapping profile.
+
+Attribute names, maturity states and relationship names in the samples are **illustrative**. They are mapped to the real names of our release by mapping profiles, never by code.
 
 Real exports go in a git-ignored `data-local/` folder.
 
@@ -115,7 +128,7 @@ The request builders turn a `QuerySpec` into the platform calls. Endpoint paths 
 Builders to implement:
 - `buildSchemaRequests()`: list concepts and attributes.
 - `buildSearchRequests(spec, page)`: type, predicates, selected attributes, paging (page size configurable, default 100; hard cap per refresh, default 5,000).
-- `buildExpandRequests(ids, relationship)`: follow one relationship level (max depth 2).
+- `buildExpandRequests(ids, relationship, direction)`: follow one relationship level (max depth 2), in either direction (e.g. Issue → CA via `resolvedBy`, and CA → its Issues in reverse).
 
 The offline transport must support exactly these request kinds. Any other request → error "not supported offline", so gaps show up early.
 
@@ -203,20 +216,24 @@ Vite + Vue + TS, single-file build, ESLint boundaries, Vitest, Playwright, `.git
 *Done when:* every forbidden call is rejected in tests; CI scan fails on a planted `DELETE`.
 
 **M2 – Excel import and mapping**
-Drag-and-drop or file picker, sheet → concept, column mapping, type inference, relationships from sheet or parent column, mapping profiles (JSON), synthetic sample workbooks.
-*Done when:* all three sample workbooks import correctly, including the messy one.
+Drag-and-drop or file picker, sheet → concept, column mapping, type inference, relationships from sheet or parent column, mapping profiles (JSON), synthetic sample workbooks (`issues-change-actions.xlsx`, `issues-messy.xlsx`).
+*Done when:* both sample workbooks import correctly (including the messy one) with all four Issue/CA relationships, and a saved mapping profile re-imports them in one click.
 
 **M3 – Offline transport and request builders**
 Schema, search (filters, paging, attribute selection) and expand builders; the offline interpreter answers them from the in-memory store in platform-like response shapes; Request inspector panel.
 *Done when:* a QuerySpec produces visible API calls in the inspector and the correct rows come back.
 
 **M4 – Dataset builder and engine**
-Concept picker, fields, filters (AND/OR groups), relationship follow (depth 2), group/aggregate/pivot, calculated fields, preview with count.
-*Done when:* "Steel mass per Structure Design unit by maturity" is reproducible from `steel-plates.xlsx`.
+Concept picker, fields, filters (AND/OR groups), relationship follow (depth 2, both directions), relationship filters ("has / has no related …", count of related), group/aggregate/pivot, date bucketing (week/month/quarter), calculated fields via a formula editor (e.g. `daysOpen = today() - created`, `overdue = dueDate < today() and state != "Closed"`), preview with count.
+*Done when:* these example datasets can be built **in the UI only** (no code change) from `issues-change-actions.xlsx`, saved as JSON and reloaded:
+- open Issues and CAs per maturity state and priority/severity;
+- days open and overdue count per owner/responsible;
+- Issues created vs. closed per month;
+- Issues without a CA, and CAs with their number of affected and realized items.
 
 **M5 – Visuals, boards, export**
 Visual builder (KPI, bar, stacked bar, line, donut, table, pivot), board layout with tabs and board filters, cross-filtering, drill-down table, export CSV/XLSX/PNG, save/load boards as JSON.
-*Done when:* the board from the sketches can be rebuilt from sample data and survives export → import.
+*Done when:* a user can build, in the UI only, an "Issues & Change Actions" board from the M4 example datasets (KPI tiles, state bar, overdue table, monthly trend, drill-down from CA to its affected items), and the board survives export → import.
 
 **M6 – Platform readiness (no connection yet)**
 `WafDataTransport` implemented behind the flag (disabled), `widget.html` entry, widget preference storage adapter, docs drafted (user, admin, technical, security).
@@ -230,9 +247,10 @@ Verify the endpoint templates, enable `wafdata`, compare live responses with off
 ## 10. Information to collect before or while building
 
 - One or two **real exports** (kept in `data-local/`) of the concepts you want first: which app they came from and how they were exported.
-- Which **relationships** matter (e.g. Change Action → affected items, Structure Design unit → plates) and whether exports contain them.
+- Which **relationships** matter (decided: Issue → reported against, Issue → resolved by CA, CA → affected items, CA → realized items) and whether real exports contain them, and under which names.
+- The real **maturity states** and attribute names of Issue and Change Action in our release (to build the first real mapping profiles).
 - Platform **release/FD level**, to verify the endpoint templates later.
-- The first **5–10 reports** to use as acceptance tests.
+- The first **5–10 reports** users will build themselves, to check the low-code builders cover them.
 - Approval to use the listed **libraries** (licences) and any internal coding standards.
 
 ---

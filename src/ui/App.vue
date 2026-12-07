@@ -8,6 +8,7 @@ import QueryPanel from './QueryPanel.vue';
 import RelatedPanel from './RelatedPanel.vue';
 import RequestInspector from './RequestInspector.vue';
 import ResultsTable from './ResultsTable.vue';
+import DatasetsView from './datasets/DatasetsView.vue';
 
 const asOf = localToday();
 const gateway = createGateway({ asOf });
@@ -17,6 +18,7 @@ const result = shallowRef<SearchResult | null>(null);
 const lastSpec = shallowRef<QuerySpec | null>(null);
 const selected = shallowRef<PlatformObject | null>(null);
 const busy = ref(false);
+const tab = ref<'datasets' | 'explore'>('datasets');
 const error = ref('');
 
 const columns = computed<AttributeDef[]>(() => {
@@ -69,8 +71,41 @@ async function run(spec: QuerySpec) {
       {{ error }}
     </p>
 
-    <main
+    <nav
       v-if="schema"
+      class="tabs"
+      role="tablist"
+      aria-label="Views"
+    >
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="tab === 'datasets'"
+        data-testid="tab-datasets"
+        @click="tab = 'datasets'"
+      >
+        Datasets
+      </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="tab === 'explore'"
+        data-testid="tab-explore"
+        @click="tab = 'explore'"
+      >
+        Explore
+      </button>
+    </nav>
+
+    <DatasetsView
+      v-if="schema && tab === 'datasets'"
+      :gateway="gateway"
+      :schema="schema"
+      :today="asOf"
+    />
+
+    <main
+      v-if="schema && tab === 'explore'"
       class="layout"
     >
       <QueryPanel
@@ -103,7 +138,7 @@ async function run(spec: QuerySpec) {
       </div>
     </main>
     <p
-      v-else-if="!error"
+      v-if="!schema && !error"
       class="hint"
     >
       Loading…
@@ -187,7 +222,56 @@ th { position: sticky; top: 0; background: #fff; font-size: 13px; color: var(--m
 .detail p { margin: 4px 0; }
 .code { display: inline-block; vertical-align: top; margin-right: 24px; }
 .code pre { margin: 4px 0; font-size: 12px; max-height: 220px; overflow: auto; }
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); margin-top: -8px; }
+.tabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 8px 14px; font-weight: 600; color: var(--mute); border-radius: 0; }
+.tabs button[aria-selected='true'] { color: var(--accent); border-bottom-color: var(--accent); }
+.datasets { display: grid; grid-template-columns: 220px minmax(320px, 420px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.list { display: flex; flex-direction: column; gap: 10px; }
+.list-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.list li { display: flex; align-items: center; gap: 4px; border-radius: 4px; }
+.list li.active { background: var(--accent-soft); }
+.list .item { flex: 1; text-align: left; background: none; border: 0; padding: 6px 8px; display: flex; flex-direction: column; color: var(--ink); }
+.notice { background: var(--panel); padding: 8px; border-radius: 4px; margin: 0; }
+.editor { display: flex; flex-direction: column; gap: 10px; }
+.editor details { border: 1px solid var(--rule); border-radius: 6px; padding: 10px 12px; background: var(--panel); }
+.editor summary { font-weight: 700; cursor: pointer; }
+.editor details[open] summary { margin-bottom: 10px; }
+.title-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.title-row h2 { font-size: 18px; margin-right: auto; }
+.title-input { flex: 1; font-size: 18px; font-weight: 700; }
+.inline { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.fgroup { display: flex; flex-direction: column; gap: 8px; }
+.fgroup.nested { border-left: 3px solid var(--accent); padding-left: 10px; }
+.cond { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.cond select, .cond input { flex: 1 1 140px; }
+.row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.editor-list { display: flex; flex-direction: column; gap: 10px; }
+.editor-list h4 { margin: 6px 0 0; font-size: 13px; color: var(--mute); }
+.card { background: #fff; border: 1px solid var(--rule); border-radius: 6px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+.card label, .editor-list > label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--mute); }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.seg { display: flex; flex-direction: column; gap: 4px; }
+.cols { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; }
+.formula { display: flex; flex-direction: column; gap: 4px; }
+.code-input { font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+.code-input[aria-invalid='true'] { border-color: var(--bad); }
+.help { background: #fff; border: 1px solid var(--rule); border-radius: 4px; padding: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.chip { font-family: ui-monospace, Consolas, monospace; font-size: 12px; min-height: 26px; padding: 2px 8px; border: 1px solid var(--rule); background: var(--panel); border-radius: 99px; }
+.chip.fn { background: #fff; }
+.small { font-size: 13px; }
+.result { display: flex; flex-direction: column; gap: 10px; }
+.preview { max-height: 560px; border: 1px solid var(--rule); border-radius: 6px; }
+.preview td.key { font-weight: 600; }
+.problems { margin: 0; padding: 8px 8px 8px 24px; background: #fff4e5; border-radius: 6px; font-size: 14px; }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; }
+@media (max-width: 1200px) {
+  .datasets { grid-template-columns: 200px minmax(0, 1fr); }
+  .datasets .result { grid-column: 1 / -1; }
+}
 @media (max-width: 900px) {
+  .datasets { grid-template-columns: minmax(0, 1fr); }
   .layout, .main { grid-template-columns: minmax(0, 1fr); }
   .related { width: auto; }
 }

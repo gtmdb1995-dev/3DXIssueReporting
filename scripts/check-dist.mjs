@@ -18,7 +18,8 @@ const checks = [
   [/<script[^>]+\bsrc=/i, 'external <script src>'],
   [/<link[^>]+\bhref=/i, 'external <link href>'],
   [/@import\s/i, 'CSS @import'],
-  [/url\(\s*['"]?(?!data:|#)[^)'"]+/i, 'CSS url() to a non-data resource'],
+  // CSS url(...) only: lower case and not part of a JS name such as createObjectURL(.
+  [/(?<![\w.$])url\(\s*['"]?(?!data:|#|blob:)[^)'"\s]+/, 'CSS url() to a non-data resource'],
   [/\bimport\s*\(\s*["'`]/, 'dynamic import() of a chunk'],
   [/serviceWorker\s*\.\s*register/, 'service worker registration'],
 ];

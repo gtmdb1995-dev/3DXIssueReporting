@@ -79,7 +79,7 @@ export default tseslint.config(
             // The one door to the platform: only the gateway sees transports.
             allow('gateway', ['gateway', 'api-types', 'transports', 'app-config']),
             allow('transports', ['transports', 'api-types', 'app-config']),
-            allow('config-store', ['config-store', 'api-types']),
+            allow('config-store', ['config-store', 'api-types', 'engine']),
             allow('export', ['export', 'engine', 'api-types']),
             allow('api-types', ['api-types']),
           ],

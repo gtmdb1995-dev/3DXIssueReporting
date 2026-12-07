@@ -9,6 +9,7 @@ test('a filtered Issue query shows its API calls in the inspector and the right 
     if (!r.url().startsWith('file://') && !r.url().startsWith('data:')) external.push(r.url());
   });
   await page.goto(url);
+  await page.getByTestId('tab-explore').click();
   await expect(page.getByTestId('concept')).toContainText('Issue');
 
   // Filter: Maturity State is Active

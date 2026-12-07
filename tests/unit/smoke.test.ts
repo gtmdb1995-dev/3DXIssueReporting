@@ -7,6 +7,8 @@ describe('App', () => {
     const wrapper = mount(App);
     expect(wrapper.get('[data-testid="title"]').text()).toBe('Insight Widget');
     await flushPromises();
+    expect(wrapper.get('[data-testid="ds-concept"]').text()).toContain('Change Action');
+    await wrapper.get('[data-testid="tab-explore"]').trigger('click');
     expect(wrapper.get('[data-testid="concept"]').text()).toContain('Change Action');
     await wrapper.get('form').trigger('submit');
     await flushPromises();

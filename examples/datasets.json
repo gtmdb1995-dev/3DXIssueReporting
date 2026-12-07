@@ -1,0 +1,126 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/datasets",
+  "datasets": [
+    {
+      "schemaVersion": 1,
+      "id": "openIssuesByStatePriority",
+      "name": "Open Issues by state and priority",
+      "concept": "Issue",
+      "filter": { "attribute": "state", "op": "neq", "value": "Closed" },
+      "related": [],
+      "calculated": [],
+      "columns": [],
+      "groupBy": [{ "field": "state" }],
+      "measures": [{ "id": "issues", "label": "Issues", "op": "count" }],
+      "pivot": { "field": "priority" }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "openCasByStateSeverity",
+      "name": "Open Change Actions by state and severity",
+      "concept": "ChangeAction",
+      "filter": {
+        "combine": "and",
+        "items": [
+          { "attribute": "state", "op": "neq", "value": "Completed" },
+          { "attribute": "state", "op": "neq", "value": "Cancelled" }
+        ]
+      },
+      "related": [],
+      "calculated": [],
+      "columns": [],
+      "groupBy": [{ "field": "state" }],
+      "measures": [{ "id": "cas", "label": "Change Actions", "op": "count" }],
+      "pivot": { "field": "severity" }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "issueAgeingPerOwner",
+      "name": "Open Issues: days open and overdue per owner",
+      "concept": "Issue",
+      "filter": { "attribute": "state", "op": "neq", "value": "Closed" },
+      "related": [],
+      "calculated": [
+        { "id": "daysOpen", "label": "Days open", "formula": "today() - created" },
+        { "id": "overdue", "label": "Overdue", "formula": "dueDate < today()" }
+      ],
+      "columns": [],
+      "groupBy": [{ "field": "owner" }],
+      "measures": [
+        { "id": "open", "label": "Open", "op": "count" },
+        { "id": "avgDaysOpen", "label": "Avg days open", "op": "avg", "field": "daysOpen" },
+        { "id": "overdueCount", "label": "Overdue", "op": "count", "where": "overdue" }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "issuesCreatedClosedPerMonth",
+      "name": "Issues created vs. closed per month",
+      "concept": "Issue",
+      "related": [],
+      "calculated": [],
+      "columns": [],
+      "groupBy": [{ "field": "created", "bucket": "month" }],
+      "measures": [
+        { "id": "created", "label": "Created", "op": "count" },
+        { "id": "closed", "label": "Closed", "op": "count", "dateField": "closedDate" }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "issuesWithoutCa",
+      "name": "Issues without a Change Action",
+      "concept": "Issue",
+      "related": [
+        { "id": "caCount", "label": "Change Actions", "path": [{ "relationship": "resolvedBy", "direction": "out" }], "output": "count" }
+      ],
+      "calculated": [],
+      "rowFilter": "caCount = 0",
+      "columns": ["name", "title", "state", "owner", "created"],
+      "groupBy": [],
+      "measures": []
+    },
+    {
+      "schemaVersion": 1,
+      "id": "casWithItemCounts",
+      "name": "Change Actions with affected and realized items",
+      "concept": "ChangeAction",
+      "orderBy": { "attribute": "created", "direction": "desc" },
+      "related": [
+        { "id": "affected", "label": "Affected items", "path": [{ "relationship": "affectedItem", "direction": "out" }], "output": "count" },
+        { "id": "realized", "label": "Realized items", "path": [{ "relationship": "realizedItem", "direction": "out" }], "output": "count" },
+        { "id": "issues", "label": "Issues", "path": [{ "relationship": "resolvedBy", "direction": "in" }], "output": "count" }
+      ],
+      "calculated": [],
+      "columns": ["name", "title", "state", "affected", "realized", "issues"],
+      "groupBy": [],
+      "measures": []
+    },
+    {
+      "schemaVersion": 1,
+      "id": "issuesAndChangedItems",
+      "name": "Issues and the items their Change Action changes",
+      "concept": "Issue",
+      "filter": { "attribute": "state", "op": "neq", "value": "Closed" },
+      "related": [
+        {
+          "id": "changedItems",
+          "label": "Items changed by the CA",
+          "path": [
+            { "relationship": "resolvedBy", "direction": "out" },
+            { "relationship": "affectedItem", "direction": "out" }
+          ],
+          "output": "list",
+          "attribute": "name"
+        },
+        { "id": "caState", "label": "CA state", "path": [{ "relationship": "resolvedBy", "direction": "out" }], "output": "first", "attribute": "state" }
+      ],
+      "calculated": [],
+      "rowFilter": "not isEmpty(changedItems)",
+      "columns": ["name", "title", "state", "caState", "changedItems"],
+      "groupBy": [],
+      "measures": []
+    }
+  ]
+}

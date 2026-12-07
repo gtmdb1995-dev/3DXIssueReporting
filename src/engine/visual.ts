@@ -7,6 +7,7 @@ import type { AttributeValue, DataType } from '../api/types';
 import { aggregate, bucketOf, EMPTY_KEY, ROW_ID, rowTable, type ResultTable, type Row } from './aggregate';
 import { ID_RE, typeMap, type Bucket, type FieldInfo, type GroupField, type Measure } from './dataset';
 import { compileFormula, FormulaError, truthy } from './formula';
+import { filterFormula, REPORT_FILTER_OPS, type ReportFilter } from './filters';
 import type { ReportSpec } from './report';
 
 export type VisualKind = 'kpi' | 'bar' | 'stackedBar' | 'line' | 'donut' | 'table' | 'pivot';
@@ -16,6 +17,29 @@ export const CHART_KINDS: readonly VisualKind[] = ['bar', 'stackedBar', 'line', 
 /** Width on the board: a quarter, a third, half or the full width. */
 export type VisualSize = 's' | 'm' | 'l' | 'xl';
 export const VISUAL_SIZES: readonly VisualSize[] = ['s', 'm', 'l', 'xl'];
+
+/** Status levels (shown with an icon and a word, never colour alone). */
+export type Level = 'warning' | 'critical';
+export const LEVELS: readonly Level[] = ['warning', 'critical'];
+
+/** KPI target: which way is better, and from which value the tile warns or turns critical. */
+export interface KpiTarget {
+  readonly better: 'higher' | 'lower';
+  readonly warning?: number;
+  readonly critical?: number;
+}
+
+/** Table rule: cells of `field` (or the row's first cell when the field is not shown) where the filter holds get a level. */
+export interface Highlight extends ReportFilter {
+  readonly level: Level;
+}
+
+/** Visual types that can show the top N categories plus "Other". */
+export const TOP_KINDS: readonly VisualKind[] = ['bar', 'stackedBar', 'donut'];
+export const MAX_TOP = 50;
+export const MAX_HIGHLIGHTS = 10;
+/** The category that holds everything outside the top N. */
+export const OTHER_KEY = '(other)';
 
 export interface SortSpec {
   readonly field: string;
@@ -46,6 +70,14 @@ export interface VisualDef {
    * where are then derived from them (see compileReport); dataset is "" or the root dataset.
    */
   readonly report?: ReportSpec;
+  /** Drill-through: clicking a point opens this tab, filtered to the objects behind the point. */
+  readonly drillTo?: string;
+  /** Bar, stacked bar, donut: show the N largest categories and put the rest in "Other". */
+  readonly top?: number;
+  /** KPI: target levels. */
+  readonly target?: KpiTarget;
+  /** Table: cell highlight rules. */
+  readonly highlights?: readonly Highlight[];
 }
 
 /** A board filter or cross-filter: keep rows whose (bucketed) value is one of these keys. */
@@ -80,6 +112,8 @@ export interface KpiData extends Base {
   readonly value: AttributeValue;
   readonly label: string;
   readonly dataType: DataType;
+  /** Set when the visual has a target and the value is a number. */
+  readonly status?: Level | 'good';
 }
 export interface ChartData extends Base {
   readonly kind: 'chart';
@@ -88,12 +122,16 @@ export interface ChartData extends Base {
   readonly categories: readonly string[];
   readonly categoryLabel: string;
   readonly series: readonly ChartSeries[];
+  /** With Top N: the category keys folded into "Other" (OTHER_KEY). */
+  readonly otherKeys?: readonly string[];
 }
 export interface TableData extends Base {
   readonly kind: 'table' | 'pivot';
   /** For a row table: the row each table line came from (to drill into it). */
   readonly lineRows?: readonly Row[];
   readonly truncated: boolean;
+  /** Row table with highlights: a level (or null) per table row and column. */
+  readonly levels?: readonly (readonly (Level | null)[])[];
 }
 export type VisualData = KpiData | ChartData | TableData;
 
@@ -143,6 +181,32 @@ export function describeVisual(v: VisualDef, fields: readonly FieldInfo[] | unde
   }
   if (v.limit !== undefined && (!Number.isInteger(v.limit) || v.limit < 1 || v.limit > MAX_TABLE_LIMIT)) {
     errors.push(`${what}: show 1 to ${MAX_TABLE_LIMIT} rows`);
+  }
+
+  if (v.top !== undefined) {
+    if (!TOP_KINDS.includes(v.kind)) errors.push(`${what}: "Top" works on bar, stacked bar and donut charts`);
+    else if (!Number.isInteger(v.top) || v.top < 1 || v.top > MAX_TOP) errors.push(`${what}: "Top" must be 1 to ${MAX_TOP}`);
+  }
+  if (v.target) {
+    const t = v.target;
+    if (v.kind !== 'kpi') errors.push(`${what}: a target works on KPI tiles only`);
+    if (t.better !== 'higher' && t.better !== 'lower') errors.push(`${what}: target: say whether higher or lower is better`);
+    for (const [k, n] of [['warning', t.warning], ['critical', t.critical]] as const) {
+      if (n !== undefined && !Number.isFinite(n)) errors.push(`${what}: target: the ${k} level must be a number`);
+    }
+    if (t.warning !== undefined && t.critical !== undefined) {
+      const wrong = t.better === 'lower' ? t.warning > t.critical : t.warning < t.critical;
+      if (wrong) errors.push(`${what}: target: the warning level must come before the critical level (${t.better} is better)`);
+    }
+  }
+  if (v.highlights?.length) {
+    if (v.kind !== 'table') errors.push(`${what}: highlights work on tables only`);
+    if (v.highlights.length > MAX_HIGHLIGHTS) errors.push(`${what}: at most ${MAX_HIGHLIGHTS} highlight rules`);
+    for (const h of v.highlights) {
+      field(h.field, 'highlight');
+      if (!REPORT_FILTER_OPS.includes(h.op)) errors.push(`${what}: highlight: unknown rule "${String(h.op)}"`);
+      if (!LEVELS.includes(h.level)) errors.push(`${what}: highlight: unknown level "${String(h.level)}"`);
+    }
   }
 
   const needMeasure = () => v.measures.length === 0 && errors.push(`${what}: add a value to show`);
@@ -195,11 +259,14 @@ export function applyFilters(
 ): { rows: Row[]; applied: string[]; skipped: string[] } {
   const known = new Set(fields.map((f) => f.id));
   const active = filters.filter((f) => f.values.length > 0 && (f.sourceVisual === undefined || f.sourceVisual !== visualId));
-  const use = active.filter((f) => known.has(f.field));
-  const skipped = active.filter((f) => !known.has(f.field)).map((f) => f.field);
+  // A filter on ROW_ID (drill-through) keeps exactly the given objects; every dataset has it.
+  const has = (f: ActiveFilter) => f.field === ROW_ID || known.has(f.field);
+  const use = active.filter(has);
+  const skipped = active.filter((f) => !has(f)).map((f) => f.field);
   const sets = use.map((f) => ({ f, keys: new Set(f.values) }));
+  const keyOfRow = (r: Row, f: ActiveFilter) => (f.field === ROW_ID ? String(r[ROW_ID] ?? '') : bucketOf(r[f.field] ?? null, f.bucket));
   return {
-    rows: rows.filter((r) => sets.every(({ f, keys }) => keys.has(bucketOf(r[f.field] ?? null, f.bucket)))),
+    rows: rows.filter((r) => sets.every(({ f, keys }) => keys.has(keyOfRow(r, f)))),
     applied: use.map((f) => f.field),
     skipped,
   };
@@ -235,7 +302,9 @@ export function computeVisual(v: VisualDef, input: { rows: readonly Row[]; field
     const limit = v.limit ?? DEFAULT_TABLE_LIMIT;
     const truncated = lineRows.length > limit;
     lineRows = lineRows.slice(0, limit);
-    return { kind: 'table', ...base, table: rowTable(lineRows, input.fields, v.columns), lineRows, truncated };
+    const table = rowTable(lineRows, input.fields, v.columns);
+    const levels = highlightLevels(v, table, lineRows, known, opts.today);
+    return { kind: 'table', ...base, table, lineRows, truncated, ...(levels ? { levels } : {}) };
   }
 
   const where = new Map<string, (row: Row) => AttributeValue>();
@@ -263,6 +332,7 @@ export function computeVisual(v: VisualDef, input: { rows: readonly Row[]; field
       value: table.rows[0]?.[col] ?? null,
       label: m.label,
       dataType: table.columns[col]?.dataType ?? 'number',
+      ...withStatus(table.rows[0]?.[col] ?? null, v.target),
     };
   }
 
@@ -284,7 +354,7 @@ export function computeVisual(v: VisualDef, input: { rows: readonly Row[]; field
       }),
     });
   });
-  return {
+  const chartData: ChartData = {
     kind: 'chart',
     chart: v.kind as ChartData['chart'],
     ...base,
@@ -293,6 +363,66 @@ export function computeVisual(v: VisualDef, input: { rows: readonly Row[]; field
     categoryLabel: table.columns[0]?.label ?? g.field,
     series,
   };
+  return v.top !== undefined && TOP_KINDS.includes(v.kind) ? topN(chartData, v.top, v.measures.every((m) => m.op === 'count' || m.op === 'sum')) : chartData;
+}
+
+/**
+ * Keeps the N categories with the largest total (over all series, ties in the original order),
+ * largest first, and adds one "Other" category with the sum of the rest. Sums are only right for
+ * additive values (count, sum); for other values "Other" is left empty.
+ */
+export function topN(data: ChartData, n: number, additive = true): ChartData {
+  if (data.categories.length <= n) return data;
+  const total = (i: number) => data.series.reduce((sum, s) => sum + (s.values[i] ?? 0), 0);
+  const order = data.categories.map((_, i) => i).sort((a, b) => total(b) - total(a) || a - b);
+  const keep = order.slice(0, n);
+  const rest = order.slice(n);
+  return {
+    ...data,
+    categories: [...keep.map((i) => data.categories[i] as string), OTHER_KEY],
+    series: data.series.map((s) => ({
+      ...s,
+      values: [...keep.map((i) => s.values[i] ?? null), additive ? rest.reduce((sum, i) => sum + (s.values[i] ?? 0), 0) : null],
+    })),
+    otherKeys: rest.map((i) => data.categories[i] as string),
+  };
+}
+
+/** The KPI status for a value and a target (none without a number or a level). */
+export function kpiStatus(value: AttributeValue, t: KpiTarget | undefined): Level | 'good' | undefined {
+  if (!t || typeof value !== 'number' || (t.warning === undefined && t.critical === undefined)) return undefined;
+  const reached = (level: number | undefined) => level !== undefined && (t.better === 'lower' ? value >= level : value <= level);
+  if (reached(t.critical)) return 'critical';
+  if (reached(t.warning)) return 'warning';
+  return 'good';
+}
+function withStatus(value: AttributeValue, t: KpiTarget | undefined): { status?: Level | 'good' } {
+  const status = kpiStatus(value, t);
+  return status ? { status } : {};
+}
+
+/** Per table line and column: the strongest level of the highlight rules that hold. */
+function highlightLevels(
+  v: VisualDef,
+  table: ResultTable,
+  lines: readonly Row[],
+  known: Map<string, DataType>,
+  today: string,
+): (Level | null)[][] | undefined {
+  const rules = (v.highlights ?? []).flatMap((h) => {
+    const dataType = known.get(h.field);
+    const src = dataType ? filterFormula(h, { id: h.field, dataType }) : undefined;
+    const cond = compileCond(src, known, today);
+    if (!cond) return [];
+    const col = table.columns.findIndex((c) => c.id === h.field);
+    return [{ cond, col: col >= 0 ? col : 0, level: h.level }];
+  });
+  if (!rules.length) return undefined;
+  return lines.map((row) => {
+    const out: (Level | null)[] = table.columns.map(() => null);
+    for (const r of rules) if (r.cond(row) && out[r.col] !== 'critical') out[r.col] = r.level;
+    return out;
+  });
 }
 
 /** The group key of a value as it appears in a result table (null → "(empty)"). */
@@ -323,7 +453,9 @@ export function drillRows(v: VisualDef, data: VisualData, fields: readonly Field
   function matches(r: Row): boolean {
     if (point.category !== undefined && g) {
       const field = m?.dateField && g.bucket ? m.dateField : g.field;
-      if (bucketOf(r[field] ?? null, g.bucket) !== point.category) return false;
+      const key = bucketOf(r[field] ?? null, g.bucket);
+      const other = point.category === OTHER_KEY && data.kind === 'chart' && data.otherKeys;
+      if (other ? !other.includes(key) : key !== point.category) return false;
     }
     if (point.pivotKey !== undefined && v.pivot && bucketOf(r[v.pivot.field] ?? null, v.pivot.bucket) !== point.pivotKey) return false;
     return cond ? cond(r) : true;

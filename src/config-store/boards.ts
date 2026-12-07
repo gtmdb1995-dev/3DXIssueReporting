@@ -12,6 +12,8 @@ import {
   MAX_REPORT_FILTERS,
   MAX_VISUALS_PER_TAB,
   MEASURE_OPS,
+  LEVELS,
+  MAX_HIGHLIGHTS,
   REPORT_FILTER_OPS,
   VISUAL_KINDS,
   VISUAL_SIZES,
@@ -19,6 +21,9 @@ import {
   type BoardFilterDef,
   type BoardTab,
   type DatasetDef,
+  type Highlight,
+  type KpiTarget,
+  type ReportFilter,
   type ReportSpec,
   type VisualDef,
 } from '../engine';
@@ -46,6 +51,40 @@ const names = (raw: Obj, key: string, at: string, max: number): string[] => {
   return list.map((x) => (typeof x === 'string' ? x : fail(at, `${key} must be text`)));
 };
 
+function parseFilterRule(f: unknown, at: string): ReportFilter {
+  if (!isObj(f)) return fail(at, 'invalid filter');
+  const value = str(f, 'value', at, true);
+  return {
+    field: str(f, 'field', at) as string,
+    op: oneOf(f.op, REPORT_FILTER_OPS, at, 'op'),
+    ...(f.values === undefined ? {} : { values: names(f, 'values', at, 1000) }),
+    ...(value === undefined ? {} : { value }),
+  };
+}
+
+const num = (raw: Obj, key: string, at: string): number | undefined => {
+  const v = raw[key];
+  if (v === undefined) return undefined;
+  return typeof v === 'number' && Number.isFinite(v) ? v : fail(at, `"${key}" must be a number`);
+};
+
+function parseTarget(raw: unknown, at: string): KpiTarget {
+  if (!isObj(raw)) return fail(at, 'invalid target');
+  const warning = num(raw, 'warning', at);
+  const critical = num(raw, 'critical', at);
+  return {
+    better: oneOf(raw.better, ['higher', 'lower'] as const, at, 'better'),
+    ...(warning === undefined ? {} : { warning }),
+    ...(critical === undefined ? {} : { critical }),
+  };
+}
+
+function parseHighlights(raw: Obj, at: string): Highlight[] {
+  const list = arr(raw, 'highlights', at);
+  if (list.length > MAX_HIGHLIGHTS) fail(at, `at most ${MAX_HIGHLIGHTS} highlights`);
+  return list.map((h) => ({ ...parseFilterRule(h, at), level: oneOf((h as Obj).level, LEVELS, at, 'level') }));
+}
+
 /** The wells of a report visual. Field names are checked against the schema when the board is shown. */
 function parseReport(raw: unknown, at: string): ReportSpec {
   if (!isObj(raw)) return fail(at, 'invalid report');
@@ -71,16 +110,7 @@ function parseReport(raw: unknown, at: string): ReportSpec {
       };
     }),
     ...(raw.legend === undefined ? {} : { legend: groupField(raw.legend, at) }),
-    filters: filters.map((f) => {
-      if (!isObj(f)) return fail(at, 'invalid filter');
-      const value = str(f, 'value', at, true);
-      return {
-        field: str(f, 'field', at) as string,
-        op: oneOf(f.op, REPORT_FILTER_OPS, at, 'op'),
-        ...(f.values === undefined ? {} : { values: names(f, 'values', at, 1000) }),
-        ...(value === undefined ? {} : { value }),
-      };
-    }),
+    filters: filters.map((f) => parseFilterRule(f, at)),
     columns: names(raw, 'columns', at, MAX_REPORT_FIELDS),
   };
 }
@@ -111,6 +141,20 @@ function parseVisual(raw: unknown, at: string): VisualDef {
     ...(limit === undefined ? {} : { limit: limit as number }),
     size: oneOf(raw.size ?? 'm', VISUAL_SIZES, where, 'size'),
     ...(raw.report === undefined ? {} : { report: parseReport(raw.report, where) }),
+    ...optional(raw, where),
+  };
+}
+
+/** M8 settings: drill-through, Top N, KPI target, table highlights. */
+function optional(raw: Obj, where: string): Pick<VisualDef, 'drillTo' | 'top' | 'target' | 'highlights'> {
+  const drillTo = str(raw, 'drillTo', where, true);
+  const top = num(raw, 'top', where);
+  if (top !== undefined && !Number.isInteger(top)) fail(where, '"top" must be a whole number');
+  return {
+    ...(drillTo === undefined ? {} : { drillTo }),
+    ...(top === undefined ? {} : { top }),
+    ...(raw.target === undefined ? {} : { target: parseTarget(raw.target, where) }),
+    ...(raw.highlights === undefined ? {} : { highlights: parseHighlights(raw, where) }),
   };
 }
 

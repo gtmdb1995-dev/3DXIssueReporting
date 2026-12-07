@@ -11,3 +11,4 @@ export * from './visual';
 export * from './board';
 export * from './model';
 export * from './report';
+export * from './validate';

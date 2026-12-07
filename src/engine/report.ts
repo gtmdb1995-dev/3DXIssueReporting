@@ -5,10 +5,12 @@
  * groupBy, measures, series, columns and condition, so the rest of the engine is unchanged.
  */
 import type { DataType, SchemaResponse } from '../api/types';
-import { EMPTY_KEY } from './aggregate';
 import { emptyDataset, MEASURE_OPS, type Bucket, type DatasetDef, type Measure, type MeasureOp, type RelatedField } from './dataset';
 import { modelFieldMap, modelGroups, type ModelField, type ModelGroup } from './model';
+import { filterFormula, type ReportFilter, type ReportFilterOp } from './filters';
 import { CHART_KINDS, type VisualDef } from './visual';
+
+export { filterFormula, REPORT_FILTER_OPS, type ReportFilter, type ReportFilterOp } from './filters';
 
 export interface ReportGroup {
   readonly field: string;
@@ -22,18 +24,6 @@ export interface ReportValue {
   readonly field?: string;
   /** Own label; empty = "Count of Issue", "Sum of Mass (kg)", … */
   readonly label?: string;
-}
-
-export type ReportFilterOp = 'in' | 'notIn' | 'empty' | 'notEmpty' | 'beforeToday' | 'afterToday' | 'before' | 'after' | 'gt' | 'lt';
-export const REPORT_FILTER_OPS: readonly ReportFilterOp[] = ['in', 'notIn', 'empty', 'notEmpty', 'beforeToday', 'afterToday', 'before', 'after', 'gt', 'lt'];
-
-export interface ReportFilter {
-  readonly field: string;
-  readonly op: ReportFilterOp;
-  /** For in / notIn. */
-  readonly values?: readonly string[];
-  /** For before / after (YYYY-MM-DD) and gt / lt (a number). */
-  readonly value?: string;
 }
 
 export interface ReportSpec {
@@ -120,45 +110,6 @@ export function smartWell(kind: VisualDef['kind'], spec: ReportSpec, field: Mode
   return spec.legend || kind === 'donut' ? 'axis' : 'legend';
 }
 
-/** Text a formula can hold: "Open \"A\"". */
-const quote = (s: string) => `"${s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
-const literal = (v: string, type: DataType): string => {
-  if (type === 'number' && Number.isFinite(Number(v)) && v.trim() !== '') return String(Number(v));
-  if (type === 'bool' && (v === 'true' || v === 'false')) return v;
-  return quote(v);
-};
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
-
-/** A filter as a formula (the engine's own language, no eval). Undefined when it filters nothing yet. */
-export function filterFormula(f: ReportFilter, field: ModelField): string | undefined {
-  const id = field.id;
-  switch (f.op) {
-    case 'in':
-    case 'notIn': {
-      const values = f.values ?? [];
-      if (values.length === 0) return undefined;
-      const any = values.map((v) => (v === EMPTY_KEY ? `isEmpty(${id})` : `${id} = ${literal(v, field.dataType)}`)).join(' or ');
-      return f.op === 'in' ? `(${any})` : `not (${any})`;
-    }
-    case 'empty':
-      return `isEmpty(${id})`;
-    case 'notEmpty':
-      return `not isEmpty(${id})`;
-    case 'beforeToday':
-      return `${id} < today()`;
-    case 'afterToday':
-      return `${id} > today()`;
-    case 'before':
-    case 'after':
-      if (!f.value || !ISO.test(f.value)) return undefined;
-      return `${id} ${f.op === 'before' ? '<' : '>'} date(${quote(f.value)})`;
-    case 'gt':
-    case 'lt':
-      if (f.value === undefined || f.value.trim() === '' || !Number.isFinite(Number(f.value))) return undefined;
-      return `${id} ${f.op === 'gt' ? '>' : '<'} ${Number(f.value)}`;
-  }
-}
-
 export interface CompiledReport {
   /** The dataset to run; undefined when the root cannot be found. */
   readonly dataset?: DatasetDef;
@@ -231,7 +182,8 @@ export function compileReport(v: VisualDef, schema: SchemaResponse, datasetById:
   const groups = modelGroups(schema, base);
   const fields = modelFieldMap(groups);
   const problems: string[] = [];
-  const used = reportFields(spec);
+  // Highlight rules may use fields that are not in the wells: fetch those too.
+  const used = [...reportFields(spec), ...(v.highlights ?? []).map((h) => h.field)];
   if (used.length > MAX_REPORT_FIELDS) problems.push(`At most ${MAX_REPORT_FIELDS} fields in one visual`);
   if (spec.filters.length > MAX_REPORT_FILTERS) problems.push(`At most ${MAX_REPORT_FILTERS} filters on one visual`);
 

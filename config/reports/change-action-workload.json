@@ -1,0 +1,187 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "draft",
+  "owner": "Change board",
+  "description": "Draft: open Change Actions per responsible and what they affect.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "caWorkload",
+      "name": "Change Action workload",
+      "filters": [],
+      "tabs": [
+        {
+          "id": "workload",
+          "name": "Workload",
+          "visuals": [
+            {
+              "id": "open",
+              "title": "Open Change Actions",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Completed",
+                      "Cancelled"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "perResp",
+              "title": "Open Change Actions per responsible (top 5)",
+              "kind": "bar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "responsible"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Completed",
+                      "Cancelled"
+                    ]
+                  }
+                ],
+                "columns": []
+              },
+              "top": 5,
+              "drillTo": "list"
+            },
+            {
+              "id": "itemType",
+              "title": "By affected item type",
+              "kind": "donut",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "affectedItem_itemType"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Completed",
+                      "Cancelled"
+                    ]
+                  }
+                ],
+                "columns": []
+              },
+              "drillTo": "list"
+            }
+          ]
+        },
+        {
+          "id": "list",
+          "name": "List",
+          "visuals": [
+            {
+              "id": "table",
+              "title": "Open Change Actions",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Completed",
+                      "Cancelled"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "severity",
+                  "responsible",
+                  "dueDate"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 500,
+              "highlights": [
+                {
+                  "field": "dueDate",
+                  "op": "beforeToday",
+                  "level": "critical"
+                },
+                {
+                  "field": "severity",
+                  "op": "in",
+                  "values": [
+                    "High"
+                  ],
+                  "level": "warning"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": []
+}

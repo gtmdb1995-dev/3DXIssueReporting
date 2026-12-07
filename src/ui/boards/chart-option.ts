@@ -1,5 +1,5 @@
 /** Turns computed chart data into an ECharts option. Pure, so it is unit-tested. */
-import type { ChartData } from '../../engine';
+import { OTHER_KEY, type ChartData } from '../../engine';
 import type { ChartOption } from './echarts';
 
 /**
@@ -23,6 +23,7 @@ export const escapeHtml = (s: string): string =>
  * stable; values outside that list follow in order of appearance. Past 8: grey.
  */
 export function colorFor(key: string, known: readonly string[], seen: readonly string[]): string {
+  if (key === OTHER_KEY) return OTHER_COLOR; // "Other" (Top N) is always grey
   let i = known.indexOf(key);
   if (i < 0) i = known.length + seen.filter((k) => !known.includes(k)).indexOf(key);
   return SERIES_COLORS[i] ?? OTHER_COLOR;

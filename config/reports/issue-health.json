@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "active",
+  "owner": "Quality team",
+  "description": "Open and overdue Issues, who has them, and the list behind every number.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "issueHealth",
+      "name": "Issue health",
+      "filters": [
+        {
+          "field": "priority",
+          "label": "Priority",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "overview",
+          "name": "Overview",
+          "visuals": [
+            {
+              "id": "open",
+              "title": "Open Issues",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 100,
+                "critical": 150
+              }
+            },
+            {
+              "id": "overdue",
+              "title": "Overdue Issues",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 10,
+                "critical": 30
+              }
+            },
+            {
+              "id": "noCa",
+              "title": "Open Issues without a Change Action",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "resolvedBy_name",
+                    "op": "empty"
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 40,
+                "critical": 80
+              }
+            },
+            {
+              "id": "perOwner",
+              "title": "Open Issues per owner (top 6)",
+              "kind": "bar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "owner"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": []
+              },
+              "top": 6,
+              "drillTo": "details"
+            },
+            {
+              "id": "byState",
+              "title": "Open Issues by state and priority",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "state"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "priority"
+                }
+              },
+              "drillTo": "details"
+            }
+          ]
+        },
+        {
+          "id": "details",
+          "name": "Details",
+          "visuals": [
+            {
+              "id": "list",
+              "title": "Open Issues",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "priority",
+                  "owner",
+                  "dueDate",
+                  "resolvedBy_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 500,
+              "highlights": [
+                {
+                  "field": "dueDate",
+                  "op": "beforeToday",
+                  "level": "critical"
+                },
+                {
+                  "field": "priority",
+                  "op": "in",
+                  "values": [
+                    "Urgent"
+                  ],
+                  "level": "warning"
+                },
+                {
+                  "field": "resolvedBy_name",
+                  "op": "empty",
+                  "level": "warning"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": []
+}

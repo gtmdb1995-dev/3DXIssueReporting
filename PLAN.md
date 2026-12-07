@@ -227,6 +227,15 @@ Build visuals by picking a type and dragging or clicking fields onto wells (X-ax
 *Done when:* a report with KPI tiles, a stacked bar, a chart on a field two objects away and a table is built with clicks and drags only, and its numbers match the M5 example board (`tests/e2e/report.spec.ts`).
 *As built:* `src/engine/model.ts` (field list), `src/engine/report.ts` (wells → dataset + visual), related output `each` (one row per related object; measures and drill-downs still count each object once), `src/ui/report/ReportPane.vue`. Every field from every root only reads (`tests/readonly/report-fields.test.ts`).
 
+**M8 – Team reports, checks, drill-through, Top N and thresholds, single-visual widget**
+Ideas taken from the TECHNIA Helium / Value Components comparison, without their XML configuration or server install. Everything stays client-side, bundled and read-only.
+1. *Team reports.* Report files (the normal export JSON) placed in `config/reports/` are bundled into the build (works from `file://`). They show under "Team reports" with a status (`active` or `draft`, drafts only with "Show drafts"), an owner and a description; users open them read-only and click "Copy to my reports". `src/config-store/library.ts`.
+2. *Checks with clear messages.* `src/engine/validate.ts` checks a board and its datasets against the schema: unknown object types and fields (with "did you mean"), filter values that do not exist, missing datasets, drill-through targets. Used on import (the import shows the problems instead of failing silently) and for team report files (a broken file is listed with its problems; a unit test fails CI on any problem in `config/reports/`).
+3. *Drill-through.* A visual can drill through to another tab: clicking a point opens that tab filtered to exactly the objects behind the point (by object id), with a "Back" chip.
+4. *Top N and thresholds.* Bar, stacked bar and donut can show the top N categories plus "Other" (clickable). KPI tiles can have a target with warning/critical levels (icon + label + colour). Table visuals can highlight cells by rule (e.g. due date before today → critical).
+5. *Single-visual mode.* "Show only this visual" pins one visual of a saved report; the widget then shows just that visual (with the report's filters), so a 3DDashboard can be built from several small Insight widgets. The pin is kept in the boards setting (the existing `insightBoards` preference; no new preference).
+*Done when:* each item has unit tests and an e2e test (`tests/e2e/m8.spec.ts`), docs are updated, and build, lint, unit, read-only and e2e tests pass.
+
 **Later – Platform spike (on the on-premise test environment)**
 Verify the endpoint templates, enable `wafdata`, compare live responses with offline responses, register as an Additional App for a pilot group.
 

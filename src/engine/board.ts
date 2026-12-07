@@ -69,6 +69,9 @@ export function describeBoard(board: BoardDef, fieldsOf: (datasetId: string) => 
     for (const v of t.visuals) {
       if (visualIds.has(v.id)) errors.push(`Visual "${v.title}": id "${v.id}" is used twice`);
       visualIds.add(v.id);
+      if (v.drillTo !== undefined && (v.drillTo === t.id || !board.tabs.some((x) => x.id === v.drillTo))) {
+        errors.push(`Tab "${t.name}", "${v.title || v.id}": drills through to a tab that does not exist`);
+      }
       // A report visual may be unfinished when saved, as in Power BI; its card says what is missing.
       if (v.report) continue;
       errors.push(...describeVisual(v, fieldsOf(v.dataset)).map((e) => `Tab "${t.name}", ${e}`));

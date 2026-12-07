@@ -384,7 +384,10 @@ td.lvl-critical { background: #fde7e7; }
 .problems-list { margin: 4px 0; padding-left: 18px; font-size: 12px; color: #b71c1c; }
 .chip.through { background: var(--accent-soft); }
 .single-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 8px; }
-.single .board-grid { grid-template-columns: 1fr; }
+.boards.single { display: block; }
+.single .grid { grid-template-columns: 1fr; }
+.name-row { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.name-row .badge { margin-left: 0; }
 .single .visual { grid-column: 1 / -1; }
 .data-list summary { cursor: pointer; font-size: 13px; color: var(--mute); }
 .data-list .scroll { max-height: 220px; }

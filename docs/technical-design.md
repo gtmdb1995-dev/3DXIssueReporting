@@ -46,6 +46,11 @@ ESLint (`eslint-plugin-boundaries`) enforces this table; `scripts/static-scan.mj
 - Datasets and boards: versioned JSON (`schemaVersion: 1`), validated on load and import (`config-store/datasets.ts`, `config-store/boards.ts`).
 - Storage: `localStorage` in the standalone page (best effort), widget preferences inside 3DDashboard (`config-store/widget-preferences.ts`: two fixed names, size cap). The UI talks to one `KeyValueStorage`, chosen by the entry.
 - Board files (`kind: "insight-widget/boards"`) embed the datasets they use; import renames clashing datasets instead of overwriting.
+- Team reports: `config/reports/*.json` (board files plus optional `status`, `owner`, `description`) are inlined by `import.meta.glob(..., { eager: true })` in `src/ui/library.ts` and parsed by `config-store/library.ts`. Copying gives the board a new id and merges its datasets like an import.
+- Checks: `engine/validate.ts` (`checkBoards`) checks boards and datasets against the schema (unknown types, fields, filter values, board filters, drill-through targets), with edit-distance suggestions. Used on import and for team reports; a unit test runs it on every team report.
+- Visual settings added in M8 (all optional): `drillTo` (tab id), `top` (bar, stacked bar, donut; `topN` folds the rest into `OTHER_KEY` and keeps `otherKeys` for drilling and cross-filtering), `target` (KPI; `kpiStatus`), `highlights` (table; filter rules from `engine/filters.ts` with a level, computed to `levels` per cell).
+- Drill-through filters the target tab by object id: an `ActiveFilter` on `ROW_ID`, which every dataset has.
+- Single-visual mode: `{ board, visual }` stored as `view` inside the boards setting (same storage key and preference name as the boards).
 
 ## 5. Read-only design
 

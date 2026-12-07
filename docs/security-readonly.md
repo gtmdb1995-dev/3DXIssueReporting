@@ -35,7 +35,8 @@ The Insight Widget **reads** Issues, Change Actions and related items from 3DEXP
 | Data leaves to a third party | C5, C11; the widget only talks to the configured platform services through WAFData |
 | Script injection via platform values (titles, descriptions) | Vue escapes all text; chart tooltips escape HTML (`src/ui/boards/chart-option.ts`, `chart-option.test.ts`) |
 | Script injection via formulas | Own parser and evaluator, no `eval`/`Function` (`src/engine/formula.ts`, `formula.test.ts`) |
-| Malicious board/dataset file on import | Strict schema validation, limits, no overwrite of existing datasets (`config-store/boards.ts`, `boards-file.test.ts`) |
+| Malicious board/dataset file on import | Strict schema validation, limits, no overwrite of existing datasets (`config-store/boards.ts`, `boards-file.test.ts`); checks against the schema are only reported, nothing is run (`engine/validate.ts`, `m8-library.test.ts`) |
+| Team reports (`config/reports/`) | Bundled at build time (no run-time fetch, C11); parsed with the same strict validation as imports; read-only in the UI, copying only adds to the user's own boards (`config-store/library.ts`, `m8-library.test.ts`) |
 | Spreadsheet formula injection in exports | CSV puts a `'` before text starting with `= + - @`, tab or CR (`src/export/csv.ts`); XLSX writes every value as an inline string or number, never a formula (`src/export/xlsx.ts`); both in `export.test.ts` |
 | Too much data loaded (denial of service on the browser or platform) | `pageSize`, `maxRowsPerRefresh`, `maxExpandDepth`, request timeout (`config/app.json`, `config/platform.json`) |
 | Preferences filled with large data | C9 size cap; error shown, nothing written |

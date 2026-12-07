@@ -389,7 +389,7 @@ const allFields = computed(() => {
   for (const v of allVisuals.value) for (const f of fieldsFor(v)) if (!out.has(f.id)) out.set(f.id, f);
   return out;
 });
-const filterLabels = computed(() => new Map((draft.value?.filters ?? []).map((f) => [f.field, f.label])));
+const filterLabels = computed(() => new Map([[ROW_ID, 'the drill-through selection'], ...(draft.value?.filters ?? []).map((f): [string, string] => [f.field, f.label])]));
 const newFilterField = ref('');
 function addFilter() {
   const f = allFields.value.get(newFilterField.value);
@@ -525,7 +525,7 @@ function select(stored: VisualDef, point: DrillPoint) {
   const rows = drillRows(v, data, run.fields, point, props.today);
   const m = point.measureId ? v.measures.find((x) => x.id === point.measureId) : undefined;
   const parts = [v.title, point.category, point.pivotKey, m && v.measures.length > 1 ? m.label : undefined].filter((x) => x !== undefined);
-  if (stored.drillTo && stored.drillTo !== tab.value?.id && draft.value?.tabs.some((t) => t.id === stored.drillTo)) {
+  if (!props.single && stored.drillTo && stored.drillTo !== tab.value?.id && draft.value?.tabs.some((t) => t.id === stored.drillTo)) {
     through.value = { tab: stored.drillTo, from: tab.value?.id ?? '', ids: [...new Set(rows.map((r) => String(r[ROW_ID])))], concept: conceptOf(stored), text: parts.join(' · ') };
     activeTab.value = stored.drillTo;
     cross.value = null;
@@ -704,16 +704,18 @@ function openRow(row: Row) {
                 :title="t.entry.description ?? ''"
                 @click="openTeam(t.entry, b)"
               >
-                {{ b.name }}
-                <span
-                  v-if="t.entry.status === 'draft'"
-                  class="badge draft"
-                >Draft</span>
-                <span
-                  v-if="t.problems.length"
-                  class="badge bad"
-                  :title="t.problems.join('\n')"
-                >{{ t.problems.length }} problem{{ t.problems.length === 1 ? '' : 's' }}</span>
+                <span class="name-row">
+                  {{ b.name }}
+                  <span
+                    v-if="t.entry.status === 'draft'"
+                    class="badge draft"
+                  >Draft</span>
+                  <span
+                    v-if="t.problems.length"
+                    class="badge bad"
+                    :title="t.problems.join('\n')"
+                  >{{ t.problems.length }} problem{{ t.problems.length === 1 ? '' : 's' }}</span>
+                </span>
                 <span class="small muted">{{ t.entry.description }}<template v-if="t.entry.owner"> · {{ t.entry.owner }}</template></span>
               </button>
             </li>
@@ -1058,7 +1060,7 @@ function openRow(row: Row) {
             :first="i === 0"
             :last="i === tab.visuals.length - 1"
             :filter-labels="filterLabels"
-            :drill-label="tabName(v.drillTo)"
+            :drill-label="single ? undefined : tabName(v.drillTo)"
             :pinnable="!single && !editing && !libraryFile && isSaved && !dirty"
             @pin="pin(v)"
             @select="(p: DrillPoint) => select(v, p)"

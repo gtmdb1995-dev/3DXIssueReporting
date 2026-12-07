@@ -79,6 +79,27 @@ Open **Boards**, click **New board** (you need at least one dataset), give it a 
 - Each visual: **CSV**, **XLSX** (Excel) and, for charts, **PNG**. Text that a spreadsheet would read as a formula is saved as plain text.
 - **Export** on a board saves one file with the board and the datasets it uses. **Import…** loads it again, also on another computer. If a dataset in the file has the same name as a different one you already have, the imported one is added under a new name; yours is never overwritten.
 
+## Team reports
+
+Under **Team reports** (left) are reports your administrator prepared. They open **read-only**: you can filter, click and export, but not change them. **Copy to my reports** makes your own copy, which you can change and save; the team report itself stays as it is. Reports marked **Draft** appear only with **Show drafts**. A team report with a problem (e.g. a field that does not exist on this platform) shows how many; hover to read them.
+
+## Format: Top N, targets, highlights, drill-through
+
+In the report editor, the **Format** box under the wells offers what fits the visual:
+
+- **Show top N** (bar, stacked bar, donut): the N largest categories, the rest together as **(other)**. Clicking (other) works like any bar.
+- **Target** (KPI): say whether lower or higher is better, and from which value the tile shows **⚠ Warning** or **⛔ Critical** (✓ On target otherwise).
+- **+ Highlight cells** (table): e.g. *Due Date · is before today · ⛔ Critical*. The cell of that field gets the icon and a colour; a rule on a field that is not a column marks the first cell of the row.
+- **Click opens** (charts): pick another tab. A click on a bar then opens that tab with **exactly the objects behind the bar**; the chip at the top says so, and **← Back** returns.
+
+## Show only one visual (Pin)
+
+On a saved report, **Pin** on a visual makes this widget show only that visual (with the report's filters). Use it to build a 3DDashboard from several small Insight widgets, each pinned to a different visual. **Show the full report** undoes it. The pin is kept with your reports.
+
+## Checks on import
+
+**Import…** checks the file against the platform's object types and fields. Problems are listed under the message, with a suggestion where possible, e.g. *unknown field "stat" (did you mean "state"?)* or *the value "Hgh" does not exist (did you mean "High"?)*. The file is imported anyway, so you can fix it in the editor.
+
 ## Where your work is kept
 
 | Where you run it | Kept in | Notes |

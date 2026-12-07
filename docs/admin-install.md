@@ -43,9 +43,23 @@ While locked, `widget.html` shows the synthetic data with a banner that says why
 4. Register it in 3DDashboard as an **Additional App** (or the equivalent in our release) for a pilot group, pointing to the URL of `widget.html`.
 5. Open it on a dashboard. Check the top line (**Live** or **Offline**) and the Request inspector: every call must be `GET` or the search `POST`, with status `sent`.
 
+## Team reports (`config/reports/`)
+
+Team reports are report files that every user sees under **Team reports**, read-only, with **Copy to my reports**. There is no XML and no server part.
+
+1. Build the report in the widget and click **Export**. That file is a team report as it is.
+2. Optionally add three fields at the top level of the file:
+   - `"status": "active"` or `"draft"` (default `active`; drafts show only with *Show drafts*, for a preview before release),
+   - `"owner": "Quality team"`,
+   - `"description": "One line for the list"`.
+3. Put the file in `config/reports/` (any name ending in `.json`) and build. The build puts the files inside `index.html` and `widget.html`; nothing is fetched at run time.
+4. `npm test` checks every file in `config/reports/` against the synthetic schema and fails on any problem (unknown field, value or object type). Against the real platform, the widget shows a problem count next to a team report that does not fit.
+
+To release a draft: change `"status"` to `"active"` and rebuild. To withdraw a report: remove the file and rebuild.
+
 ## Widget settings (preferences)
 
-Inside 3DDashboard the widget keeps **its own boards and datasets** in two widget preferences: `insightBoards` and `insightDatasets`. These are the only things it saves, they never contain 3DEXPERIENCE data (only report definitions), and they are limited to `preferences.maxBytes`. This is the one approved exception to the read-only rule (see `security-readonly.md`). Users can always export and import their boards as files.
+Inside 3DDashboard the widget keeps **its own boards and datasets** in two widget preferences: `insightBoards` and `insightDatasets`. These are the only things it saves, they never contain 3DEXPERIENCE data (only report definitions, plus which visual is pinned in single-visual mode, kept inside `insightBoards`), and they are limited to `preferences.maxBytes`. This is the one approved exception to the read-only rule (see `security-readonly.md`). Users can always export and import their boards as files.
 
 ## Updating and rolling back
 

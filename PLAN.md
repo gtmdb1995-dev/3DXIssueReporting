@@ -3,7 +3,7 @@
 A read-only reporting widget for 3DEXPERIENCE (3DDashboard), built so it can be developed and demoed **without any connection to the platform**:
 
 - The widget builds the **real API requests** (3DSearch / REST modeler calls) exactly as it will in production.
-- In **offline mode**, those requests are not sent. An *offline transport* answers them from an **Excel export** of the platform.
+- In **offline mode**, those requests are not sent. An *offline transport* answers them from a **built-in synthetic data set** (no Excel import, no files to load).
 - The build output is a **single `index.html`** that runs by double-clicking it from a local folder (no web server, no internet).
 - Later, the same code runs as a 3DDashboard widget on the on-premise server by switching the transport to WAFData.
 
@@ -15,9 +15,9 @@ A read-only reporting widget for 3DEXPERIENCE (3DDashboard), built so it can be 
 1. Users pick a concept (type), fields, relationships and filters → build datasets.
 2. Users build visuals (KPI, bar, stacked bar, line, donut, table, pivot) and arrange them on boards.
 3. Every data access is expressed as an HTTP request object that passes the **read-only gateway**.
-4. Works fully offline on Excel exports; switchable to the live platform without changing UI or engine code.
+4. Works fully offline on the built-in synthetic data set; switchable to the live platform without changing UI or engine code.
 5. Hostable from a local folder (`file://`) and, later, from the on-premise web server.
-6. **First target concepts: Issue and Change Action** (with their related items). Other concepts (e.g. steel plates) come later and must need no code change, only a mapping profile.
+6. **First target concepts: Issue and Change Action** (with their related items). Other concepts (e.g. steel plates) come later and must need no engine or UI code change.
 7. **Low-code reporting.** Users set up every report themselves in the UI (dataset → visual → board). No report is hard-coded; example reports are test cases, not features.
 
 **Non-goals (for now)**
@@ -34,14 +34,14 @@ UI (boards, builders)
    │  QuerySpec  (concept, fields, filters, relations, aggregation)
    ▼
 Analytics engine  ──►  Request builder  ──►  ReadOnlyGateway  ──►  Transport
-(group/aggregate/       (turns QuerySpec      (allowlist, GET/       ├─ OfflineExcelTransport  ← now
+(group/aggregate/       (turns QuerySpec      (allowlist, GET/       ├─ OfflineTransport       ← now
  pivot, calc fields)     into ApiRequest[])    search-POST only,     └─ WafDataTransport       ← later (on-prem)
                                                logs every call)
 ```
 
 - **`ApiRequest`** = `{ method, service, path, query, body, purpose }`. It is the exact call the live widget would make.
 - **`ReadOnlyGateway`** checks every `ApiRequest` before any transport sees it: method allowed, path matches the allowlist, no CSRF token header, then logs it.
-- **`OfflineExcelTransport`** interprets the request (e.g. "search type X with predicates Y, page 2") and answers it from the loaded workbook in the **same response shape** the platform returns.
+- **`OfflineTransport`** interprets the request (e.g. "search type X with predicates Y, page 2") and answers it from the built-in synthetic data set in the **same response shape** the platform returns.
 - **`WafDataTransport`** (stub now) will call `WAFData.authenticatedRequest` with the same `ApiRequest`.
 - A **Request inspector** panel shows every generated call (method, URL, body, response size, time). It doubles as evidence for the security review.
 
@@ -56,58 +56,41 @@ Opening a page via `file://` has browser restrictions. Design around them:
 | Constraint | Solution |
 | --- | --- |
 | ES module scripts don't load from `file://` in Chrome/Edge | Bundle everything into **one `index.html`** (Vite + `vite-plugin-singlefile`): inline JS and CSS |
-| `fetch()` of local files is blocked | User loads the Excel with a **file picker or drag-and-drop** (FileReader works on `file://`) |
+| `fetch()` of local files is blocked | The synthetic data set is **generated in code** inside the bundle; nothing is loaded from disk |
 | No internet allowed / security review | **No CDN, no web fonts, no telemetry.** All libraries bundled; system fonts only |
 | `localStorage` on `file://` is unreliable and shared | Boards and datasets saved by **Export / Import JSON** files; `localStorage` only as best-effort autosave |
 | Later: hosted on the on-premise server | Same bundle; add a widget entry (`widget.html`) that reads/writes settings via widget preferences |
 
-Deliverable check: copy `dist/` to any folder or network share → double-click `index.html` → load the Excel file → it works with no network.
+Deliverable check: copy `dist/` to any folder or network share → double-click `index.html` → it works with no network.
 
 ---
 
-## 4. Excel export input
+## 4. Synthetic data set (offline data source)
 
-### 4.1 What we assume
+There is **no Excel or CSV import**. Offline, the transport answers from a synthetic data set that is generated in code (`src/api/transports/offline/synthetic/`) and bundled into `index.html`.
 
-Exports from 3DEXPERIENCE (3DSearch results, tables or structure exports) have a header row of attribute display names and one row per object. Exports differ per app and per release, so the widget **never hard-codes column names**. A mapping step handles this.
+### 4.1 Generation
 
-### 4.2 Workbook contract (normalised model)
+- **Deterministic:** a seeded random generator, so the same seed and "as of" date always give the same data (tests use a fixed date; the app uses today, so "open" and "overdue" look realistic).
+- **Fictional only:** generic people ("Demo User 01"), generic item names. Never real object names or values (CLAUDE.md rule 5).
 
-After mapping, the engine works on this model:
+### 4.2 Concepts, attributes and relationships
 
-- **Objects**: one sheet per concept (e.g. `Change Action`, `Plate`, `Structure Design unit`). Required columns: an **ID** (physical ID or name+revision) and **Type**. All other columns are attributes.
-- **Relationships** (optional): either
-  - a sheet `Relationships` with columns `fromId`, `relationship`, `toId`, or
-  - a parent column in a structure export (`Level` / `Parent`), which is converted into relationships on import.
-- **Schema hints** (optional): a sheet `_schema` with `concept`, `attribute`, `displayName`, `dataType` (`string|number|date|enum|person|bool`), `unit`.
+- `Issue`: id, name, title, maturity state, priority, owner, created, due date, closed date.
+- `Change Action`: id, name, title, maturity state, severity, responsible, created, due date, completed date.
+- `Item`: the Engineering Items / documents the other two point to (id, name, title, revision, item type, maturity state, mass, so there is a number to sum).
+- Relationships (both directions can be followed):
+  - `reportedAgainst`: Issue → Item
+  - `resolvedBy`: Issue → Change Action
+  - `affectedItem`: Change Action → Item
+  - `realizedItem`: Change Action → Item (the next revision of an affected item)
+- A schema (concepts, attributes, data types `string|number|date|enum|person|bool`, enum values) is part of the data set and answers the schema request.
 
-### 4.3 Import flow
+### 4.3 What the data must contain (for the low-code test reports)
 
-1. User drops one or more `.xlsx` / `.csv` files.
-2. The widget lists sheets → user marks each sheet as a concept (default: sheet name).
-3. Column mapping screen: pick the ID column, Type column and (optionally) parent/level column. Data types are inferred, and the user can override them.
-4. The mapping is saved as a **mapping profile** (JSON) so the next export of the same kind imports in one click.
-5. The data is held in memory only. Nothing is written back to the file.
+Open and closed items, overdue items, Issues without a CA, CAs without affected items, every maturity state, and created dates spread over 12+ months.
 
-### 4.4 Sample data
-
-Create **synthetic** sample workbooks in `samples/` (never real exports). Issues and Change Actions come first:
-- `issues-change-actions.xlsx`:
-  - `Issue`: ID, name, title, type, maturity state, priority, owner, created, due date, closed date.
-  - `Change Action`: ID, name, title, type, maturity state, severity, responsible, created, due date, completed date.
-  - `Item`: the Engineering Items / documents the other two point to (ID, name, revision, type, maturity state).
-  - `Relationships` sheet (`fromId`, `relationship`, `toId`) covering four links:
-    - `reportedAgainst`: Issue → Item
-    - `resolvedBy`: Issue → Change Action
-    - `affectedItem`: Change Action → Item
-    - `realizedItem`: Change Action → Item
-  - Enough variety for the low-code test reports: open and closed items, overdue items, Issues without a CA, CAs without affected items, dates spread over 12+ months.
-- `issues-messy.xlsx`: the same Issue data as a "messy" export (extra header rows, merged title row, Dutch decimal commas and `dd-mm-yyyy` dates, a parent/level structure instead of a `Relationships` sheet) to test mapping robustness.
-- Later: `steel-plates.xlsx` (Structure Design units → Plates with thickness, material grade, mass, maturity), to prove a new concept needs only a mapping profile.
-
-Attribute names, maturity states and relationship names in the samples are **illustrative**. They are mapped to the real names of our release by mapping profiles, never by code.
-
-Real exports go in a git-ignored `data-local/` folder.
+Attribute names, maturity states and relationship names are **illustrative**. In the platform spike they are aligned with the real names of our release in configuration, not in engine or UI code.
 
 ---
 
@@ -154,7 +137,6 @@ The offline transport must support exactly these request kinds. Any other reques
 | Language | TypeScript | – |
 | Build | Vite + `vite-plugin-singlefile` | MIT |
 | UI | Vue 3 (matches Dassault's widget samples) | MIT |
-| Excel / CSV parsing | SheetJS Community Edition (install the official tarball from the SheetJS CDN at build time, not the outdated npm package), or ExcelJS | Apache-2.0 / MIT |
 | Charts | Apache ECharts | Apache-2.0 |
 | Grid / table | Plain table with virtual scrolling, or a small MIT grid | MIT |
 | Tests | Vitest (unit), Playwright (opens `dist/index.html` via `file://`) | Apache-2.0 / MIT |
@@ -174,8 +156,7 @@ insight-widget/
 ├─ config/
 │  ├─ endpoints.json         # request templates (TODO_VERIFY)
 │  └─ app.json               # transport: "offline" | "wafdata", page size, caps
-├─ samples/                  # synthetic workbooks only
-├─ data-local/               # real exports – .gitignored
+├─ data-local/               # never committed – .gitignored
 ├─ src/
 │  ├─ main.ts                # standalone entry (index.html)
 │  ├─ widget.ts              # 3DDashboard entry (later)
@@ -186,7 +167,7 @@ insight-widget/
 │  │  ├─ builders/           # schema, search, expand request builders
 │  │  ├─ gateway/            # ReadOnlyGateway + allowlist
 │  │  └─ transports/
-│  │     ├─ offline-excel/   # import, mapping, in-memory store, request interpreter
+│  │     ├─ offline/         # synthetic data set, in-memory store, request interpreter
 │  │     └─ wafdata/         # stub; throws "not enabled" until Phase 6
 │  ├─ config-store/          # boards/datasets JSON, import/export, autosave
 │  └─ export/                # CSV, XLSX, PNG of visuals
@@ -215,9 +196,9 @@ Vite + Vue + TS, single-file build, ESLint boundaries, Vitest, Playwright, `.git
 `ApiRequest`/`ApiResponse` types, `config/endpoints.json`, `ReadOnlyGateway` with allowlist and logging, read-only test suite and static scan.
 *Done when:* every forbidden call is rejected in tests; CI scan fails on a planted `DELETE`.
 
-**M2 – Excel import and mapping**
-Drag-and-drop or file picker, sheet → concept, column mapping, type inference, relationships from sheet or parent column, mapping profiles (JSON), synthetic sample workbooks (`issues-change-actions.xlsx`, `issues-messy.xlsx`).
-*Done when:* both sample workbooks import correctly (including the messy one) with all four Issue/CA relationships, and a saved mapping profile re-imports them in one click.
+**M2 – Synthetic data set**
+Seeded generator for Issues, Change Actions and Items with the four relationships (§4), schema, and an in-memory store indexed by id and by relationship in both directions.
+*Done when:* the data set is deterministic, referentially consistent, lifecycle-consistent (dates and states agree) and contains everything §4.3 lists, all proven by tests.
 
 **M3 – Offline transport and request builders**
 Schema, search (filters, paging, attribute selection) and expand builders; the offline interpreter answers them from the in-memory store in platform-like response shapes; Request inspector panel.
@@ -225,7 +206,7 @@ Schema, search (filters, paging, attribute selection) and expand builders; the o
 
 **M4 – Dataset builder and engine**
 Concept picker, fields, filters (AND/OR groups), relationship follow (depth 2, both directions), relationship filters ("has / has no related …", count of related), group/aggregate/pivot, date bucketing (week/month/quarter), calculated fields via a formula editor (e.g. `daysOpen = today() - created`, `overdue = dueDate < today() and state != "Closed"`), preview with count.
-*Done when:* these example datasets can be built **in the UI only** (no code change) from `issues-change-actions.xlsx`, saved as JSON and reloaded:
+*Done when:* these example datasets can be built **in the UI only** (no code change) from the synthetic data set, saved as JSON and reloaded:
 - open Issues and CAs per maturity state and priority/severity;
 - days open and overdue count per owner/responsible;
 - Issues created vs. closed per month;
@@ -246,9 +227,8 @@ Verify the endpoint templates, enable `wafdata`, compare live responses with off
 
 ## 10. Information to collect before or while building
 
-- One or two **real exports** (kept in `data-local/`) of the concepts you want first: which app they came from and how they were exported.
-- Which **relationships** matter (decided: Issue → reported against, Issue → resolved by CA, CA → affected items, CA → realized items) and whether real exports contain them, and under which names.
-- The real **maturity states** and attribute names of Issue and Change Action in our release (to build the first real mapping profiles).
+- Which **relationships** matter (decided: Issue → reported against, Issue → resolved by CA, CA → affected items, CA → realized items) and their real names in our release.
+- The real **maturity states** and attribute names of Issue and Change Action in our release (to align the synthetic names in the platform spike).
 - Platform **release/FD level**, to verify the endpoint templates later.
 - The first **5–10 reports** users will build themselves, to check the low-code builders cover them.
 - Approval to use the listed **libraries** (licences) and any internal coding standards.

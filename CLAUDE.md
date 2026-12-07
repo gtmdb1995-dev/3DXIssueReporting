@@ -1,6 +1,6 @@
 # CLAUDE.md – Insight Widget
 
-Read-only reporting widget for 3DEXPERIENCE. It is developed offline against Excel exports and later deployed on on-premise servers. See `PLAN.md` for architecture and milestones.
+Read-only reporting widget for 3DEXPERIENCE. It is developed offline against a built-in synthetic data set (no Excel import) and later deployed on on-premise servers. See `PLAN.md` for architecture and milestones.
 
 ## Hard rules (never break these)
 
@@ -8,7 +8,7 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against Exc
 2. **One door to the platform.** Only `src/api/gateway/` may call a transport. No `fetch`, `XMLHttpRequest` or `WAFData` anywhere else.
 3. **No network at runtime.** No CDNs, web fonts, analytics or external URLs. Every dependency is bundled. Use system fonts.
 4. **Must run from `file://`.** The build output is a single self-contained `dist/index.html`. Don't introduce anything that needs a web server: no runtime `fetch` of local files, no lazy-loaded chunks, no service workers.
-5. **No real data in git.** Real exports live in `data-local/` (git-ignored). `samples/` contains synthetic data only. Never paste real object names or values into code, tests or docs.
+5. **No real data in git.** Test data is synthetic, generated in code. `data-local/` (git-ignored) is the only place for anything real. Never paste real object names or values into code, tests or docs.
 6. **Don't invent platform endpoints.** Endpoint paths stay as `TODO_VERIFY` placeholders in `config/endpoints.json` until they are verified against the real platform. Don't hard-code URLs in code.
 
 ## Conventions
@@ -17,7 +17,7 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against Exc
 - New runtime dependency → add it to `THIRD_PARTY.md` (name, version, licence, purpose) and prefer MIT or Apache-2.0.
 - Every gateway rule has a test in `tests/readonly/`. Every request builder has a test that checks the exact `ApiRequest` produced.
 - Offline transport responses mimic the platform response shape; keep that shape defined in `src/api/types.ts`.
-- User settings (boards, datasets, mapping profiles) are plain versioned JSON (`"schemaVersion": 1`).
+- User settings (boards, datasets) are plain versioned JSON (`"schemaVersion": 1`).
 
 ## Commands
 

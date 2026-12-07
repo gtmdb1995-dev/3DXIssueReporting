@@ -102,7 +102,15 @@ export function generateDataSet(options: GenerateOptions): DataSet {
   }
 
   // Change Actions, in date order, so revisions follow each other in time.
-  interface CaRec { id: string; created: number }
+  interface CaRec { id: string; created: number; firstAffected: ItemRec | undefined }
+  /**
+   * Open work that is past due usually gets a new due date (as in practice); only some stays overdue.
+   * Returns the (possibly rescheduled) due day.
+   */
+  const reschedule = (created: number, due: number, open: boolean, keepOverdue: number): number => {
+    if (!open || due >= today || rng.chance(keepOverdue)) return due;
+    return Math.max(created + 14, today + rng.int(-10, 45));
+  };
   const cas: CaRec[] = [];
   const caCount = options.changeActions ?? 120;
   const caCreated = Array.from({ length: caCount }, createdDay).sort((x, y) => x - y);
@@ -118,7 +126,8 @@ export function generateDataSet(options: GenerateOptions): DataSet {
         : age > 45
           ? rng.weighted([['Completed', 3], ['Cancelled', 0.4], ['In Approval', 2], ['In Work', 3], ['Draft', 0.5]] as const)
           : rng.weighted([['Draft', 3], ['In Work', 4], ['In Approval', 1], ['Completed', 0.3]] as const);
-    const dueDate = created + rng.int(20, 90);
+    const open = state !== 'Completed' && state !== 'Cancelled';
+    const dueDate = reschedule(created, created + rng.int(20, 90), open, 0.35);
     const completed = state === 'Completed' ? Math.min(today, created + rng.int(5, 120)) : null;
 
     // Every 10th CA has no affected items, so "CAs without affected items" always exists.
@@ -167,7 +176,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
         links.push({ from: id, relationship: 'realizedItem', to: realizedId });
       }
     }
-    cas.push({ id, created });
+    cas.push({ id, created, firstAffected: affected[0] });
   }
 
   // Issues, in date order (numbers follow creation).
@@ -184,8 +193,20 @@ export function generateDataSet(options: GenerateOptions): DataSet {
           ? rng.weighted([['Closed', 3], ['Review', 2], ['Active', 3], ['Assigned', 1.5], ['Draft', 0.5]] as const)
           : rng.weighted([['Draft', 2], ['Assigned', 3], ['Active', 2], ['Review', 0.5], ['Closed', 0.3]] as const);
     const closed = state === 'Closed' ? Math.min(today, created + rng.int(2, 150)) : null;
-    const against = rng.sample(baseItems, rng.chance(0.8) ? 1 : 2);
+
+    // Resolved by a CA created on or after the Issue (within 120 days); only once work has started.
+    let resolver: CaRec | undefined;
+    if ((state === 'Active' || state === 'Review' || state === 'Closed') && rng.chance(0.7)) {
+      const candidates = cas.filter((ca) => ca.created >= created && ca.created <= created + 120);
+      if (candidates.length > 0) resolver = rng.pick(candidates);
+    }
+    // An Issue resolved by a CA is reported against an item that CA changes, so their titles match.
+    const sampled = rng.sample(baseItems, rng.chance(0.8) ? 1 : 2);
+    const against = resolver?.firstAffected
+      ? [resolver.firstAffected, ...sampled.filter((it) => it.name !== resolver?.firstAffected?.name)].slice(0, sampled.length)
+      : sampled;
     const first = against[0] as ItemRec;
+    const due = reschedule(created, created + rng.int(14, 60), state !== 'Closed', 0.3);
 
     objects.push({
       id,
@@ -197,17 +218,12 @@ export function generateDataSet(options: GenerateOptions): DataSet {
         priority: rng.weighted([[ISSUE_PRIORITIES[0], 2], [ISSUE_PRIORITIES[1], 4], [ISSUE_PRIORITIES[2], 2], [ISSUE_PRIORITIES[3], 0.6]] as const),
         owner: rng.pick(PEOPLE),
         created: toIso(created),
-        dueDate: toIso(created + rng.int(14, 60)),
+        dueDate: toIso(due),
         closedDate: closed === null ? null : toIso(closed),
       },
     });
     for (const item of against) links.push({ from: id, relationship: 'reportedAgainst', to: item.id });
-
-    // Resolved by a CA created on or after the Issue (within 120 days); only once work has started.
-    if ((state === 'Active' || state === 'Review' || state === 'Closed') && rng.chance(0.7)) {
-      const candidates = cas.filter((ca) => ca.created >= created && ca.created <= created + 120);
-      if (candidates.length > 0) links.push({ from: id, relationship: 'resolvedBy', to: rng.pick(candidates).id });
-    }
+    if (resolver) links.push({ from: id, relationship: 'resolvedBy', to: resolver.id });
   }
 
   return { seed, asOf: options.asOf, schema: SCHEMA, objects, links };

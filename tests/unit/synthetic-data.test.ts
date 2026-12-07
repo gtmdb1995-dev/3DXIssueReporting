@@ -114,6 +114,24 @@ describe.each(SEEDS)('synthetic data set (seed %i)', (seed) => {
     }
   });
 
+  it('an Issue resolved by a CA is reported against an item that CA affects (when it affects any)', () => {
+    for (const o of issues) {
+      for (const ca of store.related(o.id, 'resolvedBy')) {
+        const affected = store.related(ca.id, 'affectedItem').map((i) => a(i, 'name'));
+        if (affected.length === 0) continue;
+        const reported = store.related(o.id, 'reportedAgainst').map((i) => a(i, 'name'));
+        expect(reported.some((n) => affected.includes(n))).toBe(true);
+      }
+    }
+  });
+
+  it('overdue open work is a minority, as in practice', () => {
+    const asOf = days(AS_OF);
+    const open = issues.filter((o) => a(o, 'state') !== 'Closed');
+    const overdue = open.filter((o) => days(a(o, 'dueDate') as string) < asOf);
+    expect(overdue.length / open.length).toBeLessThan(0.45);
+  });
+
   it('Change Action lifecycle is consistent', () => {
     for (const o of cas) {
       const created = days(a(o, 'created') as string);

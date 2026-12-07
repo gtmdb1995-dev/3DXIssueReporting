@@ -13,24 +13,24 @@ export class DatasetFileError extends Error {
   override readonly name = 'DatasetFileError';
 }
 
-type Obj = Record<string, unknown>;
-const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
-const fail = (where: string, msg: string): never => {
+export type Obj = Record<string, unknown>;
+export const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const fail = (where: string, msg: string): never => {
   throw new DatasetFileError(`${where}: ${msg}`);
 };
-const str = (o: Obj, k: string, where: string, optional = false): string | undefined => {
+export const str = (o: Obj, k: string, where: string, optional = false): string | undefined => {
   const v = o[k];
   if (v === undefined && optional) return undefined;
   if (typeof v !== 'string') return fail(where, `"${k}" must be text`);
   if (v.length > 2000) return fail(where, `"${k}" is too long`);
   return v;
 };
-const arr = (o: Obj, k: string, where: string): unknown[] => {
+export const arr = (o: Obj, k: string, where: string): unknown[] => {
   const v = o[k] ?? [];
   if (!Array.isArray(v) || v.length > 100) return fail(where, `"${k}" must be a list (max 100)`);
   return v;
 };
-const oneOf = <T extends string>(v: unknown, allowed: readonly T[], where: string, k: string): T => {
+export const oneOf = <T extends string>(v: unknown, allowed: readonly T[], where: string, k: string): T => {
   if (typeof v !== 'string' || !(allowed as readonly string[]).includes(v)) return fail(where, `"${k}" must be one of ${allowed.join(', ')}`);
   return v as T;
 };
@@ -53,9 +53,24 @@ function filterNode(v: unknown, where: string, depth = 0): FilterNode {
   };
 }
 
-function groupField(v: unknown, where: string): GroupField {
+export function groupField(v: unknown, where: string): GroupField {
   if (!isObj(v)) return fail(where, 'invalid group field');
   return { field: str(v, 'field', where) as string, ...(v.bucket === undefined ? {} : { bucket: oneOf(v.bucket, BUCKETS, where, 'bucket') }) };
+}
+
+export function parseMeasure(m: unknown, at: string): Measure {
+  if (!isObj(m)) return fail(at, 'invalid measure');
+  const field = str(m, 'field', at, true);
+  const whereF = str(m, 'where', at, true);
+  const dateField = str(m, 'dateField', at, true);
+  return {
+    id: str(m, 'id', at) as string,
+    label: str(m, 'label', at) as string,
+    op: oneOf(m.op, MEASURE_OPS, at, 'op'),
+    ...(field === undefined ? {} : { field }),
+    ...(whereF === undefined ? {} : { where: whereF }),
+    ...(dateField === undefined ? {} : { dateField }),
+  };
 }
 
 /** Checks the shape of one dataset (the engine checks it against the schema when it runs). */
@@ -98,20 +113,7 @@ export function parseDataset(raw: unknown, where = 'dataset'): DatasetDef {
     ...(raw.rowFilter === undefined ? {} : { rowFilter: str(raw, 'rowFilter', at) as string }),
     columns: arr(raw, 'columns', at).map((c) => (typeof c === 'string' ? c : fail(at, 'columns must be names'))),
     groupBy: arr(raw, 'groupBy', at).map((g) => groupField(g, at)),
-    measures: arr(raw, 'measures', at).map((m): Measure => {
-      if (!isObj(m)) return fail(at, 'invalid measure');
-      const field = str(m, 'field', at, true);
-      const whereF = str(m, 'where', at, true);
-      const dateField = str(m, 'dateField', at, true);
-      return {
-        id: str(m, 'id', at) as string,
-        label: str(m, 'label', at) as string,
-        op: oneOf(m.op, MEASURE_OPS, at, 'op'),
-        ...(field === undefined ? {} : { field }),
-        ...(whereF === undefined ? {} : { where: whereF }),
-        ...(dateField === undefined ? {} : { dateField }),
-      };
-    }),
+    measures: arr(raw, 'measures', at).map((m) => parseMeasure(m, at)),
     ...(raw.pivot === undefined ? {} : { pivot: groupField(raw.pivot, at) }),
   };
 }
@@ -137,6 +139,15 @@ export function parseDatasetsFile(text: string): DatasetDef[] {
 }
 
 /** Best-effort autosave: localStorage on file:// may be missing, shared or blocked. */
+/** Best-effort read of a JSON blob from localStorage. */
+export function safeStorage(): Storage | undefined {
+  try {
+    return globalThis.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
 export function loadSaved(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): DatasetDef[] {
   try {
     const text = storage?.getItem(STORAGE_KEY);
@@ -152,13 +163,5 @@ export function save(datasets: readonly DatasetDef[], storage: Pick<Storage, 'se
     return storage !== undefined;
   } catch {
     return false;
-  }
-}
-
-function safeStorage(): Storage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
   }
 }

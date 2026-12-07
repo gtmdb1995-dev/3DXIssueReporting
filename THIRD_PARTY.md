@@ -8,6 +8,20 @@ Verify the licences before the security review (PLAN.md §7).
 | Name | Version | Licence | Purpose |
 | --- | --- | --- | --- |
 | vue | 3.5.47 | MIT | UI framework |
+| echarts | 6.1.0 | Apache-2.0 | Charts on boards (tree-shaken: bar, line, pie, grid, legend, tooltip, canvas renderer only) |
+| zrender | 6.1.0 | BSD-3-Clause | Drawing library used by ECharts |
+| tslib | 2.3.0 | 0BSD | TypeScript helpers used by ECharts |
+
+XLSX and ZIP export use our own small writer (`src/export/`), not a library.
+
+### Notices
+
+Apache-2.0 asks that the NOTICE of ECharts travels with the product. Its text is:
+
+> Apache ECharts
+> Copyright 2017-2026 The Apache Software Foundation
+>
+> This product includes software developed at The Apache Software Foundation.
 
 ## Build and test only (not shipped)
 

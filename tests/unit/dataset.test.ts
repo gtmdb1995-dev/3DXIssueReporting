@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
+import { reactive } from 'vue';
 import { createGateway } from '../../src/api/gateway';
 import { DatasetError, describeDataset, emptyDataset, loadSchema, runDataset, toFieldId, type DatasetDef } from '../../src/engine';
 
@@ -99,6 +100,15 @@ describe('runDataset', () => {
     expect(result.table.rows.every((r) => /^\d{4}-Q[1-4]$/.test(String(r[0])))).toBe(true);
   });
 
+  it('fetches only the attributes it uses, or all of them when asked (boards)', async () => {
+    const def = base({ groupBy: [{ field: 'priority' }] });
+    const lean = await runDataset(gateway, schema, def, { today: TODAY });
+    expect(lean.rows[0]?.owner).toBeUndefined();
+    const full = await runDataset(gateway, schema, def, { today: TODAY, allAttributes: true });
+    expect(typeof full.rows[0]?.owner).toBe('string');
+    expect(full.table).toEqual(lean.table);
+  });
+
   it('a group without measures counts rows', async () => {
     const result = await runDataset(gateway, schema, base({ groupBy: [{ field: 'priority' }] }), { today: TODAY });
     expect(result.table.columns.map((c) => c.label)).toEqual(['Priority', 'Count']);
@@ -121,5 +131,16 @@ describe('toFieldId', () => {
     ['2nd value', 'f2ndValue'],
   ])('%s → %s', (label, id) => {
     expect(toFieldId(label)).toBe(id);
+  });
+});
+
+describe('runDataset input', () => {
+  it('accepts a reactive (proxied) dataset definition', async () => {
+    const gateway = createGateway({ asOf: '2026-12-01', seed: 1, transport: 'offline' });
+    const schema = await loadSchema(gateway);
+    const def = reactive({ ...emptyDataset('Issue'), filter: { attribute: 'state', op: 'neq' as const, value: 'Closed' }, groupBy: [{ field: 'state' }] });
+    const result = await runDataset(gateway, schema, def, { today: '2026-12-01' });
+    expect(result.fetched).toBeGreaterThan(0);
+    expect(gateway.log.all().filter((e) => e.outcome === 'rejected')).toEqual([]);
   });
 });

@@ -8,6 +8,7 @@ import QueryPanel from './QueryPanel.vue';
 import RelatedPanel from './RelatedPanel.vue';
 import RequestInspector from './RequestInspector.vue';
 import ResultsTable from './ResultsTable.vue';
+import BoardsView from './boards/BoardsView.vue';
 import DatasetsView from './datasets/DatasetsView.vue';
 
 const asOf = localToday();
@@ -18,7 +19,7 @@ const result = shallowRef<SearchResult | null>(null);
 const lastSpec = shallowRef<QuerySpec | null>(null);
 const selected = shallowRef<PlatformObject | null>(null);
 const busy = ref(false);
-const tab = ref<'datasets' | 'explore'>('datasets');
+const tab = ref<'boards' | 'datasets' | 'explore'>('boards');
 const error = ref('');
 
 const columns = computed<AttributeDef[]>(() => {
@@ -80,6 +81,15 @@ async function run(spec: QuerySpec) {
       <button
         type="button"
         role="tab"
+        :aria-selected="tab === 'boards'"
+        data-testid="tab-boards"
+        @click="tab = 'boards'"
+      >
+        Boards
+      </button>
+      <button
+        type="button"
+        role="tab"
         :aria-selected="tab === 'datasets'"
         data-testid="tab-datasets"
         @click="tab = 'datasets'"
@@ -96,6 +106,13 @@ async function run(spec: QuerySpec) {
         Explore
       </button>
     </nav>
+
+    <BoardsView
+      v-if="schema && tab === 'boards'"
+      :gateway="gateway"
+      :schema="schema"
+      :today="asOf"
+    />
 
     <DatasetsView
       v-if="schema && tab === 'datasets'"
@@ -275,4 +292,55 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; }
   .layout, .main { grid-template-columns: minmax(0, 1fr); }
   .related { width: auto; }
 }
+/* Boards */
+.boards { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.row.end { margin-left: auto; }
+.board { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.board-head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.board-head h2 { font-size: 20px; }
+.title-input { font-size: 18px; font-weight: 600; min-width: 280px; }
+.filter-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-start; }
+.board-filter { position: relative; border: 1px solid var(--rule); border-radius: 99px; background: #fff; }
+.board-filter summary { padding: 5px 12px; cursor: pointer; font-size: 14px; list-style: none; }
+.board-filter .choices > * { flex-shrink: 0; }
+.board-filter .clear { align-self: flex-end; }
+.board-filter[open] summary { border-bottom: 1px solid var(--rule); }
+.board-filter .choices { position: absolute; z-index: 5; top: 100%; left: 0; margin-top: 4px; min-width: 200px; max-height: 280px; overflow: auto; background: #fff; border: 1px solid var(--rule); border-radius: 6px; padding: 8px; display: flex; flex-direction: column; gap: 4px; box-shadow: 0 4px 16px rgb(0 0 0 / 0.12); }
+.filter-bar .chip { font-family: inherit; display: inline-flex; align-items: center; gap: 4px; font-size: 14px; background: var(--accent-soft); border-color: var(--accent); }
+.board-tabs { margin-top: 0; }
+.tab-tools label { display: flex; gap: 6px; align-items: center; font-size: 14px; color: var(--mute); font-weight: 600; }
+.grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.grid .wide { grid-column: 1 / -1; }
+.visual { grid-column: span 4; background: #fff; border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.visual.size-s { grid-column: span 3; }
+.visual.size-m { grid-column: span 4; }
+.visual.size-l { grid-column: span 6; }
+.visual.size-xl { grid-column: span 12; }
+@media (max-width: 1100px) { .visual.size-s { grid-column: span 6; } .visual.size-m, .visual.size-l { grid-column: span 12; } }
+.visual header { display: flex; gap: 8px; align-items: baseline; justify-content: space-between; }
+.visual h3 { font-size: 15px; }
+.visual .tools { display: flex; gap: 2px; white-space: nowrap; }
+.visual .tools .link { font-size: 13px; }
+.visual .chart { height: 280px; width: 100%; }
+.visual .note { margin: 0; }
+.kpi { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; background: none; border: 0; padding: 4px 0; text-align: left; color: var(--ink); }
+.kpi .value { font-size: 40px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.kpi .label { color: var(--mute); font-size: 14px; }
+.kpi:hover .value { color: var(--accent); }
+.data-list summary { cursor: pointer; font-size: 13px; color: var(--mute); }
+.data-list .scroll { max-height: 220px; }
+.data-list th[scope='row'] { position: static; background: none; }
+.lines { max-height: 360px; border: 1px solid var(--rule); border-radius: 6px; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover { background: var(--panel); }
+tr.clickable.sel { background: var(--accent-soft); }
+.drill { gap: 8px; }
+.drill header { justify-content: space-between; }
+.drill h3 { font-size: 16px; }
+.drill-body { display: flex; gap: 16px; align-items: flex-start; }
+.drill-body > .scroll { flex: 1; max-height: 420px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; }
+.drill .related { background: #fff; }
+.visual-editor { max-width: 720px; }
+.visual-editor .field input, .visual-editor .field select { max-width: 420px; }
 </style>

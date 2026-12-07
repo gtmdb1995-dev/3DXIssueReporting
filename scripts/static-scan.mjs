@@ -10,7 +10,7 @@ const TRANSPORTS = 'src/api/transports/';
 const GATEWAY = 'src/api/gateway/';
 
 /**
- * @typedef {{ id: string, re: RegExp, message: string, allowIn?: string[] }} Rule
+ * @typedef {{ id: string, re: RegExp, message: string, allowIn?: string[], exempt?: { in: string, re: RegExp } }} Rule
  * @type {Rule[]}
  */
 export const RULES = [
@@ -39,7 +39,14 @@ export const RULES = [
     message: 'CSRF/security token handling is forbidden (only the gateway may name it, to reject it)',
     allowIn: [GATEWAY],
   },
-  { id: 'external-url', re: /\b(?:https?|wss?):\/\//i, message: 'hard-coded external URL (CLAUDE.md rules 3 and 6)' },
+  {
+    id: 'external-url',
+    re: /\b(?:https?|wss?):\/\//i,
+    message: 'hard-coded external URL (CLAUDE.md rules 3 and 6)',
+    // XML namespace names in the XLSX writer: identifiers that are never fetched. Only this exact
+    // prefix, only in src/export/.
+    exempt: { in: 'src/export/', re: /http:\/\/schemas\.openxmlformats\.org(?=[/'"`])/g },
+  },
 ];
 
 /** @param {string} dir @returns {string[]} */
@@ -65,7 +72,8 @@ export function scan(root) {
       .forEach((text, i) => {
         for (const rule of RULES) {
           if (rule.allowIn?.some((p) => rel.startsWith(p))) continue;
-          if (rule.re.test(text)) findings.push({ file: rel, line: i + 1, rule: rule.id, message: rule.message, text: text.trim() });
+          const checked = rule.exempt && rel.startsWith(rule.exempt.in) ? text.replace(rule.exempt.re, '') : text;
+          if (rule.re.test(checked)) findings.push({ file: rel, line: i + 1, rule: rule.id, message: rule.message, text: text.trim() });
         }
       });
   }

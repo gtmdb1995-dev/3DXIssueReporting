@@ -1,0 +1,300 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "board1",
+      "name": "Issues & Change Actions",
+      "filters": [
+        {
+          "field": "owner",
+          "label": "Owner",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "tab1",
+          "name": "Issues",
+          "visuals": [
+            {
+              "id": "v1",
+              "title": "Open Issues",
+              "kind": "kpi",
+              "dataset": "openIssuesByStatePriority",
+              "groupBy": [],
+              "measures": [
+                {
+                  "id": "issues",
+                  "label": "Issues",
+                  "op": "count"
+                }
+              ],
+              "columns": [],
+              "size": "s"
+            },
+            {
+              "id": "v2",
+              "title": "Overdue Issues",
+              "kind": "kpi",
+              "dataset": "issueAgeingPerOwner",
+              "groupBy": [],
+              "measures": [
+                {
+                  "id": "open",
+                  "label": "Overdue",
+                  "op": "count",
+                  "where": "overdue"
+                }
+              ],
+              "columns": [],
+              "size": "s"
+            },
+            {
+              "id": "v3",
+              "title": "Open Issues by state",
+              "kind": "stackedBar",
+              "dataset": "openIssuesByStatePriority",
+              "groupBy": [
+                {
+                  "field": "state"
+                }
+              ],
+              "measures": [
+                {
+                  "id": "issues",
+                  "label": "Issues",
+                  "op": "count"
+                }
+              ],
+              "columns": [],
+              "size": "l",
+              "pivot": {
+                "field": "priority"
+              }
+            },
+            {
+              "id": "v4",
+              "title": "Created vs. closed per month",
+              "kind": "line",
+              "dataset": "issuesCreatedClosedPerMonth",
+              "groupBy": [
+                {
+                  "field": "created",
+                  "bucket": "month"
+                }
+              ],
+              "measures": [
+                {
+                  "id": "created",
+                  "label": "Created",
+                  "op": "count"
+                },
+                {
+                  "id": "closed",
+                  "label": "Closed",
+                  "op": "count",
+                  "dateField": "closedDate"
+                }
+              ],
+              "columns": [],
+              "size": "l"
+            },
+            {
+              "id": "v5",
+              "title": "Overdue Issues list",
+              "kind": "table",
+              "dataset": "issueAgeingPerOwner",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "where": "overdue",
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              }
+            }
+          ]
+        },
+        {
+          "id": "tab2",
+          "name": "Change Actions",
+          "visuals": [
+            {
+              "id": "v6",
+              "title": "Open Change Actions by state",
+              "kind": "bar",
+              "dataset": "openCasByStateSeverity",
+              "groupBy": [
+                {
+                  "field": "state"
+                }
+              ],
+              "measures": [
+                {
+                  "id": "cas",
+                  "label": "Change Actions",
+                  "op": "count"
+                }
+              ],
+              "columns": [],
+              "size": "l",
+              "pivot": {
+                "field": "severity"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": [
+    {
+      "schemaVersion": 1,
+      "id": "openIssuesByStatePriority",
+      "name": "Open Issues by state and priority",
+      "concept": "Issue",
+      "filter": {
+        "attribute": "state",
+        "op": "neq",
+        "value": "Closed"
+      },
+      "related": [],
+      "calculated": [],
+      "columns": [],
+      "groupBy": [
+        {
+          "field": "state"
+        }
+      ],
+      "measures": [
+        {
+          "id": "issues",
+          "label": "Issues",
+          "op": "count"
+        }
+      ],
+      "pivot": {
+        "field": "priority"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "openCasByStateSeverity",
+      "name": "Open Change Actions by state and severity",
+      "concept": "ChangeAction",
+      "filter": {
+        "combine": "and",
+        "items": [
+          {
+            "attribute": "state",
+            "op": "neq",
+            "value": "Completed"
+          },
+          {
+            "attribute": "state",
+            "op": "neq",
+            "value": "Cancelled"
+          }
+        ]
+      },
+      "related": [],
+      "calculated": [],
+      "columns": [],
+      "groupBy": [
+        {
+          "field": "state"
+        }
+      ],
+      "measures": [
+        {
+          "id": "cas",
+          "label": "Change Actions",
+          "op": "count"
+        }
+      ],
+      "pivot": {
+        "field": "severity"
+      }
+    },
+    {
+      "schemaVersion": 1,
+      "id": "issueAgeingPerOwner",
+      "name": "Open Issues: days open and overdue per owner",
+      "concept": "Issue",
+      "filter": {
+        "attribute": "state",
+        "op": "neq",
+        "value": "Closed"
+      },
+      "related": [],
+      "calculated": [
+        {
+          "id": "daysOpen",
+          "label": "Days open",
+          "formula": "today() - created"
+        },
+        {
+          "id": "overdue",
+          "label": "Overdue",
+          "formula": "dueDate < today()"
+        }
+      ],
+      "columns": [],
+      "groupBy": [
+        {
+          "field": "owner"
+        }
+      ],
+      "measures": [
+        {
+          "id": "open",
+          "label": "Open",
+          "op": "count"
+        },
+        {
+          "id": "avgDaysOpen",
+          "label": "Avg days open",
+          "op": "avg",
+          "field": "daysOpen"
+        },
+        {
+          "id": "overdueCount",
+          "label": "Overdue",
+          "op": "count",
+          "where": "overdue"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "issuesCreatedClosedPerMonth",
+      "name": "Issues created vs. closed per month",
+      "concept": "Issue",
+      "related": [],
+      "calculated": [],
+      "columns": [],
+      "groupBy": [
+        {
+          "field": "created",
+          "bucket": "month"
+        }
+      ],
+      "measures": [
+        {
+          "id": "created",
+          "label": "Created",
+          "op": "count"
+        },
+        {
+          "id": "closed",
+          "label": "Closed",
+          "op": "count",
+          "dateField": "closedDate"
+        }
+      ]
+    }
+  ]
+}

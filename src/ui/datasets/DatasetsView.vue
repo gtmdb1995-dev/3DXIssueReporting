@@ -2,8 +2,10 @@
 import { computed, ref, shallowRef, watch } from 'vue';
 import type { ReadOnlyGateway } from '../../api/gateway';
 import type { DataType, SchemaResponse } from '../../api/types';
-import { DatasetFileError, loadSaved, parseDatasetsFile, save, serializeDatasets } from '../../config-store/datasets';
+import { DatasetFileError, parseDatasetsFile, serializeDatasets } from '../../config-store/datasets';
 import { DatasetError, describeDataset, emptyDataset, runDataset, type DatasetDef, type DatasetResult } from '../../engine';
+import { downloadFile } from '../download';
+import { persistDatasets, savedDatasets } from '../stores';
 import CalculatedEditor from './CalculatedEditor.vue';
 import { clone, fromGroup, toGroup, type EditableDataset, type EditableGroup } from './editable';
 import FilterEditor from './FilterEditor.vue';
@@ -14,7 +16,7 @@ import SummaryEditor from './SummaryEditor.vue';
 
 const props = defineProps<{ gateway: ReadOnlyGateway; schema: SchemaResponse; today: string }>();
 
-const saved = ref<DatasetDef[]>(loadSaved());
+const saved = savedDatasets;
 const draft = ref<EditableDataset>(clone(emptyDataset(props.schema.concepts[0]?.name ?? 'Issue', nextId())));
 const filter = ref<EditableGroup>(toGroup(undefined));
 const result = shallowRef<DatasetResult | null>(null);
@@ -88,7 +90,7 @@ async function run() {
 }
 
 function persist(message: string) {
-  notice.value = save(saved.value) ? message : `${message} Browser storage is not available here, so use Export to keep it.`;
+  notice.value = persistDatasets() ? message : `${message} Browser storage is not available here, so use Export to keep it.`;
 }
 function saveDraft() {
   const def = current.value;
@@ -105,14 +107,7 @@ function remove(id: string) {
 }
 
 function download(datasets: readonly DatasetDef[], filename: string) {
-  const blob = new Blob([serializeDatasets(datasets)], { type: 'application/json' });
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
-  a.download = filename;
-  document.body.append(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  downloadFile(serializeDatasets(datasets), 'application/json', filename);
 }
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'dataset';
 

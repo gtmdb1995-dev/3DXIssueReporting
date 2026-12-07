@@ -2,10 +2,24 @@
 import { computed } from 'vue';
 import { BUCKETS, MEASURE_OPS, type FieldInfo, type MeasureOp } from '../../engine';
 import type { EditableDataset } from './editable';
+
+/** The parts of a dataset (or a visual) this editor changes. */
+export type SummaryModel = Pick<EditableDataset, 'groupBy' | 'measures' | 'pivot' | 'columns'>;
 import FormulaInput from './FormulaInput.vue';
 
-const props = defineProps<{ fields: readonly FieldInfo[] }>();
-const ds = defineModel<EditableDataset>('dataset', { required: true });
+const props = withDefaults(
+  defineProps<{
+    fields: readonly FieldInfo[];
+    /** Fixes the mode and hides the choice (used by the visual editor). */
+    mode?: 'rows' | 'summary';
+    showGroups?: boolean;
+    showPivot?: boolean;
+    pivotLabel?: string;
+    groupLabel?: string;
+  }>(),
+  { mode: undefined, showGroups: true, showPivot: true, pivotLabel: 'Columns per (pivot, optional)', groupLabel: 'Group by' },
+);
+const ds = defineModel<SummaryModel>('dataset', { required: true });
 
 const OP_LABELS: Record<MeasureOp, string> = {
   count: 'Count rows',
@@ -15,7 +29,7 @@ const OP_LABELS: Record<MeasureOp, string> = {
   min: 'Lowest',
   max: 'Highest',
 };
-const summarise = computed(() => ds.value.measures.length > 0 || ds.value.groupBy.length > 0);
+const summarise = computed(() => (props.mode ? props.mode === 'summary' : ds.value.measures.length > 0 || ds.value.groupBy.length > 0));
 const dateFields = computed(() => props.fields.filter((f) => f.dataType === 'date'));
 const hasTimeGroup = computed(() => ds.value.groupBy.some((g) => g.bucket));
 const isDate = (id: string) => props.fields.find((f) => f.id === id)?.dataType === 'date';
@@ -65,6 +79,7 @@ const shown = (id: string) => ds.value.columns.length === 0 || ds.value.columns.
 <template>
   <div class="editor-list">
     <div
+      v-if="!mode"
       class="seg"
       role="radiogroup"
       aria-label="Result"
@@ -104,55 +119,57 @@ const shown = (id: string) => ds.value.columns.length === 0 || ds.value.columns.
     </fieldset>
 
     <template v-else>
-      <h4>Group by</h4>
-      <div
-        v-for="(g, i) in ds.groupBy"
-        :key="'g' + i"
-        class="cond"
-        data-testid="group-by"
-      >
-        <select
-          v-model="g.field"
-          aria-label="Group by field"
-          @change="fixBucket(g)"
+      <template v-if="showGroups">
+        <h4>{{ groupLabel }}</h4>
+        <div
+          v-for="(g, i) in ds.groupBy"
+          :key="'g' + i"
+          class="cond"
+          data-testid="group-by"
         >
-          <option
-            v-for="f in fields"
-            :key="f.id"
-            :value="f.id"
+          <select
+            v-model="g.field"
+            aria-label="Group by field"
+            @change="fixBucket(g)"
           >
-            {{ f.label }}
-          </option>
-        </select>
-        <select
-          v-if="isDate(g.field)"
-          v-model="g.bucket"
-          aria-label="Date bucket"
-        >
-          <option
-            v-for="b in BUCKETS"
-            :key="b"
-            :value="b"
+            <option
+              v-for="f in fields"
+              :key="f.id"
+              :value="f.id"
+            >
+              {{ f.label }}
+            </option>
+          </select>
+          <select
+            v-if="isDate(g.field)"
+            v-model="g.bucket"
+            aria-label="Date bucket"
           >
-            per {{ b }}
-          </option>
-        </select>
+            <option
+              v-for="b in BUCKETS"
+              :key="b"
+              :value="b"
+            >
+              per {{ b }}
+            </option>
+          </select>
+          <button
+            type="button"
+            class="link"
+            @click="ds.groupBy.splice(i, 1)"
+          >
+            Remove
+          </button>
+        </div>
         <button
           type="button"
-          class="link"
-          @click="ds.groupBy.splice(i, 1)"
+          class="secondary"
+          data-testid="add-group"
+          @click="addGroup"
         >
-          Remove
+          Add grouping
         </button>
-      </div>
-      <button
-        type="button"
-        class="secondary"
-        data-testid="add-group"
-        @click="addGroup"
-      >
-        Add grouping
-      </button>
+      </template>
 
       <h4>Values</h4>
       <div
@@ -241,38 +258,40 @@ const shown = (id: string) => ds.value.columns.length === 0 || ds.value.columns.
         Add value
       </button>
 
-      <h4>Columns per (pivot, optional)</h4>
-      <div class="cond">
-        <select
-          :value="ds.pivot?.field ?? ''"
-          aria-label="Pivot field"
-          @change="setPivot(($event.target as HTMLSelectElement).value)"
-        >
-          <option value="">
-            No pivot
-          </option>
-          <option
-            v-for="f in fields"
-            :key="f.id"
-            :value="f.id"
+      <template v-if="showPivot">
+        <h4>{{ pivotLabel }}</h4>
+        <div class="cond">
+          <select
+            :value="ds.pivot?.field ?? ''"
+            aria-label="Pivot field"
+            @change="setPivot(($event.target as HTMLSelectElement).value)"
           >
-            {{ f.label }}
-          </option>
-        </select>
-        <select
-          v-if="ds.pivot && isDate(ds.pivot.field)"
-          v-model="ds.pivot.bucket"
-          aria-label="Pivot date bucket"
-        >
-          <option
-            v-for="b in BUCKETS"
-            :key="b"
-            :value="b"
+            <option value="">
+              No pivot
+            </option>
+            <option
+              v-for="f in fields"
+              :key="f.id"
+              :value="f.id"
+            >
+              {{ f.label }}
+            </option>
+          </select>
+          <select
+            v-if="ds.pivot && isDate(ds.pivot.field)"
+            v-model="ds.pivot.bucket"
+            aria-label="Pivot date bucket"
           >
-            per {{ b }}
-          </option>
-        </select>
-      </div>
+            <option
+              v-for="b in BUCKETS"
+              :key="b"
+              :value="b"
+            >
+              per {{ b }}
+            </option>
+          </select>
+        </div>
+      </template>
     </template>
   </div>
 </template>

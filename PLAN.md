@@ -137,7 +137,8 @@ The offline transport must support exactly these request kinds. Any other reques
 | Language | TypeScript | – |
 | Build | Vite + `vite-plugin-singlefile` | MIT |
 | UI | Vue 3 (matches Dassault's widget samples) | MIT |
-| Charts | Apache ECharts | Apache-2.0 |
+| Charts | Apache ECharts (tree-shaken, canvas only) | Apache-2.0 |
+| XLSX / CSV export | Own small writer in `src/export/` (no library) | – |
 | Grid / table | Plain table with virtual scrolling, or a small MIT grid | MIT |
 | Tests | Vitest (unit), Playwright (opens `dist/index.html` via `file://`) | Apache-2.0 / MIT |
 | Lint | ESLint + `eslint-plugin-boundaries` (or similar) for module boundaries | MIT |

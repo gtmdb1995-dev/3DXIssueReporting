@@ -1,0 +1,303 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import { EMPTY_KEY, type DrillPoint, type FieldInfo, type Row, type VisualData, type VisualDef } from '../../engine';
+import { fileSlug, toCsv, toXlsx } from '../../export';
+import { dataUrlBytes, downloadFile } from '../download';
+import { formatValue } from '../format';
+import PreviewTable from '../datasets/PreviewTable.vue';
+import ChartView from './ChartView.vue';
+import type { OptionContext } from './chart-option';
+
+const props = defineProps<{
+  visual: VisualDef;
+  data: VisualData | null;
+  error: string;
+  fields: readonly FieldInfo[];
+  context: OptionContext;
+  editing: boolean;
+  first: boolean;
+  last: boolean;
+  /** Label of the field the board filters by, for the "filtered by" note. */
+  filterLabels: ReadonlyMap<string, string>;
+}>();
+const emit = defineEmits<{
+  select: [point: DrillPoint];
+  openRow: [row: Row];
+  edit: [];
+  remove: [];
+  move: [step: -1 | 1];
+}>();
+
+const chartView = ref<InstanceType<typeof ChartView> | null>(null);
+const label = (id: string) => props.filterLabels.get(id) ?? props.fields.find((f) => f.id === id)?.label ?? id;
+const note = computed(() => {
+  const d = props.data;
+  if (!d) return '';
+  const parts: string[] = [];
+  if (d.applied.length) parts.push(`Filtered by ${d.applied.map(label).join(', ')}`);
+  if (d.skipped.length) parts.push(`not by ${d.skipped.map(label).join(', ')} (not in this dataset)`);
+  return parts.join('; ');
+});
+const chart = computed(() => (props.data?.kind === 'chart' ? props.data : null));
+const tableLines = computed(() => (props.data?.kind === 'table' ? props.data : null));
+const pivot = computed(() => (props.data?.kind === 'pivot' ? props.data : null));
+const kpi = computed(() => (props.data?.kind === 'kpi' ? props.data : null));
+const columnTypes = computed(() => tableLines.value?.table.columns.map((c) => c.dataType) ?? []);
+
+function exportAs(format: 'csv' | 'xlsx' | 'png') {
+  const d = props.data;
+  if (!d) return;
+  const name = fileSlug(props.visual.title, props.visual.id);
+  if (format === 'csv') downloadFile(toCsv(d.table), 'text/csv;charset=utf-8', `${name}.csv`);
+  else if (format === 'xlsx') {
+    downloadFile(toXlsx([{ name: props.visual.title, table: d.table }]), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `${name}.xlsx`);
+  } else {
+    const url = chartView.value?.toPng();
+    if (url) downloadFile(dataUrlBytes(url), 'image/png', `${name}.png`);
+  }
+}
+function pickSeries(category: string, seriesId: string | undefined) {
+  const s = chart.value?.series.find((x) => x.id === seriesId);
+  emit('select', {
+    category,
+    ...(s ? { measureId: s.measureId } : {}),
+    ...(s?.pivotKey !== undefined ? { pivotKey: s.pivotKey } : {}),
+  });
+}
+</script>
+
+<template>
+  <article
+    class="visual"
+    :class="`size-${visual.size}`"
+    :data-testid="`visual-${visual.id}`"
+    :aria-label="visual.title"
+  >
+    <header>
+      <h3>{{ visual.title }}</h3>
+      <div
+        v-if="editing"
+        class="tools"
+      >
+        <button
+          type="button"
+          class="link"
+          data-testid="edit-visual"
+          @click="emit('edit')"
+        >
+          Edit
+        </button>
+        <button
+          type="button"
+          class="link"
+          :disabled="first"
+          aria-label="Move left"
+          @click="emit('move', -1)"
+        >
+          ←
+        </button>
+        <button
+          type="button"
+          class="link"
+          :disabled="last"
+          aria-label="Move right"
+          @click="emit('move', 1)"
+        >
+          →
+        </button>
+        <button
+          type="button"
+          class="link"
+          @click="emit('remove')"
+        >
+          Remove
+        </button>
+      </div>
+      <div
+        v-else-if="data"
+        class="tools"
+      >
+        <button
+          type="button"
+          class="link"
+          data-testid="export-csv"
+          @click="exportAs('csv')"
+        >
+          CSV
+        </button>
+        <button
+          type="button"
+          class="link"
+          data-testid="export-xlsx"
+          @click="exportAs('xlsx')"
+        >
+          XLSX
+        </button>
+        <button
+          v-if="chart"
+          type="button"
+          class="link"
+          data-testid="export-png"
+          @click="exportAs('png')"
+        >
+          PNG
+        </button>
+      </div>
+    </header>
+
+    <p
+      v-if="error"
+      class="warn small"
+      role="alert"
+    >
+      {{ error }}
+    </p>
+    <p
+      v-else-if="!data"
+      class="muted small"
+    >
+      Loading…
+    </p>
+
+    <template v-else>
+      <button
+        v-if="kpi"
+        type="button"
+        class="kpi"
+        data-testid="kpi"
+        :title="`Show the ${kpi.label.toLowerCase()} rows`"
+        @click="emit('select', { measureId: visual.measures[0]?.id })"
+      >
+        <span
+          class="value"
+          data-testid="kpi-value"
+        >{{ formatValue(kpi.value) || '0' }}</span>
+        <span class="label">{{ kpi.label }}</span>
+      </button>
+
+      <template v-else-if="chart">
+        <ChartView
+          ref="chartView"
+          :data="chart"
+          :context="context"
+          :title="visual.title"
+          @select="pickSeries"
+        />
+        <details class="data-list">
+          <summary>Data</summary>
+          <div class="scroll">
+            <table data-testid="data-list">
+              <thead>
+                <tr>
+                  <th>{{ chart.categoryLabel }}</th>
+                  <th
+                    v-for="s in chart.series"
+                    :key="s.id"
+                    class="num"
+                  >
+                    {{ s.label }}
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(c, i) in chart.categories"
+                  :key="c"
+                >
+                  <th scope="row">
+                    <button
+                      type="button"
+                      class="link"
+                      data-testid="data-category"
+                      @click="emit('select', { category: c })"
+                    >
+                      {{ c === EMPTY_KEY ? '(empty)' : c }}
+                    </button>
+                  </th>
+                  <td
+                    v-for="s in chart.series"
+                    :key="s.id"
+                    class="num"
+                  >
+                    <button
+                      type="button"
+                      class="link"
+                      data-testid="data-cell"
+                      @click="pickSeries(c, s.id)"
+                    >
+                      {{ formatValue(s.values[i] ?? null) || '0' }}
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+      </template>
+
+      <div
+        v-else-if="tableLines"
+        class="scroll lines"
+      >
+        <table data-testid="visual-table">
+          <thead>
+            <tr>
+              <th
+                v-for="c in tableLines.table.columns"
+                :key="c.id"
+                :class="{ num: c.dataType === 'number' }"
+              >
+                {{ c.label }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(r, i) in tableLines.table.rows"
+              :key="i"
+              tabindex="0"
+              class="clickable"
+              :title="'Show related objects'"
+              @click="tableLines.lineRows?.[i] && emit('openRow', tableLines.lineRows[i])"
+              @keydown.enter="tableLines.lineRows?.[i] && emit('openRow', tableLines.lineRows[i])"
+            >
+              <td
+                v-for="(v, j) in r"
+                :key="j"
+                :class="{ num: columnTypes[j] === 'number' }"
+              >
+                {{ formatValue(v) }}
+              </td>
+            </tr>
+            <tr v-if="tableLines.table.rows.length === 0">
+              <td
+                :colspan="tableLines.table.columns.length || 1"
+                class="empty"
+              >
+                No rows.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p
+          v-if="tableLines.truncated"
+          class="small muted"
+        >
+          Showing the first {{ tableLines.table.rows.length }} of {{ tableLines.rows.length }} rows.
+        </p>
+      </div>
+
+      <PreviewTable
+        v-else-if="pivot"
+        :table="pivot.table"
+      />
+
+      <p
+        v-if="note"
+        class="small muted note"
+      >
+        {{ note }}
+      </p>
+    </template>
+  </article>
+</template>

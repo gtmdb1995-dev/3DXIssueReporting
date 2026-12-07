@@ -34,7 +34,16 @@ export interface RunOptions {
   /** Parallel expand calls. */
   readonly concurrency?: number;
   readonly onProgress?: (message: string) => void;
+  /**
+   * Fetch every attribute, not only those the dataset uses. Boards need this: board filters and
+   * drill-down columns may use any attribute.
+   */
+  readonly allAttributes?: boolean;
 }
+
+/** Every row carries its object's id and type under these keys (not valid field names, so no clash). */
+export const ROW_ID = '$id';
+export const ROW_TYPE = '$type';
 
 const IMPLICIT_COUNT: Measure = { id: 'count', label: 'Count', op: 'count' };
 
@@ -53,9 +62,12 @@ async function pool<T>(items: readonly T[], limit: number, work: (item: T) => Pr
 export async function runDataset(
   gateway: ReadOnlyGateway,
   schema: SchemaResponse,
-  def: DatasetDef,
+  input: DatasetDef,
   options: RunOptions,
 ): Promise<DatasetResult> {
+  // A dataset is plain JSON: work on a copy, so UI state (e.g. reactive proxies) never reaches
+  // the gateway, which refuses anything it cannot snapshot.
+  const def = JSON.parse(JSON.stringify(input)) as DatasetDef;
   const first = describeDataset(def, schema);
   if (first.errors.length) throw new DatasetError(first.errors);
   const lastId = () => gateway.log.all().at(-1)?.id ?? 0;
@@ -65,7 +77,7 @@ export async function runDataset(
 
   // 1. Only fetch the attributes the dataset uses (all of them for a row view without chosen columns).
   const used = new Set<string>(['name']);
-  const showAll = def.measures.length === 0 && def.groupBy.length === 0 && def.columns.length === 0;
+  const showAll = options.allAttributes === true || (def.measures.length === 0 && def.groupBy.length === 0 && def.columns.length === 0);
   const known = typeMap(first.fields);
   const addRefs = (src?: string) => {
     if (src && src.trim()) for (const r of compileFormula(src, known).refs) used.add(r);
@@ -88,7 +100,7 @@ export async function runDataset(
     { concept: def.concept, select, ...(def.filter ? { filter: def.filter } : {}), ...(def.orderBy ? { orderBy: def.orderBy } : {}) },
     { ...(options.maxRows ? { maxRows: options.maxRows } : {}), ...(options.pageSize ? { pageSize: options.pageSize } : {}) },
   );
-  const rows: Record<string, AttributeValue>[] = search.rows.map((o) => ({ ...o.attributes }));
+  const rows: Record<string, AttributeValue>[] = search.rows.map((o) => ({ ...o.attributes, [ROW_ID]: o.id, [ROW_TYPE]: o.type }));
 
   // 2. Related fields: every (object, relationship, direction) is fetched once and shared.
   const cache = new Map<string, Promise<readonly PlatformObject[]>>();

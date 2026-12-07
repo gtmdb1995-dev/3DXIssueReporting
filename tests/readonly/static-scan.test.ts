@@ -55,6 +55,19 @@ describe('static read-only scan', () => {
     expect(scan(plant(file, code)).map((f) => f.rule)).toContain(rule);
   });
 
+  it('allows only the OOXML namespace names, and only in src/export', () => {
+    const ns = "const NS = 'http://schemas.openxmlformats.org';";
+    expect(scan(plant('src/export/x.ts', ns))).toEqual([]);
+    expect(scan(plant('src/ui/x.ts', ns)).map((f) => f.rule)).toContain('external-url');
+    for (const code of [
+      "const u = 'http://schemas.openxmlformats.org.evil.example/x';",
+      "const u = 'https://schemas.openxmlformats.org/x';",
+      "const NS = 'http://schemas.openxmlformats.org'; const u = 'http://other.example/';",
+    ]) {
+      expect(scan(plant('src/export/x.ts', code)).map((f) => f.rule), code).toContain('external-url');
+    }
+  });
+
   it('allows network calls inside src/api/transports', () => {
     expect(scan(plant('src/api/transports/wafdata/p.ts', 'WAFData.authenticatedRequest(); fetch(u);'))).toEqual([]);
   });

@@ -23,6 +23,8 @@ test('dist/index.html opens from file:// with no network and loads the schema', 
   await page.goto(url);
 
   await expect(page.getByTestId('title')).toHaveText('Insight Widget');
+  await expect(page.getByTestId('tab-boards')).toHaveAttribute('aria-selected', 'true');
+  await page.getByTestId('tab-datasets').click();
   await expect(page.getByTestId('ds-concept')).toContainText('Change Action');
   await expect(page.getByTestId('call')).toHaveCount(1);
   expect(requests, 'no network requests').toEqual([]);

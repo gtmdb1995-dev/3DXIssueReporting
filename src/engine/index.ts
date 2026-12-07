@@ -6,3 +6,6 @@ export * from './dataset';
 export { aggregate, rowTable, bucketOf, EMPTY_KEY, type ResultTable, type ResultColumn, type Row } from './aggregate';
 export { compileFormula, FormulaError, FUNCTION_NAMES, type CompiledFormula } from './formula';
 export { runDataset, DatasetError, type DatasetResult, type RunOptions } from './run-dataset';
+export { ROW_ID, ROW_TYPE } from './run-dataset';
+export * from './visual';
+export * from './board';

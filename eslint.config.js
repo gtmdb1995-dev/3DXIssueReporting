@@ -72,7 +72,7 @@ export default tseslint.config(
           default: 'disallow',
           message: '{{ from.element.type }} must not import {{ to.element.type }} (see PLAN.md §2/§6).',
           policies: [
-            allow('entry', ['ui', 'app-config']),
+            allow('entry', ['ui', 'app-config', 'gateway', 'config-store']),
             allow('ui', ['ui', 'engine', 'api-types', 'builders', 'gateway', 'config-store', 'export', 'app-config']),
             allow('engine', ['engine', 'api-types', 'builders', 'gateway', 'app-config']),
             allow('builders', ['builders', 'api-types', 'app-config']),

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { flushPromises, mount } from '@vue/test-utils';
+import { createGateway } from '../../src/api/gateway';
 import App from '../../src/ui/App.vue';
 
 describe('App', () => {
   it('loads the schema through the gateway and runs a query', async () => {
-    const wrapper = mount(App);
+    const wrapper = mount(App, { props: { gateway: createGateway({ asOf: '2026-12-01' }), mode: 'offline' } });
     expect(wrapper.get('[data-testid="title"]').text()).toBe('Insight Widget');
     await flushPromises();
     expect(wrapper.get('[data-testid="new-board"]').text()).toBe('New board');

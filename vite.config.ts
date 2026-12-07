@@ -22,15 +22,19 @@ function buildCsp(): Plugin {
 }
 
 // Single self-contained dist/index.html that runs from file:// (CLAUDE.md rule 4).
-export default defineConfig({
+// `vite build --mode widget` adds dist/widget.html, the 3DDashboard entry: also one file, but
+// without the connect-src 'none' policy (it must reach the platform); its policy comes from the
+// on-premise web server (docs/admin-install.md).
+export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [vue(), buildCsp(), viteSingleFile({ removeViteModuleLoader: true })],
+  plugins: [vue(), ...(mode === 'widget' ? [] : [buildCsp()]), viteSingleFile({ removeViteModuleLoader: true })],
   build: {
     outDir: 'dist',
-    emptyOutDir: true,
+    emptyOutDir: mode !== 'widget',
+    ...(mode === 'widget' ? { rollupOptions: { input: 'widget.html' } } : {}),
     assetsInlineLimit: Number.MAX_SAFE_INTEGER,
     cssCodeSplit: false,
     modulePreload: false,
     sourcemap: false,
   },
-});
+}));

@@ -90,7 +90,7 @@ async function run() {
 }
 
 function persist(message: string) {
-  notice.value = persistDatasets() ? message : `${message} Browser storage is not available here, so use Export to keep it.`;
+  notice.value = persistDatasets() ? message : `${message} It could not be kept here (no storage, or too large), so use Export to keep it.`;
 }
 function saveDraft() {
   const def = current.value;

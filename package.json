@@ -6,12 +6,13 @@
   "description": "Read-only reporting widget for 3DEXPERIENCE (offline-first).",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc --noEmit -p tsconfig.json && vite build && node scripts/check-dist.mjs",
+    "build": "vue-tsc --noEmit -p tsconfig.json && vite build && vite build --mode widget && node scripts/check-dist.mjs",
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "lint": "eslint . --max-warnings 0 && node scripts/static-scan.mjs",
     "typecheck": "vue-tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "scan": "node scripts/static-scan.mjs",
+    "security-package": "node scripts/security-package.mjs",
     "check": "npm run typecheck && npm run lint && npm test && npm run build && npm run test:e2e"
   },
   "dependencies": {

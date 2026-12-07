@@ -135,8 +135,7 @@ describe('offline transport: object and expand', () => {
     expect(gw.log.all()[0]?.outcome).toBe('error');
   });
 
-  it('the live transport is refused until M6', async () => {
-    const live = createGateway({ asOf: AS_OF, transport: 'wafdata' });
-    await expect(live.send(one(buildSchemaRequests()))).rejects.toThrow(/not enabled/);
+  it('createGateway never builds the live transport', () => {
+    expect(() => createGateway({ asOf: AS_OF, transport: 'wafdata' })).toThrow(/createLiveGateway/);
   });
 });

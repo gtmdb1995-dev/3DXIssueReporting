@@ -32,7 +32,7 @@ import {
 } from './datasets';
 
 export const BOARD_FILE_KIND = 'insight-widget/boards';
-const STORAGE_KEY = 'insight-widget.boards.v1';
+export const BOARDS_STORAGE_KEY = 'insight-widget.boards.v1';
 const MAX_BOARDS = 100;
 
 function parseVisual(raw: unknown, at: string): VisualDef {
@@ -188,7 +188,7 @@ export function mergeImport(saved: { boards: readonly BoardDef[]; datasets: read
 
 export function loadSavedBoards(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): BoardDef[] {
   try {
-    const text = storage?.getItem(STORAGE_KEY);
+    const text = storage?.getItem(BOARDS_STORAGE_KEY);
     return text ? parseBoardsFile(text).boards : [];
   } catch {
     return [];
@@ -197,7 +197,7 @@ export function loadSavedBoards(storage: Pick<Storage, 'getItem'> | undefined = 
 
 export function saveBoards(boards: readonly BoardDef[], storage: Pick<Storage, 'setItem'> | undefined = safeStorage()): boolean {
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: 1, kind: BOARD_FILE_KIND, boards, datasets: [] }));
+    storage?.setItem(BOARDS_STORAGE_KEY, JSON.stringify({ schemaVersion: 1, kind: BOARD_FILE_KIND, boards, datasets: [] }));
     return storage !== undefined;
   } catch {
     return false;

@@ -40,6 +40,12 @@ export const RULES = [
     allowIn: [GATEWAY],
   },
   {
+    id: 'preference-write',
+    re: /\.\s*setValue\s*\(|\[\s*['"`]setValue['"`]\s*\]/,
+    message: 'only src/config-store/widget-preferences.ts may write widget preferences (CLAUDE.md rule 1 exception)',
+    allowIn: ['src/config-store/widget-preferences.ts'],
+  },
+  {
     id: 'external-url',
     re: /\b(?:https?|wss?):\/\//i,
     message: 'hard-coded external URL (CLAUDE.md rules 3 and 6)',

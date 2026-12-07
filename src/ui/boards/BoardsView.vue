@@ -118,7 +118,7 @@ function newBoard() {
   open(emptyBoard(nextId('board', saved.value.map((b) => b.id))), true);
 }
 function persist(message: string) {
-  notice.value = persistBoards() ? message : `${message} Browser storage is not available here, so use Export to keep it.`;
+  notice.value = persistBoards() ? message : `${message} It could not be kept here (no storage, or too large), so use Export to keep it.`;
 }
 function saveBoard() {
   const b = current.value;

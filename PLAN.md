@@ -220,6 +220,7 @@ Visual builder (KPI, bar, stacked bar, line, donut, table, pivot), board layout 
 **M6 – Platform readiness (no connection yet)**
 `WafDataTransport` implemented behind the flag (disabled), `widget.html` entry, widget preference storage adapter, docs drafted (user, admin, technical, security).
 *Done when:* the security review package can be assembled from repo contents.
+*As built:* the live transport is locked twice (`liveTransportEnabled: false` and any `TODO_VERIFY` path or URL, `config/platform.json` holds the service URLs). The owner approved one narrow write exception: the widget saves its own boards and datasets as two widget preferences, size-capped, through `src/config-store/widget-preferences.ts` only (CLAUDE.md rule 1, scan rule `preference-write`). Docs in `docs/`; `npm run security-package` assembles the package and fails if anything is missing or the scan finds anything.
 
 **Later – Platform spike (on the on-premise test environment)**
 Verify the endpoint templates, enable `wafdata`, compare live responses with offline responses, register as an Additional App for a pilot group.

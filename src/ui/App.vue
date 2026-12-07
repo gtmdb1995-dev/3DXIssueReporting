@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import { createGateway } from '../api/gateway';
+import type { ReadOnlyGateway } from '../api/gateway';
 import type { AttributeDef, PlatformObject, QuerySpec, SchemaResponse } from '../api/types';
 import { loadSchema, runSearch, type SearchResult } from '../engine';
 import { localToday } from './format';
@@ -11,8 +11,15 @@ import ResultsTable from './ResultsTable.vue';
 import BoardsView from './boards/BoardsView.vue';
 import DatasetsView from './datasets/DatasetsView.vue';
 
+const props = defineProps<{
+  gateway: ReadOnlyGateway;
+  /** Offline: synthetic data. Live: the 3DEXPERIENCE platform, read-only. */
+  mode: 'offline' | 'live';
+  /** Shown above the app, e.g. why a widget runs on synthetic data. */
+  banner?: string;
+}>();
+const gateway = props.gateway;
 const asOf = localToday();
-const gateway = createGateway({ asOf });
 
 const schema = shallowRef<SchemaResponse | null>(null);
 const result = shallowRef<SearchResult | null>(null);
@@ -59,10 +66,27 @@ async function run(spec: QuerySpec) {
         Insight Widget
       </h1>
       <p class="status">
-        <span class="pill">Offline</span>
-        Synthetic data as of {{ asOf }} · read-only
+        <span
+          class="pill"
+          data-testid="mode"
+        >{{ mode === 'live' ? 'Live' : 'Offline' }}</span>
+        <template v-if="mode === 'live'">
+          3DEXPERIENCE · read-only
+        </template>
+        <template v-else>
+          Synthetic data as of {{ asOf }} · read-only
+        </template>
       </p>
     </header>
+
+    <p
+      v-if="banner"
+      class="banner"
+      role="status"
+      data-testid="banner"
+    >
+      {{ banner }}
+    </p>
 
     <p
       v-if="error"
@@ -292,6 +316,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 0.92em; }
   .layout, .main { grid-template-columns: minmax(0, 1fr); }
   .related { width: auto; }
 }
+.banner { margin: 0; padding: 10px 14px; background: #fff4e5; border-radius: 6px; }
 /* Boards */
 .boards { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 20px; align-items: start; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

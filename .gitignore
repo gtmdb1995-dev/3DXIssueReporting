@@ -7,3 +7,5 @@ playwright-report/
 .DS_Store
 # Real platform exports: never commit (CLAUDE.md rule 5)
 data-local/
+# Security review package (npm run security-package)
+security-package/

@@ -1,4 +1,5 @@
-// Fails the build if dist/ is not one self-contained, offline index.html (CLAUDE.md rules 3 and 4).
+// Fails the build if dist/ is not exactly two self-contained pages (CLAUDE.md rules 3 and 4):
+// index.html (standalone, offline, connect-src 'none') and widget.html (3DDashboard entry).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -8,11 +9,11 @@ const errors = [];
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((d) => d.isFile())
   .map((d) => join(d.parentPath, d.name).slice(dist.length));
-if (files.length !== 1 || files[0] !== 'index.html') {
-  errors.push(`dist/ must contain only index.html, found: ${files.join(', ')}`);
+const PAGES = ['index.html', 'widget.html'];
+if (files.slice().sort().join() !== PAGES.join()) {
+  errors.push(`dist/ must contain only ${PAGES.join(' and ')}, found: ${files.join(', ')}`);
 }
 
-const html = readFileSync(join(dist, 'index.html'), 'utf8');
 /** @type {[RegExp, string][]} */
 const checks = [
   [/<script[^>]+\bsrc=/i, 'external <script src>'],
@@ -23,21 +24,30 @@ const checks = [
   [/\bimport\s*\(\s*["'`]/, 'dynamic import() of a chunk'],
   [/serviceWorker\s*\.\s*register/, 'service worker registration'],
 ];
-for (const [re, label] of checks) {
-  if (re.test(html)) errors.push(`Found ${label} in dist/index.html`);
+const sizes = [];
+for (const page of PAGES) {
+  let html;
+  try {
+    html = readFileSync(join(dist, page), 'utf8');
+  } catch {
+    errors.push(`Missing dist/${page}`);
+    continue;
+  }
+  sizes.push(`${page} ${(Buffer.byteLength(html) / 1024).toFixed(1)} KiB`);
+  for (const [re, label] of checks) {
+    if (re.test(html)) errors.push(`Found ${label} in dist/${page}`);
+  }
+  // External URLs in attributes (src/href/action) are not allowed; bare URL strings inside
+  // library code (e.g. XML namespaces, licence comments) are reported for review but tolerated.
+  const attrUrl = html.match(/\b(?:src|href|action|poster|data)\s*=\s*["']\s*(?:https?:)?\/\/[^"']*/gi);
+  if (attrUrl) errors.push(`External URL in attribute of dist/${page}: ${attrUrl.slice(0, 5).join(' | ')}`);
+  if (page === 'index.html' && !/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
+    errors.push("dist/index.html: missing CSP meta with connect-src 'none'");
+  }
 }
-if (!/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
-  errors.push("Missing CSP meta with connect-src 'none'");
-}
-
-// External URLs in attributes (src/href/action) are not allowed; bare URL strings inside
-// library code (e.g. XML namespaces, licence comments) are reported for review but tolerated.
-const attrUrl = html.match(/\b(?:src|href|action|poster|data)\s*=\s*["']\s*(?:https?:)?\/\/[^"']*/gi);
-if (attrUrl) errors.push(`External URL in attribute: ${attrUrl.slice(0, 5).join(' | ')}`);
 
 if (errors.length) {
   console.error('check-dist FAILED:\n - ' + errors.join('\n - '));
   process.exit(1);
 }
-const kb = (Buffer.byteLength(html) / 1024).toFixed(1);
-console.log(`check-dist OK: dist/index.html is self-contained (${kb} KiB)`);
+console.log(`check-dist OK: self-contained ${sizes.join(', ')}`);

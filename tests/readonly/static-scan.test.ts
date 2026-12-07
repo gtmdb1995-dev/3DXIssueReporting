@@ -50,6 +50,8 @@ describe('static read-only scan', () => {
     ['WAFData in gateway', 'src/api/gateway/p.ts', 'WAFData.authenticatedRequest();', 'wafdata'],
     ['WebSocket in ui', 'src/ui/p.vue', '<script setup>new WebSocket("x")</script>', 'other-network'],
     ['CSRF token call in builders', 'src/api/builders/p.ts', "const p = 'application/CSRF';", 'csrf'],
+    ['widget preference write outside its adapter', 'src/ui/p.ts', "widget.setValue('x', '1');", 'preference-write'],
+    ['widget preference write by name', 'src/engine/p.ts', "w['setValue']('x', '1');", 'preference-write'],
     ['hard-coded URL', 'src/api/builders/p.ts', "const u = 'https://server/3dspace';", 'external-url'],
   ])('fails on %s', (_l, file, code, rule) => {
     expect(scan(plant(file, code)).map((f) => f.rule)).toContain(rule);
@@ -66,6 +68,11 @@ describe('static read-only scan', () => {
     ]) {
       expect(scan(plant('src/export/x.ts', code)).map((f) => f.rule), code).toContain('external-url');
     }
+  });
+
+  it('allows the preference write only in its adapter, and does not flag setValueFor()', () => {
+    expect(scan(plant('src/config-store/widget-preferences.ts', "widget.setValue(name, value);"))).toEqual([]);
+    expect(scan(plant('src/ui/p.ts', 'setValueFor(p);'))).toEqual([]);
   });
 
   it('allows network calls inside src/api/transports', () => {

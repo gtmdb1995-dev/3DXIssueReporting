@@ -21,5 +21,7 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      # M6: the security review package must assemble from repo contents (fails on any gap)
+      - run: npm run security-package
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e

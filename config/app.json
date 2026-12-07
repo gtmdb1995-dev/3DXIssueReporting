@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "transport": "offline",
+  "liveTransportEnabled": false,
   "pageSize": 100,
   "maxRowsPerRefresh": 5000,
   "maxExpandDepth": 2

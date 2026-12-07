@@ -5,9 +5,10 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against a b
 ## Hard rules (never break these)
 
 1. **Read-only, always.** Never write code that creates, updates or deletes data on 3DEXPERIENCE. No `PUT`, `PATCH` or `DELETE` requests. `POST` only to endpoints marked `"readOnly": true` in `config/endpoints.json`. Never request a CSRF or security token.
+   *One exception, approved by the owner:* inside 3DDashboard the widget may save **its own boards and datasets** as its own widget preferences, only through `src/config-store/widget-preferences.ts` (two fixed preference names, size cap). Nothing else may be written; the static scan fails on `setValue` anywhere else.
 2. **One door to the platform.** Only `src/api/gateway/` may call a transport. No `fetch`, `XMLHttpRequest` or `WAFData` anywhere else.
 3. **No network at runtime.** No CDNs, web fonts, analytics or external URLs. Every dependency is bundled. Use system fonts.
-4. **Must run from `file://`.** The build output is a single self-contained `dist/index.html`. Don't introduce anything that needs a web server: no runtime `fetch` of local files, no lazy-loaded chunks, no service workers.
+4. **Must run from `file://`.** The build output is a single self-contained `dist/index.html` (plus `dist/widget.html`, the same app as one file for 3DDashboard). Don't introduce anything that needs a web server: no runtime `fetch` of local files, no lazy-loaded chunks, no service workers.
 5. **No real data in git.** Test data is synthetic, generated in code. `data-local/` (git-ignored) is the only place for anything real. Never paste real object names or values into code, tests or docs.
 6. **Don't invent platform endpoints.** Endpoint paths stay as `TODO_VERIFY` placeholders in `config/endpoints.json` until they are verified against the real platform. Don't hard-code URLs in code.
 
@@ -22,10 +23,12 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against a b
 ## Commands
 
 - `npm run dev`: dev server.
-- `npm run build`: single-file `dist/index.html`.
+- `npm run build`: single-file `dist/index.html` (standalone, offline) and `dist/widget.html` (3DDashboard entry).
 - `npm test`: unit and read-only tests.
 - `npm run test:e2e`: Playwright against `file://.../dist/index.html`.
 - `npm run lint`: includes the module boundary rules.
+- `npm run security-package`: assembles the security review package in `security-package/` (git-ignored).
+- The live transport stays off: `"liveTransportEnabled": false` in `config/app.json`. Only switch it on in the platform spike, after every `TODO_VERIFY` is resolved.
 
 ## Working style
 

@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "transport": "offline",
+  "pageSize": 100,
+  "maxRowsPerRefresh": 5000,
+  "maxExpandDepth": 2
+}

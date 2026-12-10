@@ -1,3 +1,9 @@
+/**
+ * DEVELOPER NOTE – checking config/endpoints.json
+ * The endpoint list is configuration, so it is checked like user input when the app starts.
+ * Anything unsafe (a write method, a POST not marked readOnly, a strange path) stops the gateway
+ * from being built at all: we fail closed rather than run with a bad config.
+ */
 import { ALLOWED_METHODS, type AllowedMethod, type EndpointConfig, type EndpointTemplate } from '../types';
 
 export class EndpointConfigError extends Error {

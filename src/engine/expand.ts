@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – following relationships
+ * "Which Change Actions resolve these Issues?" is answered with index searches in batches
+ * (followViaIndex), never by opening each object. See PLAN.md M9.
+ */
 import { limits } from '../api/builders';
 import type { Direction, PlatformObject, RelationshipDef, SchemaResponse } from '../api/types';
 import type { Reader } from './reader';

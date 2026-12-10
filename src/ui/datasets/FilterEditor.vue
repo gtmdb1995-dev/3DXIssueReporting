@@ -1,3 +1,6 @@
+<!--
+  DEVELOPER NOTE – nested AND/OR filter builder. Only offers indexed attributes.
+-->
 <script setup lang="ts">
 import type { AttributeDef, FilterOp } from '../../api/types';
 import { defaultPredicate, isGroup, type EditableGroup, type EditablePredicate } from './editable';

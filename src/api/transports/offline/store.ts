@@ -1,3 +1,7 @@
+/**
+ * DEVELOPER NOTE – an in-memory lookup over the synthetic data
+ * (by id, by type, and by relationship in both directions). Read-only.
+ */
 import type { DataObject, DataSet, Link } from './synthetic/generate';
 
 export type Direction = 'out' | 'in';

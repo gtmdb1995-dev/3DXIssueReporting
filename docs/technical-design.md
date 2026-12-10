@@ -1,6 +1,6 @@
 # Insight Widget – Technical design
 
-Status: M0–M6 done (offline-first; live connection built but locked). The plan and milestones are in `../PLAN.md`; the hard rules in `../CLAUDE.md`.
+Status: M0–M6 done (offline-first; live connection built but locked). The plan and milestones are in `../PLAN.md`; the hard rules in `../CLAUDE.md`. New to the code? Start with `developer-guide.md`. Platform calls still to verify: `platform-apis.md`.
 
 ## 1. Overview
 

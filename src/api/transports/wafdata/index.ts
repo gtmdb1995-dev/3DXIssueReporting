@@ -1,3 +1,10 @@
+/**
+ * DEVELOPER NOTE – the live transport (WAFData)
+ * Inside 3DDashboard, WAFData.authenticatedRequest sends a request with the user's own session
+ * (the dashboard is already logged in; the widget never sees a password or token). This file
+ * only receives requests the gateway already approved. It is OFF until the platform spike
+ * ("liveTransportEnabled": false), and refuses to start while any URL is TODO_VERIFY.
+ */
 import type { ApiResponse, ApprovedRequest, EndpointConfig, QueryValue, Transport } from '../../types';
 import { baseUrlProblem, UNVERIFIED, type PlatformConfig } from './platform-config';
 

@@ -1,3 +1,8 @@
+<!--
+  DEVELOPER NOTE – the Datasets tab (advanced)
+  Saved datasets: a root search, related fields, calculated fields and a summary, with a
+  preview. Boards' classic visuals use these; report visuals make their own.
+-->
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
 

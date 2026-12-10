@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – helpers for editing settings in forms
+ * Settings are read-only types in the engine. To edit them with v-model we make a writable copy
+ * (clone) and turn it back into a plain object before saving.
+ */
 import type { AttributeDef, FilterGroup, FilterNode, Predicate } from '../../api/types';
 import type { DatasetDef } from '../../engine';
 

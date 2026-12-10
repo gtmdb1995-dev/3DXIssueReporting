@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – request builder: classification attributes of one object
+ * Builders turn "what we want" into an exact ApiRequest (method, service, path, body). They send
+ * nothing themselves; the engine passes their requests to the gateway.
+ */
 import type { ApiRequest } from '../types';
 import { endpoint } from './endpoints';
 import { fillPath } from './path';

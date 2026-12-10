@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – endpoint templates and limits for the builders
+ * Reads config/endpoints.json (paths) and config/app.json (page size, batch sizes, caps). Paths
+ * are TODO_VERIFY placeholders until checked on the real platform (CLAUDE.md hard rule 6).
+ */
 import raw from '../../../config/endpoints.json';
 import app from '../../../config/app.json';
 

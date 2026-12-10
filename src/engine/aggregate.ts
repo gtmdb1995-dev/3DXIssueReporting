@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – grouping and totals
+ * Turns rows into a table: group by fields (with time buckets like month or quarter) and compute
+ * measures (count, sum, average, …). Used by every chart, KPI and pivot.
+ */
 import type { AttributeValue, DataType } from '../api/types';
 import type { Bucket, FieldInfo, GroupField, Measure } from './dataset';
 import { isoToDate, truthy } from './formula';

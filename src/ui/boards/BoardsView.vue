@@ -1,5 +1,11 @@
+<!--
+  DEVELOPER NOTE – the Reports tab
+  Lists boards (yours, team reports, the demo reports) and shows the open one: tabs, visuals,
+  board filters, editing, import/export, drill-down and drill-through. Fetching the data for the
+  visuals lives in use-board-data.ts; the maths lives in the engine.
+-->
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type { AttributeValue, PlatformObject, SchemaResponse } from '../../api/types';
 import { mergeImport, parseBoardsFile, serializeBoards } from '../../config-store/boards';
 import { copyFromLibrary, type LibraryEntry } from '../../config-store/library';
@@ -10,17 +16,13 @@ import {
   checkBoards,
   compileReport,
   computeVisual,
-  DatasetError,
   describeBoard,
-  describeDataset,
   describeVisual,
   drillRows,
   emptyBoard,
   EMPTY_KEY,
   emptyReport,
-  MIN_REFRESH_MS,
   newVisual,
-  planBoard,
   nextId,
   OTHER_KEY,
   ROW_ID,
@@ -31,12 +33,9 @@ import {
   valuesOf,
   type ActiveFilter,
   type BoardDef,
-  type CompiledReport,
-  type DatasetDef,
   type DatasetResult,
   type DrillPoint,
   type FieldInfo,
-  type PlanSource,
   type Reader,
   type Row,
   type VisualData,
@@ -52,6 +51,7 @@ import type { OptionContext } from './chart-option';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
 import ReportPane from '../report/ReportPane.vue';
+import { useBoardData } from './use-board-data';
 import { demoBoard, spaceDemoBoard } from '../demo-board';
 
 const props = defineProps<{
@@ -66,18 +66,10 @@ const props = defineProps<{
 }>();
 
 type EditableBoard = Editable<BoardDef>;
-interface Run {
-  result?: DatasetResult;
-  error?: string;
-  /** The plan the result was fetched with: a different plan (other fields, filters) runs again. */
-  plan?: string;
-}
 
 const draft = ref<EditableBoard | null>(null);
 const editing = ref(false);
 const activeTab = ref('');
-const runs = shallowRef(new Map<string, Run>());
-const running = ref(false);
 const notice = ref('');
 const confirmDelete = ref<string | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
@@ -89,7 +81,6 @@ const editor = ref<{ tabId: string; index: number; model: Editable<VisualDef> } 
 /** The report visual being built in the side pane. */
 const selectedId = ref<string | null>(null);
 
-// ---- datasets and their rows -------------------------------------------------------------
 // ---- team reports (bundled, read-only) -------------------------------------------------------
 const showDrafts = ref(false);
 const hasDrafts = teamReports.some((e) => e.status === 'draft');
@@ -103,149 +94,34 @@ const teamList = computed(() =>
 );
 const importProblems = ref<string[]>([]);
 
-const datasetById = (id: string) => libraryEntry.value?.datasets.find((d) => d.id === id) ?? savedDatasets.value.find((d) => d.id === id);
-function fieldsOf(id: string): readonly FieldInfo[] {
-  const run = runs.value.get(id)?.result;
-  if (run) return run.fields;
-  const def = datasetById(id);
-  return def ? describeDataset(def, props.schema).fields : [];
-}
-const fieldsOrNone = (id: string) => (datasetById(id) ? fieldsOf(id) : undefined);
-
-/** Report visuals (built from wells) compiled to the dataset they run and the visual they show. */
-const compiledReports = computed(() => {
-  const out = new Map<string, CompiledReport>();
-  for (const t of draft.value?.tabs ?? []) {
-    for (const v of t.visuals as VisualDef[]) if (v.report) out.set(v.id, compileReport(clone(v) as VisualDef, props.schema, datasetById));
-  }
-  return out;
+// ---- the board's data: sources, plan, runs, Refresh (see use-board-data.ts) -----------------
+const {
+  runs,
+  running,
+  tab,
+  datasetById,
+  fieldsOf,
+  fieldsOrNone,
+  compiledReports,
+  sourceOf,
+  viewOf,
+  fieldsFor,
+  resultOf,
+  conceptOf,
+  allVisuals,
+  runDatasets,
+  refreshWait,
+  refresh,
+} = useBoardData({
+  gateway: props.gateway,
+  schema: () => props.schema,
+  today: () => props.today,
+  single: () => props.single,
+  draft,
+  editing,
+  activeTab,
+  libraryEntry,
 });
-/** What a visual's rows come from: a saved dataset, or the query its wells make (shared when equal). */
-function sourceOf(v: VisualDef): { key: string; def?: DatasetDef; missing: string } {
-  if (!v.report) return { key: v.dataset, missing: `Dataset "${v.dataset}" not found. Import it in the Datasets tab.`, ...(datasetById(v.dataset) ? { def: datasetById(v.dataset) as DatasetDef } : {}) };
-  const c = compiledReports.value.get(v.id);
-  const def = c?.dataset;
-  return def ? { key: `report:${JSON.stringify(def)}`, def, missing: '' } : { key: `report-missing:${v.id}`, missing: c?.problems.join(' · ') ?? 'Not found' };
-}
-const viewOf = (v: VisualDef): VisualDef => (v.report ? (compiledReports.value.get(v.id)?.visual ?? v) : v);
-function fieldsFor(v: VisualDef): readonly FieldInfo[] {
-  const s = sourceOf(v);
-  const run = runs.value.get(s.key)?.result;
-  if (run) return run.fields;
-  return s.def ? describeDataset(s.def, props.schema).fields : [];
-}
-const resultOf = (v: VisualDef) => runs.value.get(sourceOf(v).key)?.result;
-const conceptOf = (v: VisualDef) => sourceOf(v).def?.concept ?? '';
-const allVisuals = computed(() => (draft.value?.tabs ?? []).flatMap((t) => t.visuals as VisualDef[]));
-
-// ---- what is fetched: worked out for the whole board, run for the open tab only ---------------
-/**
- * The board's plan (engine/board-plan.ts): only the fields the visuals, board filters and
- * drill-down list use; one search per kind of object, shared by the visuals; the visuals' own
- * filters go into that search. Made for every tab, so switching tabs reuses the same searches.
- */
-const plan = computed(() => {
-  const sources = new Map<string, { key: string; def: DatasetDef; stored: VisualDef[]; views: VisualDef[] }>();
-  for (const v of allVisuals.value) {
-    const s = sourceOf(v);
-    if (!s.def) continue;
-    const entry = sources.get(s.key) ?? { key: s.key, def: s.def, stored: [], views: [] };
-    entry.stored.push(v);
-    entry.views.push(viewOf(v));
-    sources.set(s.key, entry);
-  }
-  return planBoard([...sources.values()] as PlanSource[], props.schema, (draft.value?.filters ?? []).map((f) => f.field), props.today);
-});
-const planKeyOf = (key: string) => JSON.stringify(plan.value.runs.get(key) ?? {});
-/** The visuals whose data is needed now: those of the open tab (or the pinned one). */
-const neededVisuals = computed(() => {
-  const list = (tab.value?.visuals ?? []) as VisualDef[];
-  return props.single ? list.filter((v) => v.id === props.single?.visual) : list;
-});
-
-let again = false;
-let againForce = false;
-async function runDatasets(force = false) {
-  const b = draft.value;
-  if (!b) return;
-  if (running.value) {
-    again = true;
-    againForce ||= force;
-    return;
-  }
-  running.value = true;
-  const sources = new Map<string, { def?: DatasetDef; missing: string }>();
-  for (const v of neededVisuals.value) {
-    const s = sourceOf(v);
-    if (!sources.has(s.key)) sources.set(s.key, s);
-  }
-  for (const [key, s] of sources) {
-    const planKey = planKeyOf(key);
-    const known = runs.value.get(key);
-    if (!force && known?.result && known.plan === planKey) continue;
-    const next = new Map(runs.value);
-    if (!s.def) {
-      next.set(key, { error: s.missing });
-    } else {
-      try {
-        const options = plan.value.runs.get(key);
-        next.set(key, {
-          result: await runDataset(props.gateway, props.schema, s.def, {
-            today: props.today,
-            ...(options ? { extraFields: options.extraFields, ...(options.search ? { search: options.search } : {}) } : {}),
-          }),
-          plan: planKey,
-        });
-      } catch (err) {
-        next.set(key, { error: err instanceof DatasetError ? err.problems.join(' · ') : String(err), plan: planKey });
-      }
-    }
-    runs.value = next;
-  }
-  // Forget results no visual on the board uses any more (e.g. after changing a visual's fields).
-  const inUse = new Set(allVisuals.value.map((v) => sourceOf(v).key));
-  if ([...runs.value.keys()].some((k) => !inUse.has(k))) runs.value = new Map([...runs.value].filter(([k]) => inUse.has(k)));
-  running.value = false;
-  if (again) {
-    const f = againForce;
-    again = false;
-    againForce = false;
-    void runDatasets(f);
-  }
-}
-/**
- * Runs again when what the open tab needs changes. While editing, it waits until the changes
- * stop for a moment, so dragging a few fields does not send a search after each one.
- */
-let pending: ReturnType<typeof setTimeout> | undefined;
-function scheduleRun() {
-  if (pending) clearTimeout(pending);
-  if (!editing.value) {
-    void runDatasets();
-    return;
-  }
-  pending = setTimeout(() => {
-    pending = undefined;
-    void runDatasets();
-  }, 600);
-}
-
-// ---- Refresh: asks the platform again, at most once a minute ----------------------------------
-const lastRefresh = ref(0);
-const nowTick = ref(Date.now());
-const ticker = setInterval(() => (nowTick.value = Date.now()), 1000);
-onBeforeUnmount(() => {
-  clearInterval(ticker);
-  if (pending) clearTimeout(pending);
-});
-const refreshWait = computed(() => Math.max(0, Math.ceil((lastRefresh.value + MIN_REFRESH_MS - nowTick.value) / 1000)));
-function refresh() {
-  if (refreshWait.value > 0) return;
-  lastRefresh.value = Date.now();
-  nowTick.value = lastRefresh.value;
-  props.gateway.clear?.();
-  void runDatasets(true);
-}
 
 // ---- open, save, import, export ----------------------------------------------------------
 const saved = savedBoards;
@@ -349,11 +225,6 @@ async function importFile(event: Event) {
 }
 
 // ---- tabs -----------------------------------------------------------------------------------
-const tab = computed(() => draft.value?.tabs.find((t) => t.id === activeTab.value) ?? draft.value?.tabs[0]);
-watch(
-  () => [activeTab.value, ...neededVisuals.value.map((v) => `${sourceOf(v).key}|${planKeyOf(sourceOf(v).key)}`)].join('\n'),
-  scheduleRun,
-);
 function addTab() {
   const b = draft.value;
   if (!b) return;

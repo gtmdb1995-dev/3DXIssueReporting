@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – which attributes the widget may use
+ * Only attributes in the search index, plus classification attributes (read separately, capped).
+ * Everything else is removed from the schema at load time, so no screen can offer it.
+ */
 import { buildSchemaRequests } from '../api/builders';
 import type { AttributeDef, ConceptDef, SchemaResponse } from '../api/types';
 import { ApiError, errorText } from './api-error';

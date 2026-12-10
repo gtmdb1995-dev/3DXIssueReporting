@@ -1,3 +1,6 @@
+<!--
+  DEVELOPER NOTE – draws one chart with ECharts (bundled), from the options in chart-option.ts.
+-->
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ChartData } from '../../engine';

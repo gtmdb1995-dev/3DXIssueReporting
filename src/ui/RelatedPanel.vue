@@ -1,3 +1,7 @@
+<!--
+  DEVELOPER NOTE – "related objects" side panel
+  Shows the objects linked to one object, per relationship, read through the index.
+-->
 <script setup lang="ts">
 import { ref, watch } from 'vue';
 import type { PlatformObject, SchemaResponse } from '../api/types';

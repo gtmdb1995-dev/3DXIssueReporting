@@ -1,3 +1,6 @@
+/**
+ * DEVELOPER NOTE – fills `{param}` placeholders in an endpoint path, safely encoded.
+ */
 /** Fills `{param}` segments of a path template, URL-encoding every value. */
 export function fillPath(template: string, params: Readonly<Record<string, string>>): string {
   const used = new Set<string>();

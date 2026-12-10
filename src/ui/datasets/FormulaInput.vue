@@ -1,3 +1,7 @@
+<!--
+  DEVELOPER NOTE – a formula text box with field suggestions and live error checking
+  (engine/formula.ts parses formulas; nothing is ever run with eval).
+-->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import type { DataType } from '../../api/types';

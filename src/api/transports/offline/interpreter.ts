@@ -1,3 +1,9 @@
+/**
+ * DEVELOPER NOTE – the offline "platform"
+ * Reads an approved request and answers it from the DataStore, like the platform would: the
+ * schema, index searches (filters, sort, paging, linkedTo) and classification reads. It also
+ * behaves like a real index: asking for an attribute that is not indexed gives a 400 error.
+ */
 import {
   FILTER_OPS,
   type ApiResponse,

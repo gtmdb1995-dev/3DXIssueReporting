@@ -1,3 +1,10 @@
+/**
+ * DEVELOPER NOTE – building the gateway
+ * createGateway() gives the offline gateway (synthetic data). createLiveGateway() gives the
+ * gateway that talks to the platform through the platform transport – but only when config/app.json has
+ * "liveTransportEnabled": true AND every TODO_VERIFY in the config is resolved; otherwise it
+ * refuses (liveProblems() says why). Either way the same ReadOnlyGateway checks every request.
+ */
 import app from '../../../config/app.json';
 import rawPlatform from '../../../config/platform.json';
 import { createOfflineTransport } from '../transports/offline';

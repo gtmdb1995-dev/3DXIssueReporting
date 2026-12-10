@@ -1,3 +1,8 @@
+<!--
+  DEVELOPER NOTE – the Explore tab's query form
+  Pick an object type, the attributes to show, filters and sort. Filters and sort only offer
+  indexed attributes (the index cannot filter on others).
+-->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { AttributeDef, FilterNode, FilterOp, Predicate, QuerySpec, SchemaResponse } from '../api/types';

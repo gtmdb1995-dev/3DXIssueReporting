@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – the request log
+ * Remembers every request the gateway saw (sent, refused, failed), with its size and time. The
+ * Request inspector at the bottom of the app shows it, so anyone can see what the widget asked.
+ */
 export type LogOutcome = 'rejected' | 'ok' | 'error';
 
 export interface RequestLogEntry {

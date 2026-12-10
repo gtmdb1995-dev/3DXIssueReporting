@@ -1,3 +1,10 @@
+/**
+ * DEVELOPER NOTE – the endpoint allowlist
+ * The gateway only sends a request whose method and path match one of the templates in
+ * config/endpoints.json. This file does that matching, and checks that values filled into
+ * `{param}` segments cannot change the path (no "/", "..", double encoding, …).
+ * Tests: tests/readonly/.
+ */
 import type { EndpointConfig, EndpointTemplate } from '../types';
 
 export interface AllowlistMatch {

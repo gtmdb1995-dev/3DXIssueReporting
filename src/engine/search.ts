@@ -1,3 +1,6 @@
+/**
+ * DEVELOPER NOTE – runs one search over all its pages, up to the row cap.
+ */
 import { buildSearchRequests, limits } from '../api/builders';
 import type { LinkedTo, PlatformObject, QuerySpec, SearchResponse } from '../api/types';
 import { ApiError, errorText } from './api-error';

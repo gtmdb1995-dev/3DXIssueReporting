@@ -1,3 +1,7 @@
+<!--
+  DEVELOPER NOTE – the editor for a classic visual (one built on a saved dataset).
+  Report visuals use ReportPane.vue instead.
+-->
 <script setup lang="ts">
 import { computed } from 'vue';
 import { defaultSize, VISUAL_SIZES, type DatasetDef, type FieldInfo, type VisualDef, type VisualKind, type VisualSize } from '../../engine';

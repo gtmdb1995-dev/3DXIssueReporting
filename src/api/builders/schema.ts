@@ -1,3 +1,7 @@
+/**
+ * DEVELOPER NOTE – request builder: the schema (which object types, attributes and
+ * relationships exist). Loaded once when the app starts.
+ */
 import type { ApiRequest } from '../types';
 import { endpoint } from './endpoints';
 

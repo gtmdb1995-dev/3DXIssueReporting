@@ -1,3 +1,6 @@
+<!--
+  DEVELOPER NOTE – the Explore tab's results table; click a row to see related objects.
+-->
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { AttributeDef, PlatformObject } from '../api/types';

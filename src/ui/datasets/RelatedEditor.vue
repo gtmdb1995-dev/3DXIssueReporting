@@ -1,3 +1,7 @@
+<!--
+  DEVELOPER NOTE – adds related fields to a dataset
+  (e.g. "the state of the Change Action that resolves this Issue").
+-->
 <script setup lang="ts">
 import type { Direction, SchemaResponse } from '../../api/types';
 import { relationshipsOf, targetOf, toFieldId, type RelatedOutput } from '../../engine';

@@ -1,3 +1,9 @@
+<!--
+  DEVELOPER NOTE – the app shell
+  Header, the four tabs (Reports, Datasets, Explore, Spaces) and the Request inspector. It loads
+  the schema once, wraps the gateway in the request cache (engine/request-cache.ts) and passes
+  both down to each tab. Offline or live is decided by the entry point (main.ts / widget.ts).
+-->
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { ReadOnlyGateway } from '../api/gateway';

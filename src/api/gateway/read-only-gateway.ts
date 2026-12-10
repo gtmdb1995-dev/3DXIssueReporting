@@ -1,3 +1,13 @@
+/**
+ * DEVELOPER NOTE – ReadOnlyGateway
+ * The heart of the read-only guarantee. For every request it:
+ *   1. checks the shape (method, service, path, body) and refuses anything else;
+ *   2. allows only GET, or POST to an endpoint marked "readOnly": true;
+ *   3. matches the path against config/endpoints.json (allowlist.ts);
+ *   4. freezes a copy of the approved request, so it cannot be changed afterwards;
+ *   5. hands it to the transport (offline, or the live platform transport) and logs the outcome (request-log.ts).
+ * A refused request throws GatewayRejection and never reaches a transport.
+ */
 import {
   ALLOWED_METHODS,
   type AllowedMethod,

@@ -1,3 +1,12 @@
+/**
+ * DEVELOPER NOTE – running a dataset
+ * A dataset = a root search + related fields + calculated fields. runDataset():
+ *   1. searches the root objects (or uses the board's shared search);
+ *   2. follows each relationship through the index, a level at a time, in batches;
+ *   3. reads non-indexed classification attributes, only if used and within the cap;
+ *   4. builds one row per object (or per related object, for "each") and computes formulas.
+ * The result is plain rows + a field list, which visuals then aggregate.
+ */
 import type { AttributeValue, DataType, FilterNode, PlatformObject, SchemaResponse } from '../api/types';
 import { aggregate, eachKey, ROW_ID, ROW_TYPE, rowTable, type ResultTable, type Row } from './aggregate';
 import { ClassificationLimitError, classificationReads, newBudget, readClassifications, type ReadBudget } from './classification';

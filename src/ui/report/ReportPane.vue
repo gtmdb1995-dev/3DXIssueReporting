@@ -1,3 +1,9 @@
+<!--
+  DEVELOPER NOTE – the report builder pane (Power BI-like)
+  The side pane where you build a report visual: a field list on the left, wells (X-axis, Values,
+  Legend, Columns, Filters) to drag fields into, and the Format options. It edits
+  VisualDef.report only; engine/report.ts turns that into a dataset and a visual.
+-->
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { SchemaResponse } from '../../api/types';

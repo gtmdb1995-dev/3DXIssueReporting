@@ -1,3 +1,8 @@
+/**
+ * DEVELOPER NOTE – request builder: search the index
+ * One search request per page. `linkedTo` asks for "objects linked to any of these ids", which is
+ * how relations are followed through the index instead of reading objects one by one.
+ */
 import type { ApiRequest, LinkedTo, QuerySpec, SearchBody } from '../types';
 import { endpoint, limits } from './endpoints';
 

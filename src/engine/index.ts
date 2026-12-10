@@ -1,3 +1,9 @@
+/**
+ * DEVELOPER NOTE – the engine
+ * Pure TypeScript logic, no screens: datasets, reports, aggregation, formulas, the board plan,
+ * the space report. The UI imports everything from here. The engine reads data only through a
+ * Reader (the gateway or the cache in front of it).
+ */
 export { ApiError } from './api-error';
 export { loadSchema, usableSchema, isIndexed, needsClassificationRead, attributeOf } from './schema';
 export type { Reader } from './reader';

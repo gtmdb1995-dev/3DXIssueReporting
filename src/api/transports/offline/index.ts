@@ -1,3 +1,9 @@
+/**
+ * DEVELOPER NOTE – the offline transport
+ * Answers the same requests the platform would, from synthetic data generated in the browser.
+ * This is what makes the app work offline and from file://. Responses have the platform's
+ * shape (src/api/types.ts), so the rest of the app cannot tell the difference.
+ */
 import type { ApiResponse, ApprovedRequest, Transport } from '../../types';
 import { interpret } from './interpreter';
 import { DataStore } from './store';

@@ -1,3 +1,8 @@
+<!--
+  DEVELOPER NOTE – one visual on a board
+  The card around a chart, KPI or table: title, export links, "filtered by" note, the edit
+  buttons, and clicks (cross-filter, drill-down, drill-through) passed up to BoardsView.
+-->
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { EMPTY_KEY, type DrillPoint, type FieldInfo, type Row, type VisualData, type VisualDef } from '../../engine';

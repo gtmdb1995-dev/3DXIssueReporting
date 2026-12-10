@@ -1,3 +1,8 @@
+<!--
+  DEVELOPER NOTE – the Request inspector (bottom of the app)
+  Shows every request the gateway handled: sent or refused, method, path, purpose, size, time.
+  It is there so users and reviewers can see the widget only reads.
+-->
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { RequestLog, RequestLogEntry } from '../api/gateway';

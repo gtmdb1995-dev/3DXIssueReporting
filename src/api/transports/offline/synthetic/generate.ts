@@ -1,3 +1,10 @@
+/**
+ * DEVELOPER NOTE – the synthetic data set
+ * Generates every object the offline mode shows: Issues, Change Actions, Items, and the logical /
+ * physical space model. Same seed → same data, so tests and screenshots are repeatable. Each
+ * part has its own random stream, so adding data never changes the numbers of older reports.
+ * All names are made up (CLAUDE.md hard rule 5: no real data in git).
+ */
 import { Random } from './random';
 import {
   CA_SEVERITIES,

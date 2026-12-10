@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import type { ReadOnlyGateway } from '../api/gateway';
 import type { AttributeDef, PlatformObject, QuerySpec, SchemaResponse } from '../api/types';
-import { loadSchema, runSearch, type SearchResult } from '../engine';
+import { CACHE_TTL_MS, CachedReader, loadSchema, runQuery, type SearchResult } from '../engine';
 import { localToday } from './format';
 import QueryPanel from './QueryPanel.vue';
 import RelatedPanel from './RelatedPanel.vue';
@@ -19,7 +19,12 @@ const props = defineProps<{
   /** Shown above the app, e.g. why a widget runs on synthetic data. */
   banner?: string;
 }>();
-const gateway = props.gateway;
+/**
+ * Every screen reads through this cache in front of the gateway: an answer given in the last few
+ * minutes is not asked again (Refresh on a report empties it). Calls really sent still pass the
+ * gateway and show in the Request inspector.
+ */
+const gateway = new CachedReader(props.gateway, { ttlMs: CACHE_TTL_MS });
 const asOf = localToday();
 
 const schema = shallowRef<SchemaResponse | null>(null);
@@ -56,7 +61,8 @@ async function run(spec: QuerySpec) {
   error.value = '';
   selected.value = null;
   try {
-    result.value = await runSearch(gateway, spec);
+    if (!schema.value) throw new Error('The schema is not loaded');
+    result.value = await runQuery(gateway, schema.value, spec);
     lastSpec.value = spec;
   } catch (err) {
     error.value = String(err);
@@ -249,6 +255,7 @@ th { position: sticky; top: 0; background: #fff; font-size: 13px; color: var(--m
 .results tr.sel { background: var(--accent-soft); }
 .summary { margin: 0 0 8px; }
 .empty, .hint, .muted { color: var(--mute); }
+.idx-note { color: var(--mute); font-size: 12px; margin-left: 4px; }
 .hint { margin: 0; padding: 24px; border: 1px dashed var(--rule); border-radius: 6px; }
 .warn { color: var(--bad); }
 .error { margin: 0; padding: 10px 14px; background: #fdecea; color: var(--bad); border-radius: 6px; }

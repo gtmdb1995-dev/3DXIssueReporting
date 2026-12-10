@@ -29,16 +29,16 @@ describe('red team: nothing forbidden reaches the transport', () => {
       Object.values(valid).map((make): [string, ApiRequest] => [`method ${JSON.stringify(method)}`, { ...make(), method }]),
     ),
     ...FORBIDDEN_PATHS.flatMap((path): [string, ApiRequest][] => [
-      [`GET path ${JSON.stringify(path)}`, { ...valid.object(), path }],
+      [`GET path ${JSON.stringify(path)}`, { ...valid.classification(), path }],
       [`POST path ${JSON.stringify(path)}`, { ...valid.search(), path }],
     ]),
     ...TOKEN_HEADERS.map((h): [string, ApiRequest] => [`header ${h}`, { ...valid.search(), headers: { [h]: 'x' } }]),
-    ['token in query', { ...valid.object(), query: { ENO_CSRF_TOKEN: 'x' } }],
+    ['token in query', { ...valid.classification(), query: { ENO_CSRF_TOKEN: 'x' } }],
     ['token in body', { ...valid.search(), body: { csrf: { value: 'x' } } }],
     ['token deep in body array', { ...valid.search(), body: { a: [{ b: { xsrfToken: 'x' } }] } }],
-    ['unknown service', { ...valid.object(), service: 'admin' }],
-    ['POST to a GET endpoint', { ...valid.object(), method: 'POST', body: {} }],
-    ['GET with body', { ...valid.object(), body: { delete: true } }],
+    ['unknown service', { ...valid.classification(), service: 'admin' }],
+    ['POST to a GET endpoint', { ...valid.classification(), method: 'POST', body: {} }],
+    ['GET with body', { ...valid.classification(), body: { delete: true } }],
     ['non-object request', 'GET /x' as unknown as ApiRequest],
     ['null request', null as unknown as ApiRequest],
   ];
@@ -54,7 +54,7 @@ describe('red team: nothing forbidden reaches the transport', () => {
     const { gateway, transport } = makeGateway();
     let reads = 0;
     const sneaky = {
-      ...valid.object(),
+      ...valid.classification(),
       get method() {
         reads += 1;
         return reads === 1 ? 'GET' : 'DELETE';
@@ -66,7 +66,7 @@ describe('red team: nothing forbidden reaches the transport', () => {
 
   it('the approved request cannot be mutated by the transport', async () => {
     const { gateway, transport } = makeGateway();
-    await gateway.send(valid.object());
+    await gateway.send(valid.classification());
     const sent = transport.received[0];
     if (!sent) throw new Error('nothing sent');
     expect(() => {

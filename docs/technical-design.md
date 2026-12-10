@@ -18,11 +18,11 @@ config-store ────────┘                                       �
 | Folder | Role | May import |
 | --- | --- | --- |
 | `src/api/types.ts` | Request/response shapes, shared by both transports | – |
-| `src/api/builders/` | Build exact `ApiRequest`s (search, object, expand, types) from endpoint config | types |
+| `src/api/builders/` | Build exact `ApiRequest`s (search, also "linked to" for relations; classification; types) from endpoint config | types |
 | `src/api/gateway/` | `ReadOnlyGateway`, allowlist, request log, gateway factory | types, transports |
 | `src/api/transports/offline/` | Synthetic data store and a small request interpreter | types |
 | `src/api/transports/wafdata/` | Live transport over WAFData, platform config, AMD loader | types |
-| `src/engine/` | Pure functions: search, expand, formulas, datasets, aggregation, visuals, boards | builders, types |
+| `src/engine/` | Pure functions: search, relations through the index, classification reads, board plan, request cache, formulas, datasets, aggregation, visuals, boards | builders, types |
 | `src/config-store/` | Parse/validate/save datasets and boards; widget preference adapter | engine |
 | `src/export/` | CSV, ZIP, XLSX | engine, types |
 | `src/ui/` | Vue components (`ui/report/` is the report editor) | engine, config-store, export, gateway (types) |
@@ -32,13 +32,15 @@ ESLint (`eslint-plugin-boundaries`) enforces this table; `scripts/static-scan.mj
 
 ## 3. Data flow
 
+0. **Only indexed data.** `engine/schema.ts usableSchema` keeps only attributes flagged `indexed`, plus classification attributes. The search selects, filters and sorts on indexed attributes only (a dataset filter on anything else is a dataset problem, never a request).
 1. **Search.** `engine/search.ts` turns conditions into a search body and pages through results (`pageSize`, capped by `maxRowsPerRefresh`).
-2. **Expand.** `engine/expand.ts` follows up to `maxExpandDepth` relationships per object (Issue → Change Action → affected/realized items).
-3. **Dataset.** `engine/run-dataset.ts` runs search + expand, evaluates calculated fields (`engine/formula.ts`, a hand-written parser and evaluator; no `eval`), applies the row filter, then either returns rows or a summary (`engine/aggregate.ts`: group by with date buckets, measures with their own condition and date, pivot).
+2. **Relations through the index.** `engine/expand.ts followViaIndex` follows up to `maxExpandDepth` relationships (Issue → Change Action → affected/realized items) with searches "objects linked to any of these ids" (`linkedTo`), one per batch of `relatedBatchSize` ids. Each (object, relationship) is followed once per run.
+2b. **Classification attributes.** Indexed ones come with the search. Others are read per object (`engine/classification.ts`), only when used, at most `maxClassificationReads` objects per refresh; above that the run stops with a message asking for a filter.
+3. **Dataset.** `engine/run-dataset.ts` runs search + relations + classification reads, evaluates calculated fields (`engine/formula.ts`, a hand-written parser and evaluator; no `eval`), applies the row filter, then either returns rows or a summary (`engine/aggregate.ts`: group by with date buckets, measures with their own condition and date, pivot).
 4. **Visual.** `engine/visual.ts` turns the dataset rows into KPI, chart, table or pivot data after board filters and cross-filters, and gives the rows behind any point (`drillRows`).
 5. **UI.** Charts use ECharts 6 (tree-shaken, canvas). Every chart has a data list with the same numbers.
 
-**Report visuals (M7).** A visual built in the report editor keeps its wells in `VisualDef.report` (root object type or dataset, axis, values, legend, filters, columns). `engine/model.ts` lists the fields: the root's own, then those of objects one or two relationships away (field ids like `resolvedBy_state`). `engine/report.ts` compiles the wells into a dataset (root search + one related field with output `each` per related field used) and the visual's group, measures, series and condition (filters become formulas in the engine's own language). Output `each` gives one row per related object; measures count each object once (by `$id`, and by the related object for related values) and drill-downs list each object once. The board runs one query per distinct compiled dataset and shares equal ones.
+**Report visuals (M7).** A visual built in the report editor keeps its wells in `VisualDef.report` (root object type or dataset, axis, values, legend, filters, columns). `engine/model.ts` lists the fields: the root's own, then those of objects one or two relationships away (field ids like `resolvedBy_state`). `engine/report.ts` compiles the wells into a dataset (root search + one related field with output `each` per related field used) and the visual's group, measures, series and condition (filters become formulas in the engine's own language). Output `each` gives one row per related object; measures count each object once (by `$id`, and by the related object for related values) and drill-downs list each object once. The board works out a plan first (`engine/board-plan.ts`): only the fields that visuals, board filters and the drill-down list use; one root search per object type shared by every report visual of that type; and the visuals' filters pushed into that search (an OR of each visual's filters on indexed attributes, only when every visual of the type has one). It runs the open tab only; `engine/request-cache.ts` keeps answers for `cacheSeconds`, Refresh empties the cache at most once per `minRefreshSeconds`, and while editing, runs wait for a short pause.
 
 ## 4. Configuration and settings
 
@@ -72,7 +74,7 @@ See `security-readonly.md` for the full control list. In short:
 3. If `liveProblems()` reports anything (flag off, `TODO_VERIFY` left): offline app with a banner naming the reason.
 4. Otherwise load WAFData through the dashboard's AMD `require`, build the live gateway, mount in Live mode. On error: offline with an error banner.
 
-**To verify in the platform spike:** the `widget` object and its `onLoad` event, `widget.getValue/setValue` and their size limits, the AMD `require` and module name, WAFData option names and response handling, the search and expand response shapes against `src/api/types.ts`, and the four endpoint paths.
+**To verify in the platform spike:** the `widget` object and its `onLoad` event, `widget.getValue/setValue` and their size limits, the AMD `require` and module name, WAFData option names and response handling, the search response shape (including the `linkedTo` question and `linkedFrom` answer, and which index fields hold relationships and classification attributes) and the classification response against `src/api/types.ts`, how the type schema says which attributes are indexed, and the three endpoint paths.
 
 ## 8. Testing
 
@@ -86,6 +88,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint + static scan, unit tests, 
 
 ## 9. Known limits
 
-- Related fields are fetched per object; large datasets with relationships are slow. A batch expand needs a verified platform endpoint.
+- Relations are followed through the index with batched searches; whether the platform's index can answer "linked to these ids" (and in which field) is to be verified in the platform spike.
+- Classification attributes that are not indexed cost one database read per object; above `maxClassificationReads` objects a report must be filtered first. Asking for such attributes to be indexed removes the reads.
 - Everything runs in memory in the browser; `maxRowsPerRefresh` (5,000) keeps it responsive.
 - No server-side caching or scheduling: a board is computed when opened or refreshed.

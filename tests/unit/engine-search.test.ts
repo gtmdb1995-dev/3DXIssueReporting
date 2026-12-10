@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createGateway } from '../../src/api/gateway';
 import { DataStore } from '../../src/api/transports/offline/store';
 import { generateDataSet } from '../../src/api/transports/offline/synthetic/generate';
-import { ApiError, expandOne, loadSchema, relationshipsOf, runSearch } from '../../src/engine';
+import { ApiError, followViaIndex, loadSchema, relationshipsOf, runSearch } from '../../src/engine';
 
 const AS_OF = '2026-12-01';
 const store = new DataStore(generateDataSet({ asOf: AS_OF, seed: 1 }));
@@ -50,10 +50,26 @@ describe('schema and relationships', () => {
     expect(views).toEqual(['resolvedBy:in:Issue', 'affectedItem:out:Item', 'realizedItem:out:Item']);
   });
 
-  it('expandOne follows a relationship through the gateway', async () => {
-    const ca = store.list('ChangeAction').find((o) => store.related(o.id, 'affectedItem').length > 1);
+  it('followViaIndex follows a relationship for many objects with one search per batch', async () => {
+    const gw = fresh();
+    const schema = await loadSchema(gw);
+    const cas = store.list('ChangeAction');
+    const found = await followViaIndex(gw, schema, cas.map((o) => o.id), 'affectedItem', 'out', ['name'], { batchSize: 50 });
+    for (const ca of cas) {
+      expect((found.get(ca.id) ?? []).map((i) => i.id).sort(), ca.id).toEqual(store.related(ca.id, 'affectedItem').map((o) => o.id).sort());
+    }
+    // One search per batch of 50 (a batch with over 100 linked objects takes a second page).
+    const batches = new Set(gw.log.all().filter((e) => e.method === 'POST').map((e) => JSON.stringify((e.body as { linkedTo: unknown }).linkedTo)));
+    expect(batches.size).toBe(Math.ceil(cas.length / 50));
+    expect(gw.log.all().filter((e) => e.method === 'GET' && !e.path.endsWith('/types'))).toEqual([]);
+  });
+
+  it('followViaIndex works in the reverse direction', async () => {
+    const gw = fresh();
+    const schema = await loadSchema(gw);
+    const ca = store.list('ChangeAction').find((o) => store.related(o.id, 'resolvedBy', 'in').length > 0);
     if (!ca) throw new Error('fixture');
-    const items = await expandOne(fresh(), 'ChangeAction', ca.id, 'affectedItem', 'out', ['name']);
-    expect(items.map((i) => i.id).sort()).toEqual(store.related(ca.id, 'affectedItem').map((o) => o.id).sort());
+    const found = await followViaIndex(gw, schema, [ca.id], 'resolvedBy', 'in', ['name']);
+    expect((found.get(ca.id) ?? []).map((i) => i.id).sort()).toEqual(store.related(ca.id, 'resolvedBy', 'in').map((o) => o.id).sort());
   });
 });

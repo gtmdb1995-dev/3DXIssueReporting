@@ -1,7 +1,7 @@
-import { buildExpandRequests } from '../api/builders';
-import type { ReadOnlyGateway } from '../api/gateway';
-import type { Direction, ExpandResponse, PlatformObject, RelationshipDef, SchemaResponse } from '../api/types';
-import { ApiError, errorText } from './api-error';
+import { limits } from '../api/builders';
+import type { Direction, PlatformObject, RelationshipDef, SchemaResponse } from '../api/types';
+import type { Reader } from './reader';
+import { runSearch } from './search';
 
 export interface RelationshipView {
   readonly relationship: RelationshipDef;
@@ -25,18 +25,48 @@ export function relationshipsOf(schema: SchemaResponse, concept: string): Relati
   return views;
 }
 
-/** Follows one relationship from one object. */
-export async function expandOne(
-  gateway: ReadOnlyGateway,
-  concept: string,
-  id: string,
+export interface FollowOptions {
+  /** Ids per search (config/app.json relatedBatchSize). */
+  readonly batchSize?: number;
+  /** Searches running at the same time. */
+  readonly concurrency?: number;
+}
+
+/**
+ * Follows one relationship from many objects at once, through the search index: one search per
+ * batch of ids ("objects of the other type linked to any of these"), not one read per object.
+ * Returns, for every given id, the objects linked to it (an empty list when there are none).
+ * `select` must hold indexed attributes of the target only.
+ */
+export async function followViaIndex(
+  reader: Reader,
+  schema: SchemaResponse,
+  ids: readonly string[],
   relationship: string,
   direction: Direction,
-  select: readonly string[] = [],
-): Promise<readonly PlatformObject[]> {
-  const [request] = buildExpandRequests(concept, [id], relationship, { direction, select });
-  if (!request) return [];
-  const response = await gateway.send(request);
-  if (response.status !== 200) throw new ApiError(response.status, errorText(response.body, response.status));
-  return (response.body as ExpandResponse).items;
+  select: readonly string[],
+  options: FollowOptions = {},
+): Promise<Map<string, PlatformObject[]>> {
+  const rel = schema.relationships.find((r) => r.name === relationship);
+  if (!rel) throw new Error(`unknown relationship "${relationship}"`);
+  const target = direction === 'out' ? rel.to : rel.from;
+  const unique = [...new Set(ids)];
+  const out = new Map<string, PlatformObject[]>(unique.map((id) => [id, []]));
+  const size = Math.max(1, Math.min(options.batchSize ?? limits.relatedBatchSize, limits.maxLinkedIds));
+  const batches: string[][] = [];
+  for (let i = 0; i < unique.length; i += size) batches.push(unique.slice(i, i + size));
+  let next = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const batch = batches[next++] as string[];
+      const result = await runSearch(reader, { concept: target, select }, { linkedTo: { relationship, direction, ids: batch } });
+      if (result.truncated) throw new Error(`Too many objects linked via ${rel.displayName}: add a filter first`);
+      for (const obj of result.rows) {
+        const { linkedFrom, ...plain } = obj;
+        for (const id of linkedFrom ?? []) out.get(id)?.push(plain);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(options.concurrency ?? 2, batches.length) }, worker));
+  return out;
 }

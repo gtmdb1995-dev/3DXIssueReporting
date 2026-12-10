@@ -1,10 +1,9 @@
 {
   "schemaVersion": 1,
-  "_note": "Placeholders. VERIFY every path against the developer docs of our 3DEXPERIENCE release in the platform spike (CLAUDE.md rule 6).",
+  "_note": "Placeholders. VERIFY every path against the developer docs of our 3DEXPERIENCE release in the platform spike (CLAUDE.md rule 6). Data is read from the search index only; the classification read is the one database read per object, used only for classification attributes that are not indexed.",
   "endpoints": {
     "search": { "service": "3dsearch", "method": "POST", "path": "TODO_VERIFY/search", "readOnly": true },
-    "object": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}" },
-    "expand": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}/{relationship}" },
+    "classification": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}/classification" },
     "typeInfo": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/types" }
   }
 }

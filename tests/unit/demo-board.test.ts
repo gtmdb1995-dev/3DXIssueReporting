@@ -4,6 +4,7 @@ import { createGateway } from '../../src/api/gateway';
 import { parseBoardsFile, serializeBoards } from '../../src/config-store/boards';
 import { compileReport, computeVisual, describeBoard, loadSchema, reportHint, runDataset, type DatasetDef, type KpiData } from '../../src/engine';
 import { demoBoard } from '../../src/ui/demo-board';
+import { planned } from './plan-helper';
 
 const TODAY = '2026-12-01';
 
@@ -24,7 +25,7 @@ describe('demo report', async () => {
       const c = compileReport(v, schema, () => undefined);
       expect(c.problems, v.title).toEqual([]);
       expect(reportHint(v), v.title).toBeUndefined();
-      const result = await runDataset(gateway, schema, c.dataset as DatasetDef, { today: TODAY, allAttributes: true });
+      const result = await runDataset(gateway, schema, c.dataset as DatasetDef, { today: TODAY, ...planned(v, c, schema, TODAY) });
       const data = computeVisual(c.visual, result, { today: TODAY });
       expect(data.rows.length, v.title).toBeGreaterThan(0);
       if (data.kind === 'kpi') kpis.set(v.title, (data as KpiData).value);

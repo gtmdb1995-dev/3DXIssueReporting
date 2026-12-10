@@ -5,7 +5,8 @@ import { createGateway } from '../../src/api/gateway';
 import { DataStore } from '../../src/api/transports/offline/store';
 import { generateDataSet } from '../../src/api/transports/offline/synthetic/generate';
 import { parseBoardsFile } from '../../src/config-store/boards';
-import { computeVisual, datasetsOf, describeBoard, loadSchema, runDataset, type DatasetResult, type KpiData, type TableData } from '../../src/engine';
+import { computeVisual, datasetsOf, describeBoard, loadSchema, runDataset, type DatasetResult, type KpiData, type TableData, type VisualDef } from '../../src/engine';
+import { plannedDataset } from './plan-helper';
 
 /** The board the M5 browser test builds in the UI, exported as a file a user can import. */
 const TODAY = '2026-12-01';
@@ -23,7 +24,10 @@ describe('example board (examples/board-issues-and-cas.json)', () => {
     const gateway = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
     const schema = await loadSchema(gateway);
     const runs = new Map<string, DatasetResult>();
-    for (const d of file.datasets) runs.set(d.id, await runDataset(gateway, schema, d, { today: TODAY, allAttributes: true }));
+    const visuals = (board?.tabs ?? []).flatMap((t) => t.visuals) as VisualDef[];
+    for (const d of file.datasets) {
+      runs.set(d.id, await runDataset(gateway, schema, d, { today: TODAY, ...plannedDataset(d, visuals.filter((v) => v.dataset === d.id), schema, TODAY) }));
+    }
     expect(describeBoard(board as never, (id) => runs.get(id)?.fields)).toEqual([]);
 
     const out = new Map<string, ReturnType<typeof computeVisual>>();

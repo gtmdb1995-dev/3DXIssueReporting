@@ -17,7 +17,11 @@ All settings are files in `config/`, read at build time. They are checked when t
 | --- | --- | --- | --- |
 | `app.json` | `liveTransportEnabled` | `false` | Master switch for the live connection. While `false`, the widget only shows synthetic data. |
 | `app.json` | `pageSize`, `maxRowsPerRefresh` | 100, 5000 | Search page size and the cap per dataset refresh. |
-| `endpoints.json` | `endpoints.*.path` | `TODO_VERIFY/...` | Paths of the four read-only calls (search, object, expand, types). |
+| `app.json` | `relatedBatchSize` | 100 | Objects per search when related fields are followed through the index. |
+| `app.json` | `maxClassificationReads` | 500 | Objects per refresh whose non-indexed classification attributes may be read from the database (one call each). Above it the report asks for a filter. |
+| `app.json` | `cacheSeconds` | 300 | How long answers are kept in the browser, so the same question is not asked again. |
+| `app.json` | `minRefreshSeconds` | 60 | Refresh (which skips the cache) can be used at most this often. |
+| `endpoints.json` | `endpoints.*.path` | `TODO_VERIFY/...` | Paths of the three read-only calls (search, classification, types). |
 | `platform.json` | `services` | `TODO_VERIFY` | Base URL per service (`3dspace`, `3dsearch`), `https` only. |
 | `platform.json` | `wafdataModule` | `DS/WAFData/WAFData` | Module name of the platform's request library. |
 | `platform.json` | `requestTimeoutMs` | 30000 | Timeout per platform call. |

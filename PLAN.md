@@ -102,8 +102,7 @@ The request builders turn a `QuerySpec` into the platform calls. Endpoint paths 
 // config/endpoints.json  – placeholders, VERIFY against your release's developer docs
 {
   "search":   { "service": "3dsearch", "method": "POST", "path": "TODO_VERIFY/search",  "readOnly": true },
-  "object":   { "service": "3dspace",  "method": "GET",  "path": "TODO_VERIFY/{type}/{id}" },
-  "expand":   { "service": "3dspace",  "method": "GET",  "path": "TODO_VERIFY/{type}/{id}/{relationship}" },
+  "classification": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}/classification" },
   "typeInfo": { "service": "3dspace",  "method": "GET",  "path": "TODO_VERIFY/types" }
 }
 ```
@@ -111,7 +110,8 @@ The request builders turn a `QuerySpec` into the platform calls. Endpoint paths 
 Builders to implement:
 - `buildSchemaRequests()`: list concepts and attributes.
 - `buildSearchRequests(spec, page)`: type, predicates, selected attributes, paging (page size configurable, default 100; hard cap per refresh, default 5,000).
-- `buildExpandRequests(ids, relationship, direction)`: follow one relationship level (max depth 2), in either direction (e.g. Issue → CA via `resolvedBy`, and CA → its Issues in reverse).
+- Relations are followed **through the index** (M9): a search with `linkedTo` ("objects of type X linked via R to any of these ids"), one search per batch of ids, max depth 2, in either direction (e.g. Issue → CA via `resolvedBy`, and CA → its Issues in reverse). The index fields that hold relationships are `TODO_VERIFY`.
+- `buildClassificationRequest(type, id, attributes)`: classification attributes that are not indexed, one object per call, only when used and capped per refresh (M9).
 
 The offline transport must support exactly these request kinds. Any other request → error "not supported offline", so gaps show up early.
 
@@ -235,6 +235,15 @@ Ideas taken from the TECHNIA Helium / Value Components comparison, without their
 4. *Top N and thresholds.* Bar, stacked bar and donut can show the top N categories plus "Other" (clickable). KPI tiles can have a target with warning/critical levels (icon + label + colour). Table visuals can highlight cells by rule (e.g. due date before today → critical).
 5. *Single-visual mode.* "Show only this visual" pins one visual of a saved report; the widget then shows just that visual (with the report's filters), so a 3DDashboard can be built from several small Insight widgets. The pin is kept in the boards setting (the existing `insightBoards` preference; no new preference).
 *Done when:* each item has unit tests and an e2e test (`tests/e2e/m8.spec.ts`), docs are updated, and build, lint, unit, read-only and e2e tests pass.
+
+**M9 – Index-only reading, classification attributes, lower load**
+- Data is read from the search index only. Attributes carry `indexed`; anything that is neither indexed nor a classification attribute is dropped from the schema the widget uses (`engine/schema.ts usableSchema`). Search filters and sorts only on indexed attributes (the offline index refuses others with 400).
+- Relations through the index: `linkedTo` searches, one per batch of `relatedBatchSize` (100) ids, replace the per-object `object`/`expand` reads, which are removed.
+- Classification attributes: indexed ones come with the search; the others are read per object (`classification` endpoint), only when a visual, filter or column uses them, at most `maxClassificationReads` (500) objects per refresh, else the run stops and asks for a filter.
+- Boards (`engine/board-plan.ts`): only the fields that are used; one search per object type shared by all visuals; visual filters go into that search when every visual of that type has one; only the open tab runs; answers kept `cacheSeconds` (300) (`engine/request-cache.ts`); Refresh at most once per `minRefreshSeconds` (60); while editing, runs wait for a pause.
+- Demo report: 1,254 calls (1,236 per-object reads) → 22 index searches for all three tabs; a tab seen before sends nothing.
+
+*Done when:* `tests/unit/database-load.test.ts`, builder and gateway tests for the new requests, `tests/e2e/load.spec.ts`, and all earlier tests pass with the same report numbers.
 
 **Later – Platform spike (on the on-premise test environment)**
 Verify the endpoint templates, enable `wafdata`, compare live responses with offline responses, register as an Additional App for a pilot group.

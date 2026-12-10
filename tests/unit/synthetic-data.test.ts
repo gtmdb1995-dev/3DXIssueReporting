@@ -65,7 +65,10 @@ describe.each(SEEDS)('synthetic data set (seed %i)', (seed) => {
     for (const concept of SCHEMA.concepts) {
       const defs = new Map(concept.attributes.map((d) => [d.name, d]));
       for (const o of byConcept(ds, concept.name)) {
-        expect(Object.keys(o.attributes).sort()).toEqual([...defs.keys()].sort());
+        // Every attribute of the type; classification attributes only when the object has that class.
+        const required = [...defs.values()].filter((d) => !d.classification).map((d) => d.name);
+        expect(Object.keys(o.attributes).filter((k) => !defs.get(k)?.classification).sort()).toEqual(required.sort());
+        expect(Object.keys(o.attributes).every((k) => defs.has(k))).toBe(true);
         for (const [name, value] of Object.entries(o.attributes)) {
           if (value === null) continue;
           const def = defs.get(name);

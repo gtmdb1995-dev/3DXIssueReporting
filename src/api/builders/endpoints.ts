@@ -1,7 +1,7 @@
 import raw from '../../../config/endpoints.json';
 import app from '../../../config/app.json';
 
-type Key = 'search' | 'object' | 'expand' | 'typeInfo';
+type Key = 'search' | 'classification' | 'typeInfo';
 
 /** Endpoint templates from config/endpoints.json (validated again by the gateway). */
 export function endpoint(key: Key): { service: string; method: string; path: string } {
@@ -14,5 +14,11 @@ export const limits = {
   pageSize: app.pageSize,
   maxPageSize: 1000,
   maxRowsPerRefresh: app.maxRowsPerRefresh,
-  maxExpandItems: 1000,
+  /** Ids per "linked to" search (relations through the index). */
+  relatedBatchSize: app.relatedBatchSize,
+  maxLinkedIds: 200,
+  /** Database reads of classification attributes per refresh. */
+  maxClassificationReads: app.maxClassificationReads,
+  cacheSeconds: app.cacheSeconds,
+  minRefreshSeconds: app.minRefreshSeconds,
 } as const;

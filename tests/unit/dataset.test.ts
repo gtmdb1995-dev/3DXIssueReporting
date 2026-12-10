@@ -100,11 +100,11 @@ describe('runDataset', () => {
     expect(result.table.rows.every((r) => /^\d{4}-Q[1-4]$/.test(String(r[0])))).toBe(true);
   });
 
-  it('fetches only the attributes it uses, or all of them when asked (boards)', async () => {
+  it('fetches only the attributes it uses, plus the extra fields a board asks for', async () => {
     const def = base({ groupBy: [{ field: 'priority' }] });
     const lean = await runDataset(gateway, schema, def, { today: TODAY });
     expect(lean.rows[0]?.owner).toBeUndefined();
-    const full = await runDataset(gateway, schema, def, { today: TODAY, allAttributes: true });
+    const full = await runDataset(gateway, schema, def, { today: TODAY, extraFields: ['owner'] });
     expect(typeof full.rows[0]?.owner).toBe('string');
     expect(full.table).toEqual(lean.table);
   });

@@ -4,14 +4,13 @@ import {
   type ApprovedRequest,
   type AttributeValue,
   type ConceptDef,
-  type Direction,
   type FilterNode,
   type OrderBy,
   type PlatformObject,
   type Predicate,
 } from '../../types';
 import type { DataStore } from './store';
-import type { DataObject } from './synthetic/generate';
+import { classesOf, type DataObject } from './synthetic/generate';
 
 /** Thrown for a request the offline data cannot answer; becomes an error response. */
 class BadRequest extends Error {
@@ -26,13 +25,14 @@ class BadRequest extends Error {
 const MAX_FILTER_DEPTH = 6;
 const MAX_FILTER_ITEMS = 50;
 const MAX_TOP = 1000;
+const MAX_LINKED_IDS = 200;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isScalar = (v: unknown): v is AttributeValue =>
   v === null || typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
 
 /**
- * Answers exactly the request kinds the builders produce (schema, search, object, expand) from
+ * Answers exactly the request kinds the builders produce (schema, search, classification) from
  * the in-memory store, in the platform response shapes of src/api/types.ts. Anything else is
  * answered with 501 "not supported offline", so gaps show up early (PLAN.md §5).
  */
@@ -43,10 +43,8 @@ export function interpret(store: DataStore, request: ApprovedRequest): ApiRespon
         return ok(store.schema);
       case 'search':
         return ok(search(store, request.body));
-      case 'object':
-        return ok(readObject(store, request));
-      case 'expand':
-        return ok(expand(store, request));
+      case 'classification':
+        return ok(readClassification(store, request));
       default:
         return fail(501, `endpoint "${request.endpoint}" is not supported offline`);
     }
@@ -83,8 +81,20 @@ function toPlatform(obj: DataObject, select: readonly string[]): PlatformObject 
   return { id: obj.id, type: obj.concept, attributes };
 }
 
-function allAttributes(def: ConceptDef): string[] {
-  return def.attributes.map((a) => a.name);
+/**
+ * Like the platform's search index: only indexed attributes can be selected, filtered or sorted on.
+ * Asking for any other attribute is an error, so a gap in the widget shows up offline already.
+ */
+function checkIndexed(def: ConceptDef, names: readonly unknown[]): string[] {
+  const checked = checkAttributes(def, names);
+  for (const n of checked) {
+    if (def.attributes.find((a) => a.name === n)?.indexed !== true) throw new BadRequest(400, `attribute "${n}" of ${def.name} is not indexed`);
+  }
+  return checked;
+}
+
+function indexedAttributes(def: ConceptDef): string[] {
+  return def.attributes.filter((a) => a.indexed === true).map((a) => a.name);
 }
 
 // ---------------------------------------------------------------------------
@@ -94,13 +104,19 @@ function search(store: DataStore, body: unknown) {
   if (!isRecord(body)) throw new BadRequest(400, 'search body must be an object');
   const def = concept(store, body.type);
   if (!Array.isArray(body.select)) throw new BadRequest(400, 'select must be an array');
-  const select = body.select.length ? checkAttributes(def, body.select) : allAttributes(def);
+  const select = body.select.length ? checkIndexed(def, body.select) : indexedAttributes(def);
   const top = body.top;
   const skip = body.skip;
   if (!Number.isInteger(top) || (top as number) < 1 || (top as number) > MAX_TOP) throw new BadRequest(400, `top must be 1..${MAX_TOP}`);
   if (!Number.isInteger(skip) || (skip as number) < 0) throw new BadRequest(400, 'skip must be >= 0');
 
   let rows = [...store.list(def.name)];
+  let linkedFrom: Map<string, string[]> | undefined;
+  if (body.linkedTo !== undefined) {
+    linkedFrom = linked(store, def, body.linkedTo);
+    const keep = linkedFrom;
+    rows = rows.filter((o) => keep.has(o.id));
+  }
   if (body.where !== undefined) {
     const where = validateFilter(def, body.where, 0);
     rows = rows.filter((o) => matches(o, where));
@@ -111,8 +127,37 @@ function search(store: DataStore, body: unknown) {
     total: rows.length,
     skip,
     top,
-    items: rows.slice(skip as number, (skip as number) + (top as number)).map((o) => toPlatform(o, select)),
+    items: rows.slice(skip as number, (skip as number) + (top as number)).map((o) => {
+      const item = toPlatform(o, select);
+      return linkedFrom ? { ...item, linkedFrom: linkedFrom.get(o.id) ?? [] } : item;
+    }),
   };
+}
+
+/** For a "linked to" search: target object id → the given ids it is linked to (in their order). */
+function linked(store: DataStore, def: ConceptDef, raw: unknown): Map<string, string[]> {
+  if (!isRecord(raw)) throw new BadRequest(400, 'linkedTo must be an object');
+  const rel = store.schema.relationships.find((r) => r.name === raw.relationship);
+  if (!rel) throw new BadRequest(400, `unknown relationship "${String(raw.relationship)}"`);
+  const direction = raw.direction;
+  if (direction !== 'out' && direction !== 'in') throw new BadRequest(400, 'linkedTo direction must be out or in');
+  if ((direction === 'out' ? rel.to : rel.from) !== def.name) {
+    throw new BadRequest(400, `${rel.name} (${direction}) does not lead to ${def.name}`);
+  }
+  const source = direction === 'out' ? rel.from : rel.to;
+  if (!Array.isArray(raw.ids) || raw.ids.length < 1 || raw.ids.length > MAX_LINKED_IDS || !raw.ids.every((x) => typeof x === 'string')) {
+    throw new BadRequest(400, `linkedTo needs 1..${MAX_LINKED_IDS} ids`);
+  }
+  const out = new Map<string, string[]>();
+  for (const id of raw.ids as string[]) {
+    if (store.get(id)?.concept !== source) continue;
+    for (const o of store.related(id, rel.name, direction)) {
+      const list = out.get(o.id) ?? [];
+      if (!list.includes(id)) list.push(id);
+      out.set(o.id, list);
+    }
+  }
+  return out;
 }
 
 function validateFilter(def: ConceptDef, node: unknown, depth: number): FilterNode {
@@ -123,7 +168,7 @@ function validateFilter(def: ConceptDef, node: unknown, depth: number): FilterNo
     if (!Array.isArray(node.items) || node.items.length > MAX_FILTER_ITEMS) throw new BadRequest(400, 'filter group needs items');
     return { combine: node.combine, items: node.items.map((n) => validateFilter(def, n, depth + 1)) };
   }
-  const [attribute] = checkAttributes(def, [node.attribute]);
+  const [attribute] = checkIndexed(def, [node.attribute]);
   const op = node.op;
   if (typeof op !== 'string' || !(FILTER_OPS as readonly string[]).includes(op)) {
     throw new BadRequest(400, `unknown operator "${String(op)}"`);
@@ -174,7 +219,7 @@ function matches(obj: DataObject, node: FilterNode): boolean {
 
 function validateOrder(def: ConceptDef, order: unknown): OrderBy {
   if (!isRecord(order)) throw new BadRequest(400, 'orderBy must be an object');
-  const [attribute] = checkAttributes(def, [order.attribute]);
+  const [attribute] = checkIndexed(def, [order.attribute]);
   if (order.direction !== 'asc' && order.direction !== 'desc') throw new BadRequest(400, 'direction must be asc or desc');
   return { attribute: attribute as string, direction: order.direction };
 }
@@ -195,7 +240,7 @@ function sortRows(rows: DataObject[], order: OrderBy): DataObject[] {
 }
 
 // ---------------------------------------------------------------------------
-// Object and expand
+// Classification (a database read of one object)
 
 function decodeParam(request: ApprovedRequest, name: string): string {
   const raw = request.params[name];
@@ -203,41 +248,18 @@ function decodeParam(request: ApprovedRequest, name: string): string {
   return decodeURIComponent(raw);
 }
 
-function selectFromQuery(def: ConceptDef, request: ApprovedRequest): string[] {
+function readClassification(store: DataStore, request: ApprovedRequest) {
+  const def = concept(store, decodeParam(request, 'type'));
+  const id = decodeParam(request, 'id');
+  const obj = store.get(id);
+  if (!obj || obj.concept !== def.name) throw new BadRequest(404, `${def.name} ${id} not found`);
   const raw = request.query?.select;
-  if (raw === undefined) return allAttributes(def);
-  return checkAttributes(def, String(raw).split(',').filter(Boolean));
-}
-
-function readObject(store: DataStore, request: ApprovedRequest) {
-  const def = concept(store, decodeParam(request, 'type'));
-  const id = decodeParam(request, 'id');
-  const obj = store.get(id);
-  if (!obj || obj.concept !== def.name) throw new BadRequest(404, `${def.name} ${id} not found`);
-  return { item: toPlatform(obj, selectFromQuery(def, request)) };
-}
-
-function expand(store: DataStore, request: ApprovedRequest) {
-  const def = concept(store, decodeParam(request, 'type'));
-  const id = decodeParam(request, 'id');
-  const relName = decodeParam(request, 'relationship');
-  const direction = (request.query?.direction ?? 'out') as Direction;
-  if (direction !== 'out' && direction !== 'in') throw new BadRequest(400, 'direction must be out or in');
-  const rel = store.schema.relationships.find((r) => r.name === relName);
-  if (!rel) throw new BadRequest(400, `unknown relationship "${relName}"`);
-  if ((direction === 'out' ? rel.from : rel.to) !== def.name) {
-    throw new BadRequest(400, `${relName} cannot be followed ${direction} from ${def.name}`);
+  if (raw === undefined || String(raw) === '') throw new BadRequest(400, 'select the classification attributes to read');
+  const select = checkAttributes(def, String(raw).split(','));
+  for (const n of select) {
+    if (!def.attributes.find((a) => a.name === n)?.classification) throw new BadRequest(400, `"${n}" is not a classification attribute of ${def.name}`);
   }
-  const obj = store.get(id);
-  if (!obj || obj.concept !== def.name) throw new BadRequest(404, `${def.name} ${id} not found`);
-  const top = Number(request.query?.top ?? MAX_TOP);
-  if (!Number.isInteger(top) || top < 1 || top > MAX_TOP) throw new BadRequest(400, `top must be 1..${MAX_TOP}`);
-  const targetDef = concept(store, direction === 'out' ? rel.to : rel.from);
-  const select = request.query?.select === undefined ? allAttributes(targetDef) : selectFromQuery(targetDef, request);
-  return {
-    id,
-    relationship: relName,
-    direction,
-    items: store.related(id, relName, direction).slice(0, top).map((o) => toPlatform(o, select)),
-  };
+  const attributes: Record<string, AttributeValue> = {};
+  for (const n of select) attributes[n] = obj.attributes[n] ?? null;
+  return { id, classes: classesOf(obj, store.schema), attributes };
 }

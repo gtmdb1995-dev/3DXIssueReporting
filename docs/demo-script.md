@@ -18,10 +18,10 @@ Tab **Explore**:
 2. **Add filter**: *Maturity State* · *is* · *Active*. Klik **Run query**.
 3. Wijs naar de **Request inspector** onderaan:
    - Elke vraag aan het "platform" staat hier, met methode, pad, doel en grootte.
-   - Een zoekvraag is een `POST` naar het zoek-endpoint, het enige dat als *read-only* is goedgekeurd. De rest is `GET`.
+   - Een zoekvraag is een `POST` naar het zoek-endpoint (de zoekindex), het enige dat als *read-only* is goedgekeurd. De widget leest alleen geïndexeerde gegevens. Alleen het schema en classificatie-attributen die niet geïndexeerd zijn, worden met een `GET` gelezen.
    - Klik een regel open: je ziet precies welke vraag erheen ging en wat terugkwam.
    - "**0 rejected**": niets werd geweigerd. Een schrijfverzoek (`PUT`/`PATCH`/`DELETE`) kan de widget niet eens maken. De poort weigert het, en de code-scan laat het niet toe.
-4. Klik een Issue in de resultaten aan. Rechts verschijnen de **gerelateerde objecten**: de Change Action die het oplost, en de items waartegen het gemeld is. In de inspector zie je de `GET`-vragen die dat ophaalden.
+4. Klik een Issue in de resultaten aan. Rechts verschijnen de **gerelateerde objecten**: de Change Action die het oplost, en de items waartegen het gemeld is. In de inspector zie je de zoekvragen ("linked to") die dat ophaalden: één per relatie, via de zoekindex.
 
 Boodschap: **dezelfde paar leesvragen** voeden straks alle rapporten, en je kunt altijd controleren wat er opgevraagd is.
 
@@ -64,5 +64,5 @@ Boodschap: **geen formules, geen datasets nodig.** Voor speciale berekeningen (z
 | --- | --- |
 | Is dit echte data? | Nee. Alles is verzonnen en wordt in de code gegenereerd. Echte data komt pas na de platformtest. |
 | Kan het iets kapotmaken in 3DEXPERIENCE? | Nee. Het kan alleen lezen. Schrijven is op drie plekken geblokkeerd: de poort, het transport en een code-scan in CI. Het enige dat de widget bewaart, zijn de eigen rapporten, als widget-instellingen. |
-| Hoe snel is het met echte aantallen? | Per vernieuwing maximaal 5.000 objecten. Gerelateerde velden kosten één vraag per object. Dat meten we in de platformtest. |
+| Hoe snel is het met echte aantallen? | Per vernieuwing maximaal 5.000 objecten. Gerelateerde velden worden via de zoekindex opgehaald, 100 objecten per zoekvraag; het hele demorapport kost zo 22 zoekvragen. Alleen classificatie-attributen die niet geïndexeerd zijn kosten een databasevraag per object (maximaal 500 per vernieuwing). Dat meten we in de platformtest. |
 | Kunnen collega's mijn rapport gebruiken? | Ja: **Export** geeft één bestand, en de ander doet **Import…**. In 3DDashboard bewaart de widget het rapport bij de widget zelf. |

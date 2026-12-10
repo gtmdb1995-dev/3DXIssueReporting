@@ -1,11 +1,15 @@
 export { ApiError } from './api-error';
-export { loadSchema } from './schema';
+export { loadSchema, usableSchema, isIndexed, needsClassificationRead, attributeOf } from './schema';
+export type { Reader } from './reader';
+export { CachedReader, cacheKey, CACHE_TTL_MS, MIN_REFRESH_MS, type CacheOptions } from './request-cache';
+export { readClassifications, runQuery, classificationReads, newBudget, ClassificationLimitError, type ReadBudget } from './classification';
+export { planBoard, pushdownFilter, DRILL_COLUMNS, type BoardPlan, type PlanSource } from './board-plan';
 export { runSearch, type SearchResult, type SearchOptions } from './search';
-export { expandOne, relationshipsOf, type RelationshipView } from './expand';
+export { followViaIndex, relationshipsOf, type RelationshipView, type FollowOptions } from './expand';
 export * from './dataset';
 export { aggregate, rowTable, bucketOf, EMPTY_KEY, eachKey, type ResultTable, type ResultColumn, type Row } from './aggregate';
 export { compileFormula, FormulaError, FUNCTION_NAMES, type CompiledFormula } from './formula';
-export { runDataset, DatasetError, type DatasetResult, type RunOptions } from './run-dataset';
+export { runDataset, datasetSelect, DatasetError, type DatasetResult, type RunOptions, type SharedSearch } from './run-dataset';
 export { ROW_ID, ROW_TYPE } from './run-dataset';
 export * from './visual';
 export * from './board';

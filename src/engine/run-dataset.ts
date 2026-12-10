@@ -1,9 +1,11 @@
-import type { ReadOnlyGateway } from '../api/gateway';
-import type { AttributeValue, DataType, PlatformObject, SchemaResponse } from '../api/types';
+import type { AttributeValue, DataType, FilterNode, PlatformObject, SchemaResponse } from '../api/types';
 import { aggregate, eachKey, ROW_ID, ROW_TYPE, rowTable, type ResultTable, type Row } from './aggregate';
-import { describeDataset, pathKey, typeMap, type DatasetDef, type FieldInfo, type Measure } from './dataset';
-import { expandOne } from './expand';
+import { ClassificationLimitError, classificationReads, newBudget, readClassifications, type ReadBudget } from './classification';
+import { describeDataset, pathKey, targetOf, typeMap, type DatasetDef, type FieldInfo, type Measure, type RelationStep } from './dataset';
+import { followViaIndex } from './expand';
 import { compileFormula, typeOfValue } from './formula';
+import type { Reader } from './reader';
+import { attributeOf, isIndexed } from './schema';
 import { runSearch } from './search';
 
 export class DatasetError extends Error {
@@ -22,8 +24,20 @@ export interface DatasetResult {
   readonly fetched: number;
   readonly total: number;
   readonly truncated: boolean;
-  /** Calls made through the gateway for this run. */
+  /** Calls made through the gateway for this run (answers from the cache are not counted). */
   readonly calls: number;
+  /** Root attributes that were fetched; other attributes of the concept are empty in the rows. */
+  readonly fetchedAttributes: readonly string[];
+}
+
+/**
+ * The root search to run instead of the dataset's own: lets every visual of a board that counts
+ * the same kind of object share one search (engine/board-plan.ts). The attributes it selects
+ * must cover what the dataset uses; `filter` must only narrow to rows the dataset keeps anyway.
+ */
+export interface SharedSearch {
+  readonly select: readonly string[];
+  readonly filter?: FilterNode;
 }
 
 export interface RunOptions {
@@ -31,14 +45,17 @@ export interface RunOptions {
   readonly today: string;
   readonly maxRows?: number;
   readonly pageSize?: number;
-  /** Parallel expand calls. */
+  /** Searches (relations) running at the same time. */
   readonly concurrency?: number;
   readonly onProgress?: (message: string) => void;
   /**
-   * Fetch every attribute, not only those the dataset uses. Boards need this: board filters and
-   * drill-down columns may use any attribute.
+   * Root attributes to fetch besides those the dataset uses: board filters, drill-down columns
+   * and the fields of the visuals on it.
    */
-  readonly allAttributes?: boolean;
+  readonly extraFields?: readonly string[];
+  readonly search?: SharedSearch;
+  /** Classification reads left for this refresh; a new budget per run when absent. */
+  readonly budget?: ReadBudget;
 }
 
 export { ROW_ID, ROW_TYPE };
@@ -48,40 +65,24 @@ export const MAX_SPLIT_ROWS = 50_000;
 
 const IMPLICIT_COUNT: Measure = { id: 'count', label: 'Count', op: 'count' };
 
-async function pool<T>(items: readonly T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++] as T;
-      await work(item);
-    }
-  });
-  await Promise.all(runners);
-}
-
-/** Runs a dataset: search → related fields → calculated fields → row filter → table. */
-export async function runDataset(
-  gateway: ReadOnlyGateway,
-  schema: SchemaResponse,
-  input: DatasetDef,
-  options: RunOptions,
-): Promise<DatasetResult> {
-  // A dataset is plain JSON: work on a copy, so UI state (e.g. reactive proxies) never reaches
-  // the gateway, which refuses anything it cannot snapshot.
-  const def = JSON.parse(JSON.stringify(input)) as DatasetDef;
+/**
+ * Root attributes a dataset needs: those its formulas, columns, groups and measures use (plus
+ * `extra`). A row view without chosen columns shows every indexed attribute; classification
+ * attributes that are not indexed are only fetched when named, because each costs a database read.
+ */
+export function datasetSelect(def: DatasetDef, schema: SchemaResponse, extra: readonly string[] = []): string[] {
   const first = describeDataset(def, schema);
-  if (first.errors.length) throw new DatasetError(first.errors);
-  const lastId = () => gateway.log.all().at(-1)?.id ?? 0;
-  const callsBefore = lastId();
-  const ctx = { today: options.today };
   const attributeIds = new Set(first.fields.filter((f) => f.source === 'attribute').map((f) => f.id));
-
-  // 1. Only fetch the attributes the dataset uses (all of them for a row view without chosen columns).
-  const used = new Set<string>(['name']);
-  const showAll = options.allAttributes === true || (def.measures.length === 0 && def.groupBy.length === 0 && def.columns.length === 0);
+  const used = new Set<string>(['name', ...extra]);
   const known = typeMap(first.fields);
   const addRefs = (src?: string) => {
-    if (src && src.trim()) for (const r of compileFormula(src, known).refs) used.add(r);
+    if (src && src.trim()) {
+      try {
+        for (const r of compileFormula(src, known).refs) used.add(r);
+      } catch {
+        /* reported by describeDataset */
+      }
+    }
   };
   def.calculated.forEach((c) => addRefs(c.formula));
   addRefs(def.rowFilter);
@@ -93,50 +94,129 @@ export async function runDataset(
     if (m.dateField) used.add(m.dateField);
     addRefs(m.where);
   }
-  const select = showAll ? [...attributeIds] : [...used].filter((id) => attributeIds.has(id));
+  const showAll = def.measures.length === 0 && def.groupBy.length === 0 && def.columns.length === 0;
+  if (showAll) {
+    for (const id of attributeIds) if (isIndexed(attributeOf(schema, def.concept, id))) used.add(id);
+  }
+  return [...attributeIds].filter((id) => used.has(id));
+}
+
+/** Runs a dataset: search → related fields → calculated fields → row filter → table. */
+export async function runDataset(
+  gateway: Reader,
+  schema: SchemaResponse,
+  input: DatasetDef,
+  options: RunOptions,
+): Promise<DatasetResult> {
+  try {
+    return await run(gateway, schema, input, options);
+  } catch (err) {
+    if (err instanceof ClassificationLimitError) throw new DatasetError([err.message]);
+    throw err;
+  }
+}
+
+async function run(gateway: Reader, schema: SchemaResponse, input: DatasetDef, options: RunOptions): Promise<DatasetResult> {
+  // A dataset is plain JSON: work on a copy, so UI state (e.g. reactive proxies) never reaches
+  // the gateway, which refuses anything it cannot snapshot.
+  const def = JSON.parse(JSON.stringify(input)) as DatasetDef;
+  const first = describeDataset(def, schema);
+  if (first.errors.length) throw new DatasetError(first.errors);
+  const lastId = () => gateway.log.all().at(-1)?.id ?? 0;
+  const callsBefore = lastId();
+  const ctx = { today: options.today };
+  const budget = options.budget ?? newBudget();
+  const concurrency = options.concurrency ?? 2;
+
+  // 1. Root search: only indexed attributes; the dataset's own filter (or the board's shared search).
+  const own = datasetSelect(def, schema, options.extraFields ?? []);
+  const wanted = options.search ? [...new Set([...options.search.select, ...own])] : own;
+  const indexed = wanted.filter((a) => isIndexed(attributeOf(schema, def.concept, a)));
+  const select = options.search ? [...new Set([...options.search.select.filter((a) => isIndexed(attributeOf(schema, def.concept, a))), ...indexed])].sort() : indexed;
+  const filter = options.search ? options.search.filter : def.filter;
 
   options.onProgress?.(`Searching ${def.concept}…`);
   const search = await runSearch(
     gateway,
-    { concept: def.concept, select, ...(def.filter ? { filter: def.filter } : {}), ...(def.orderBy ? { orderBy: def.orderBy } : {}) },
+    { concept: def.concept, select, ...(filter ? { filter } : {}), ...(!options.search && def.orderBy ? { orderBy: def.orderBy } : {}) },
     { ...(options.maxRows ? { maxRows: options.maxRows } : {}), ...(options.pageSize ? { pageSize: options.pageSize } : {}) },
   );
   const rows: Record<string, AttributeValue>[] = search.rows.map((o) => ({ ...o.attributes, [ROW_ID]: o.id, [ROW_TYPE]: o.type }));
 
-  // 2. Related fields: every (object, relationship, direction) is fetched once and shared.
-  const cache = new Map<string, Promise<readonly PlatformObject[]>>();
-  const expand = (obj: PlatformObject | { id: string; type: string }, relationship: string, direction: 'out' | 'in') => {
-    const key = `${obj.type}|${obj.id}|${relationship}|${direction}`;
-    let hit = cache.get(key);
-    if (!hit) cache.set(key, (hit = expandOne(gateway, obj.type, obj.id, relationship, direction)));
-    return hit;
+  // 1b. Classification attributes that are not indexed: one read per object, only those used.
+  const rootReads = classificationReads(schema, def.concept, wanted);
+  if (rootReads.length) {
+    options.onProgress?.('Reading classifications…');
+    const values = await readClassifications(gateway, schema, def.concept, search.rows.map((o) => o.id), rootReads, budget);
+    rows.forEach((r) => Object.assign(r, values.get(String(r[ROW_ID])) ?? {}));
+  }
+
+  // 2. Related fields, through the index: every step is one search per batch of objects, and an
+  // (object, relationship, direction) is followed once per run, whichever field needs it.
+  const needs = new Map<string, Set<string>>();
+  for (const field of def.related) {
+    const end = targetOf(schema, def.concept, field.path);
+    if (typeof end !== 'string') continue;
+    const set = needs.get(end) ?? new Set<string>(['name']);
+    if (field.attribute) set.add(field.attribute);
+    needs.set(end, set);
+  }
+  const selectFor = (concept: string) => [...(needs.get(concept) ?? ['name'])].filter((a) => isIndexed(attributeOf(schema, concept, a))).sort();
+  const links = new Map<string, readonly PlatformObject[]>();
+  const linkKey = (id: string, step: RelationStep) => `${step.relationship}|${step.direction}|${id}`;
+  const conceptAfter = (path: readonly RelationStep[], n: number) => targetOf(schema, def.concept, path.slice(0, n)) as string;
+  const prefetch = async (path: readonly RelationStep[]) => {
+    let level: PlatformObject[] = [...search.rows];
+    for (let i = 0; i < path.length; i++) {
+      const step = path[i] as RelationStep;
+      const missing = [...new Set(level.map((o) => o.id))].filter((id) => !links.has(linkKey(id, step)));
+      if (missing.length) {
+        const found = await followViaIndex(gateway, schema, missing, step.relationship, step.direction, selectFor(conceptAfter(path, i + 1)), { concurrency });
+        for (const [id, objs] of found) links.set(linkKey(id, step), objs);
+      }
+      const next = new Map<string, PlatformObject>();
+      for (const o of level) for (const r of links.get(linkKey(o.id, step)) ?? []) next.set(r.id, r);
+      level = [...next.values()];
+    }
   };
-  const endObjects = async (obj: PlatformObject, path: DatasetDef['related'][number]['path']) => {
-    let level: readonly PlatformObject[] = [obj];
+  const endObjects = (obj: PlatformObject, path: readonly RelationStep[]): PlatformObject[] => {
+    let level: PlatformObject[] = [obj];
     for (const step of path) {
       const next = new Map<string, PlatformObject>();
-      for (const o of level) for (const r of await expand(o, step.relationship, step.direction)) next.set(r.id, r);
+      for (const o of level) for (const r of links.get(linkKey(o.id, step)) ?? []) next.set(r.id, r);
       level = [...next.values()];
     }
     return level;
   };
+  // Classification values of related objects (not indexed), read once per object.
+  const classValues = new Map<string, Record<string, AttributeValue>>();
+  const valueOf = (o: PlatformObject, attribute: string): AttributeValue => classValues.get(o.id)?.[attribute] ?? o.attributes[attribute] ?? null;
+  const seenPaths = new Set<string>();
+  for (const field of def.related) {
+    const key = pathKey(field.path);
+    if (!seenPaths.has(key)) {
+      seenPaths.add(key);
+      options.onProgress?.(`Following ${field.label || field.id}…`);
+      await prefetch(field.path);
+    }
+    const end = conceptAfter(field.path, field.path.length);
+    const reads = field.attribute ? classificationReads(schema, end, [field.attribute]) : [];
+    if (reads.length) {
+      const ids = [...new Set(search.rows.flatMap((o) => endObjects(o, field.path).map((x) => x.id)))].filter((id) => !(classValues.get(id) && reads.every((a) => a in (classValues.get(id) ?? {}))));
+      const values = await readClassifications(gateway, schema, end, ids, reads, budget);
+      for (const [id, v] of values) classValues.set(id, { ...(classValues.get(id) ?? {}), ...v });
+    }
+  }
+
   for (const field of def.related) {
     if (field.output === 'each') continue;
-    options.onProgress?.(`Following ${field.label || field.id}…`);
-    const values: AttributeValue[] = new Array(rows.length).fill(null);
-    await pool(
-      search.rows.map((o, i) => [o, i] as const),
-      options.concurrency ?? 8,
-      async ([obj, i]) => {
-        const level = await endObjects(obj, field.path);
-        if (field.output === 'count') values[i] = level.length;
-        else if (field.output === 'exists') values[i] = level.length > 0;
-        else {
-          const vals = level.map((o) => o.attributes[field.attribute as string] ?? null).filter((v) => v !== null && v !== '');
-          values[i] = field.output === 'first' ? (vals[0] ?? null) : [...new Set(vals.map(String))].join(', ') || null;
-        }
-      },
-    );
+    const values: AttributeValue[] = search.rows.map((obj) => {
+      const level = endObjects(obj, field.path);
+      if (field.output === 'count') return level.length;
+      if (field.output === 'exists') return level.length > 0;
+      const vals = level.map((o) => valueOf(o, field.attribute as string)).filter((v) => v !== null && v !== '');
+      return field.output === 'first' ? (vals[0] ?? null) : [...new Set(vals.map(String))].join(', ') || null;
+    });
     rows.forEach((r, i) => (r[field.id] = values[i] ?? null));
   }
 
@@ -154,18 +234,14 @@ export async function runDataset(
   if (eachPaths.size) {
     const origin = new Map(rows.map((r, i) => [r, search.rows[i] as PlatformObject]));
     for (const [via, { path, fields: group }] of eachPaths) {
-      options.onProgress?.(`Following ${group[0]?.label ?? via}…`);
-      const ends = new Map<PlatformObject, readonly PlatformObject[]>();
-      await pool(search.rows, options.concurrency ?? 8, async (obj) => {
-        ends.set(obj, await endObjects(obj, path));
-      });
+      const ends = new Map<PlatformObject, readonly PlatformObject[]>(search.rows.map((obj) => [obj, endObjects(obj, path)]));
       const next: Record<string, AttributeValue>[] = [];
       for (const r of all) {
         const objs = ends.get(origin.get(r) as PlatformObject) ?? [];
         const targets: (PlatformObject | null)[] = objs.length ? [...objs] : [null];
         for (const o of targets) {
           const copy: Record<string, AttributeValue> = { ...r, [eachKey(via)]: o?.id ?? null };
-          for (const f of group) copy[f.id] = o ? (o.attributes[f.attribute as string] ?? null) : null;
+          for (const f of group) copy[f.id] = o ? valueOf(o, f.attribute as string) : null;
           next.push(copy);
           origin.set(copy, origin.get(r) as PlatformObject);
         }
@@ -227,5 +303,6 @@ export async function runDataset(
     total: search.total,
     truncated: search.truncated,
     calls: lastId() - callsBefore,
+    fetchedAttributes: [...new Set([...select, ...rootReads])],
   };
 }

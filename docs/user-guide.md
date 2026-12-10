@@ -109,5 +109,8 @@ On a saved report, **Pin** on a visual makes this widget show only that visual (
 
 ## Limits
 
-- One refresh fetches at most 5,000 objects per dataset (set by the administrator). Related fields are fetched per object, so large datasets with related fields take longer.
+- One refresh fetches at most 5,000 objects per dataset (set by the administrator).
+- The widget only uses data that is in the platform's search index. Attributes that are not indexed are not offered.
+- Classification attributes (from a class attached to an object) can be used like other fields. Those that are not indexed are read per object, so a report that uses them works on at most 500 objects (set by the administrator); with more, it asks you to add a filter. In Explore they are off by default and marked "(classification, not indexed)".
+- A report loads only the tab you open, and keeps what it loaded for a few minutes: switching back to a tab is instant. **Refresh** asks the platform again; it can be used once a minute.
 - Tables show at most 5,000 rows; the rows-behind list shows the first 500.

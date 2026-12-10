@@ -105,8 +105,11 @@ describe('example datasets (examples/datasets.json)', () => {
         store.related(ca.id, 'resolvedBy', 'in').length,
       ]);
     }
-    // 2 search pages + 3 expand calls per CA + schema is separate
-    expect(result.calls).toBe(2 + 3 * 120);
+    // Relations through the index: 2 search pages for the CAs, then per relationship one search
+    // per batch of 100 CAs (2 batches), plus a page more where a batch links to over 100 objects.
+    // Before, this took one database read per CA per relationship: 2 + 3 × 120 = 362 calls.
+    expect(result.calls).toBeLessThanOrEqual(2 + 3 * 2 * 2);
+    expect(result.calls).toBeGreaterThanOrEqual(2 + 3 * 2);
   });
 
   it('two relationship steps: Issue → its CA → the items it changes', async () => {
@@ -116,7 +119,8 @@ describe('example datasets (examples/datasets.json)', () => {
       const issue = issues.find((o) => a(o, 'name') === row[0]) as DataObject;
       const ca = store.related(issue.id, 'resolvedBy');
       const names = [...new Set(ca.flatMap((c) => store.related(c.id, 'affectedItem').map((i) => String(a(i, 'name')))))];
-      expect(row[4]).toBe(names.join(', '));
+      // The order of related objects is the order the index gives them in.
+      expect(String(row[4] ?? '').split(', ').filter(Boolean).sort()).toEqual([...names].sort());
       expect(row[3]).toBe(a(ca[0] as DataObject, 'state'));
     }
   });

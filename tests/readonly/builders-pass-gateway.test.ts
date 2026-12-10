@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { buildExpandRequests, buildObjectRequest, buildSchemaRequests, buildSearchRequests } from '../../src/api/builders';
+import { buildClassificationRequest, buildSchemaRequests, buildSearchRequests } from '../../src/api/builders';
 import type { ApiRequest } from '../../src/api/types';
 import { makeGateway } from './helpers';
 
@@ -19,11 +19,10 @@ describe('builders only produce requests the read-only gateway allows', () => {
       },
       { page: 50, pageSize: 1000 },
     ).map((r): [string, ApiRequest] => ['search, all options', r]),
-    ['object', buildObjectRequest('Item', '0123456789ABCDEF0123456789ABCDEF', ['name'])],
-    ...buildExpandRequests('ChangeAction', ['ABC', 'DEF'], 'affectedItem', { direction: 'out', select: ['name'] }).map(
-      (r): [string, ApiRequest] => ['expand out', r],
+    ...buildSearchRequests({ concept: 'Item', select: ['name'] }, { page: 1, linkedTo: { relationship: 'affectedItem', direction: 'out', ids: ['ABC', 'DEF'] } }).map(
+      (r): [string, ApiRequest] => ['search linked to (relations through the index)', r],
     ),
-    ...buildExpandRequests('ChangeAction', ['ABC'], 'resolvedBy', { direction: 'in' }).map((r): [string, ApiRequest] => ['expand in', r]),
+    ['classification', buildClassificationRequest('Item', '0123456789ABCDEF0123456789ABCDEF', ['coating', 'yieldStrength'])],
   ];
 
   it.each(requests)('%s', (_label, request) => {
@@ -33,7 +32,7 @@ describe('builders only produce requests the read-only gateway allows', () => {
 
   it('a value that would change the path structure is rejected, not encoded around', () => {
     // fillPath encodes '/', and the gateway refuses encoded slashes, so ids cannot escape their segment.
-    const [req] = buildExpandRequests('Issue', ['../admin'], 'resolvedBy');
-    expect(gateway.check(req as ApiRequest)).toMatchObject({ allowed: false });
+    const req = buildClassificationRequest('Issue', '../admin', ['defectCode']);
+    expect(gateway.check(req)).toMatchObject({ allowed: false });
   });
 });

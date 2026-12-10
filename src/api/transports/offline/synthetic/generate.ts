@@ -1,7 +1,10 @@
 import { Random } from './random';
 import {
   CA_SEVERITIES,
+  COATINGS,
+  DEFECT_CODES,
   ISSUE_PRIORITIES,
+  MATERIAL_GRADES,
   ITEM_TYPES,
   PEOPLE,
   SCHEMA,
@@ -226,5 +229,52 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     if (resolver) links.push({ from: id, relationship: 'resolvedBy', to: resolver.id });
   }
 
-  return { seed, asOf: options.asOf, schema: SCHEMA, objects, links };
+  return { seed, asOf: options.asOf, schema: SCHEMA, objects: classify(objects, seed), links };
+}
+
+const YIELD: Record<string, number> = { S235: 235, S355: 355, S460: 460, 'AISI 316L': 220 };
+
+/**
+ * Attaches classifications after everything else, with its own random stream, so the data above
+ * (and every count the reports show) stays the same. Some Issues carry "Defect"; most parts carry
+ * "Material" (all revisions of a part get the same values); documents never do. The non-indexed
+ * description is set on every Issue: it exists, but the widget must never ask for it.
+ */
+function classify(objects: readonly DataObject[], seed: number): DataObject[] {
+  const rng = new Random(seed * 7919 + 17);
+  const material = new Map<string, Record<string, AttributeValue>>();
+  return objects.map((o) => {
+    if (o.concept === 'Issue') {
+      return {
+        ...o,
+        attributes: {
+          ...o.attributes,
+          description: `Found during inspection: ${String(o.attributes.title)}.`,
+          ...(rng.chance(0.7) ? { defectCode: rng.pick(DEFECT_CODES) } : {}),
+        },
+      };
+    }
+    if (o.concept === 'Item' && o.attributes.itemType === ITEM_TYPES[0]) {
+      const name = String(o.attributes.name);
+      let values = material.get(name);
+      if (!values) {
+        values = {};
+        if (rng.chance(0.75)) {
+          const grade = rng.pick(MATERIAL_GRADES);
+          values = { materialGrade: grade, yieldStrength: YIELD[grade] ?? null, coating: rng.pick(COATINGS) };
+        }
+        material.set(name, values);
+      }
+      return { ...o, attributes: { ...o.attributes, ...values } };
+    }
+    return o;
+  });
+}
+
+/** The classifications an object carries (those of which it has at least one attribute). */
+export function classesOf(obj: DataObject, schema: Schema): string[] {
+  const def = schema.concepts.find((c) => c.name === obj.concept);
+  const out = new Set<string>();
+  for (const a of def?.attributes ?? []) if (a.classification && obj.attributes[a.name] !== undefined) out.add(a.classification);
+  return [...out];
 }

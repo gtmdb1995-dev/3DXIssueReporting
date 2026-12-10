@@ -29,18 +29,12 @@ export const valid = {
     headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
     purpose: 'Search Issues (page 1)',
   }),
-  object: (): ApiRequest => ({
+  classification: (): ApiRequest => ({
     method: 'GET',
     service: '3dspace',
-    path: 'TODO_VERIFY/issue/0123456789ABCDEF',
-    purpose: 'Read one Issue',
-  }),
-  expand: (): ApiRequest => ({
-    method: 'GET',
-    service: '3dspace',
-    path: 'TODO_VERIFY/changeaction/ABC123/affectedItem',
-    query: { $fields: 'name,title', top: 50 },
-    purpose: 'Expand CA affected items',
+    path: 'TODO_VERIFY/issue/0123456789ABCDEF/classification',
+    query: { select: 'defectCode' },
+    purpose: 'Read classification of one Issue',
   }),
   typeInfo: (): ApiRequest => ({
     method: 'GET',

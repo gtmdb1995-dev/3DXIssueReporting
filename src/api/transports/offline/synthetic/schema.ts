@@ -18,8 +18,24 @@ export const ITEM_TYPES = ['Engineering Item', 'Document'] as const;
 /** Fictional people only (CLAUDE.md rule 5). */
 export const PEOPLE = Array.from({ length: 12 }, (_, i) => `Demo User ${String(i + 1).padStart(2, '0')}`);
 
+/** An attribute of the type itself, in the search index. */
 const attr = (name: string, displayName: string, dataType: DataType, values?: readonly string[]): AttributeDef =>
-  values ? { name, displayName, dataType, values } : { name, displayName, dataType };
+  values ? { name, displayName, dataType, values, indexed: true } : { name, displayName, dataType, indexed: true };
+/** An attribute of the type that is NOT in the search index: the widget never offers it. */
+const unindexed = (name: string, displayName: string, dataType: DataType): AttributeDef => ({ name, displayName, dataType, indexed: false });
+/** An attribute of a classification (class) attached to some objects; indexed or not. */
+const classAttr = (classification: string, indexed: boolean, name: string, displayName: string, dataType: DataType, values?: readonly string[]): AttributeDef => ({
+  name,
+  displayName,
+  dataType,
+  ...(values ? { values } : {}),
+  indexed,
+  classification,
+});
+
+export const DEFECT_CODES = ['DIM', 'MAT', 'WLD', 'SUR', 'ASM'] as const;
+export const MATERIAL_GRADES = ['S235', 'S355', 'S460', 'AISI 316L'] as const;
+export const COATINGS = ['None', 'Galvanized', 'Painted', 'Powder coated'] as const;
 
 export const SCHEMA: Schema = {
   concepts: [
@@ -35,6 +51,8 @@ export const SCHEMA: Schema = {
         attr('created', 'Created', 'date'),
         attr('dueDate', 'Due Date', 'date'),
         attr('closedDate', 'Closed Date', 'date'),
+        unindexed('description', 'Description', 'string'),
+        classAttr('Defect', false, 'defectCode', 'Defect Code', 'enum', DEFECT_CODES),
       ],
     },
     {
@@ -61,6 +79,9 @@ export const SCHEMA: Schema = {
         attr('itemType', 'Item Type', 'enum', ITEM_TYPES),
         attr('state', 'Maturity State', 'enum', ITEM_STATES),
         attr('mass', 'Mass (kg)', 'number'),
+        classAttr('Material', true, 'materialGrade', 'Material Grade', 'enum', MATERIAL_GRADES),
+        classAttr('Material', false, 'yieldStrength', 'Yield Strength (MPa)', 'number'),
+        classAttr('Material', false, 'coating', 'Coating', 'enum', COATINGS),
       ],
     },
   ],

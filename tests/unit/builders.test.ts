@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { buildExpandRequests, buildObjectRequest, buildSchemaRequests, buildSearchRequests, fillPath } from '../../src/api/builders';
+import { buildClassificationRequest, buildSchemaRequests, buildSearchRequests, fillPath } from '../../src/api/builders';
 
 describe('buildSchemaRequests', () => {
   it('produces exactly one GET to the typeInfo template', () => {
@@ -61,55 +61,43 @@ describe('buildSearchRequests', () => {
   });
 });
 
-describe('buildObjectRequest', () => {
-  it('produces the exact object GET', () => {
-    expect(buildObjectRequest('Issue', 'ABC123', ['name', 'title'])).toEqual({
-      method: 'GET',
-      service: '3dspace',
-      path: 'TODO_VERIFY/Issue/ABC123',
-      query: { select: 'name,title' },
-      purpose: 'Read Issue ABC123',
-    });
-  });
-
-  it('omits the query when no fields are selected', () => {
-    expect(buildObjectRequest('Issue', 'ABC', [])).not.toHaveProperty('query');
-  });
-});
-
-describe('buildExpandRequests', () => {
-  it('produces one exact GET per id', () => {
-    expect(buildExpandRequests('Issue', ['A1', 'B2'], 'resolvedBy', { select: ['name'] })).toEqual([
+describe('buildSearchRequests with linkedTo (relations through the index)', () => {
+  it('produces the exact search for objects linked to a batch of ids', () => {
+    expect(buildSearchRequests({ concept: 'ChangeAction', select: ['name'] }, { page: 2, pageSize: 50, linkedTo: { relationship: 'resolvedBy', direction: 'out', ids: ['A1', 'B2'] } })).toEqual([
       {
-        method: 'GET',
-        service: '3dspace',
-        path: 'TODO_VERIFY/Issue/A1/resolvedBy',
-        query: { direction: 'out', top: 1000, select: 'name' },
-        purpose: 'Expand Issue A1 via resolvedBy (out)',
-      },
-      {
-        method: 'GET',
-        service: '3dspace',
-        path: 'TODO_VERIFY/Issue/B2/resolvedBy',
-        query: { direction: 'out', top: 1000, select: 'name' },
-        purpose: 'Expand Issue B2 via resolvedBy (out)',
+        method: 'POST',
+        service: '3dsearch',
+        path: 'TODO_VERIFY/search',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: { type: 'ChangeAction', select: ['name'], linkedTo: { relationship: 'resolvedBy', direction: 'out', ids: ['A1', 'B2'] }, top: 50, skip: 50 },
+        purpose: 'Search ChangeAction linked to 2 objects via resolvedBy (out) (page 2)',
       },
     ]);
   });
 
-  it('supports the reverse direction', () => {
-    const [req] = buildExpandRequests('ChangeAction', ['C1'], 'resolvedBy', { direction: 'in', top: 20 });
-    expect(req).toEqual({
+  it.each([
+    { relationship: '', direction: 'out' as const, ids: ['A'] },
+    { relationship: 'resolvedBy', direction: 'up' as never, ids: ['A'] },
+    { relationship: 'resolvedBy', direction: 'in' as const, ids: [] },
+    { relationship: 'resolvedBy', direction: 'in' as const, ids: Array.from({ length: 201 }, (_, i) => `id${i}`) },
+  ])('rejects an invalid linkedTo %#', (linkedTo) => {
+    expect(() => buildSearchRequests({ concept: 'Issue', select: [] }, { page: 1, linkedTo })).toThrow();
+  });
+});
+
+describe('buildClassificationRequest', () => {
+  it('produces the exact classification GET, attributes sorted', () => {
+    expect(buildClassificationRequest('Item', 'ABC123', ['yieldStrength', 'coating'])).toEqual({
       method: 'GET',
       service: '3dspace',
-      path: 'TODO_VERIFY/ChangeAction/C1/resolvedBy',
-      query: { direction: 'in', top: 20 },
-      purpose: 'Expand ChangeAction C1 via resolvedBy (in)',
+      path: 'TODO_VERIFY/Item/ABC123/classification',
+      query: { select: 'coating,yieldStrength' },
+      purpose: 'Read classification of Item ABC123',
     });
   });
 
-  it('rejects an out-of-range top', () => {
-    expect(() => buildExpandRequests('Issue', ['A'], 'resolvedBy', { top: 0 })).toThrow();
+  it('needs at least one attribute', () => {
+    expect(() => buildClassificationRequest('Item', 'ABC', [])).toThrow();
   });
 });
 

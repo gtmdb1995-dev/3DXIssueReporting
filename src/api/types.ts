@@ -83,6 +83,17 @@ export interface AttributeDef {
   readonly dataType: DataType;
   /** Allowed values, for dataType "enum". */
   readonly values?: readonly string[];
+  /**
+   * True when the attribute is in the search index. Fail-closed: an attribute without the flag is
+   * treated as not indexed. The widget searches, filters and sorts only on indexed attributes.
+   */
+  readonly indexed?: boolean;
+  /**
+   * Set when the attribute comes from a classification (class) attached to the object, not from
+   * its type. Objects without that classification have no value. A classification attribute that
+   * is not indexed is read from the database, only when a report uses it (engine/classification.ts).
+   */
+  readonly classification?: string;
 }
 
 export interface ConceptDef {
@@ -141,12 +152,25 @@ export type Direction = 'out' | 'in';
 // ---------------------------------------------------------------------------
 // Request bodies and responses (PROVISIONAL, see top of file)
 
+/**
+ * "Objects of this type that are linked to any of these ids": how relations are followed through
+ * the index, many objects per search instead of one database read per object. `direction` is seen
+ * from the objects in `ids`: "out" finds the `to` side of `relationship`, "in" the `from` side.
+ * TODO_VERIFY: the index fields that hold relationships, in the platform spike.
+ */
+export interface LinkedTo {
+  readonly relationship: string;
+  readonly direction: Direction;
+  readonly ids: readonly string[];
+}
+
 /** Body of the search POST. */
 export interface SearchBody {
   readonly type: string;
   readonly select: readonly string[];
   readonly where?: FilterNode;
   readonly orderBy?: OrderBy;
+  readonly linkedTo?: LinkedTo;
   readonly top: number;
   readonly skip: number;
 }
@@ -155,6 +179,8 @@ export interface PlatformObject {
   readonly id: string;
   readonly type: string;
   readonly attributes: Readonly<Record<string, AttributeValue>>;
+  /** Only in answers to a search with `linkedTo`: which of the given ids this object is linked to. */
+  readonly linkedFrom?: readonly string[];
 }
 
 export interface SearchResponse {
@@ -164,15 +190,11 @@ export interface SearchResponse {
   readonly items: readonly PlatformObject[];
 }
 
-export interface ExpandResponse {
+/** Answer to the classification read of one object: its classes and the asked attributes. */
+export interface ClassificationResponse {
   readonly id: string;
-  readonly relationship: string;
-  readonly direction: Direction;
-  readonly items: readonly PlatformObject[];
-}
-
-export interface ObjectResponse {
-  readonly item: PlatformObject;
+  readonly classes: readonly string[];
+  readonly attributes: Readonly<Record<string, AttributeValue>>;
 }
 
 export interface ErrorResponse {

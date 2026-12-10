@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { AttributeDef, FilterNode, FilterOp, Predicate, QuerySpec, SchemaResponse } from '../api/types';
+import { isIndexed } from '../engine';
 
 const props = defineProps<{ schema: SchemaResponse; busy: boolean }>();
 const emit = defineEmits<{ run: [spec: QuerySpec] }>();
@@ -35,11 +36,14 @@ let nextKey = 1;
 
 const def = computed(() => props.schema.concepts.find((c) => c.name === concept.value));
 const attributes = computed<readonly AttributeDef[]>(() => def.value?.attributes ?? []);
+/** The search runs on the index: filter and sort only on indexed attributes. */
+const indexedAttributes = computed(() => attributes.value.filter(isIndexed));
 
 watch(
   concept,
   () => {
-    selected.value = attributes.value.map((a) => a.name);
+    // Classification attributes that are not indexed cost a database read per object: off by default.
+    selected.value = indexedAttributes.value.map((a) => a.name);
     filters.value = [];
     orderAttr.value = '';
   },
@@ -58,7 +62,7 @@ function opsFor(name: string): FilterOp[] {
 }
 
 function addFilter() {
-  const first = attributes.value.find((a) => a.dataType === 'enum') ?? attributes.value[0];
+  const first = indexedAttributes.value.find((a) => a.dataType === 'enum') ?? indexedAttributes.value[0];
   if (!first) return;
   filters.value.push({ key: nextKey++, attribute: first.name, op: 'eq', value: first.values?.[0] ?? '' });
 }
@@ -129,6 +133,11 @@ defineExpose({ run });
           :value="a.name"
         >
         {{ a.displayName }}
+        <span
+          v-if="!isIndexed(a)"
+          class="idx-note"
+          title="Classification attribute that is not indexed: read from the database for each object (at most a few hundred per query)"
+        >(classification, not indexed)</span>
       </label>
     </fieldset>
 
@@ -163,7 +172,7 @@ defineExpose({ run });
           @change="onAttributeChange(row)"
         >
           <option
-            v-for="a in attributes"
+            v-for="a in indexedAttributes"
             :key="a.name"
             :value="a.name"
           >
@@ -233,7 +242,7 @@ defineExpose({ run });
             No sorting
           </option>
           <option
-            v-for="a in attributes"
+            v-for="a in indexedAttributes"
             :key="a.name"
             :value="a.name"
           >

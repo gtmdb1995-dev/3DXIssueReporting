@@ -24,6 +24,7 @@ import {
   type TableData,
   type VisualDef,
 } from '../../src/engine';
+import { planned } from './plan-helper';
 
 const TODAY = '2026-12-01';
 const gateway = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
@@ -46,7 +47,7 @@ const visual = (kind: VisualDef['kind'], report: Partial<ReportSpec>, extra: Par
 async function show(v: VisualDef) {
   const c = compileReport(v, schema, none);
   expect(c.problems).toEqual([]);
-  const result = await runDataset(gateway, schema, c.dataset as DatasetDef, { today: TODAY, allAttributes: true });
+  const result = await runDataset(gateway, schema, c.dataset as DatasetDef, { today: TODAY, ...planned(v, c, schema, TODAY) });
   return { visual: c.visual, result, data: computeVisual(c.visual, result, { today: TODAY }) };
 }
 const count = [{ id: 'n', op: 'count' as const }];

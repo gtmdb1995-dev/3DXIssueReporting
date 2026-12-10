@@ -35,19 +35,19 @@ describe('ReadOnlyGateway: one rule per test', () => {
   const { gateway } = makeGateway();
 
   it('rule: method must be GET or POST', () => {
-    expect(codeOf(gateway, { ...valid.object(), method: 'DELETE' })).toBe('METHOD_NOT_ALLOWED');
+    expect(codeOf(gateway, { ...valid.classification(), method: 'DELETE' })).toBe('METHOD_NOT_ALLOWED');
   });
 
   it('rule: path must match an allowlisted template', () => {
-    expect(codeOf(gateway, { ...valid.object(), path: 'TODO_VERIFY/issue' })).toBe('PATH_NOT_ALLOWLISTED');
+    expect(codeOf(gateway, { ...valid.classification(), path: 'TODO_VERIFY/issue' })).toBe('PATH_NOT_ALLOWLISTED');
   });
 
   it('rule: service must match the template', () => {
-    expect(codeOf(gateway, { ...valid.object(), service: '3dsearch' })).toBe('SERVICE_MISMATCH');
+    expect(codeOf(gateway, { ...valid.classification(), service: '3dsearch' })).toBe('SERVICE_MISMATCH');
   });
 
   it('rule: method must match the template', () => {
-    expect(codeOf(gateway, { ...valid.object(), method: 'POST', body: {} })).toBe('METHOD_MISMATCH');
+    expect(codeOf(gateway, { ...valid.classification(), method: 'POST', body: {} })).toBe('METHOD_MISMATCH');
     expect(codeOf(gateway, { ...valid.search(), method: 'GET', body: undefined })).toBe('METHOD_MISMATCH');
   });
 
@@ -66,30 +66,30 @@ describe('ReadOnlyGateway: one rule per test', () => {
   });
 
   it('rule: no token or CSRF endpoint, even when a generic template matches', () => {
-    expect(codeOf(gateway, { ...valid.object(), path: 'TODO_VERIFY/csrf/token' })).toBe('CSRF_TOKEN');
-    expect(codeOf(gateway, { ...valid.object(), path: 'TODO_VERIFY/issue/%43SRF' })).toBe('CSRF_TOKEN');
+    expect(codeOf(gateway, { ...valid.classification(), path: 'TODO_VERIFY/csrf/token' })).toBe('CSRF_TOKEN');
+    expect(codeOf(gateway, { ...valid.classification(), path: 'TODO_VERIFY/issue/%43SRF' })).toBe('CSRF_TOKEN');
   });
 
   it('rule: only allowlisted headers', () => {
-    expect(codeOf(gateway, { ...valid.object(), headers: { Authorization: 'Basic x' } })).toBe('HEADER_NOT_ALLOWED');
-    expect(codeOf(gateway, { ...valid.object(), headers: { SecurityContext: 'ctx' } })).toBe('ALLOWED');
+    expect(codeOf(gateway, { ...valid.classification(), headers: { Authorization: 'Basic x' } })).toBe('HEADER_NOT_ALLOWED');
+    expect(codeOf(gateway, { ...valid.classification(), headers: { SecurityContext: 'ctx' } })).toBe('ALLOWED');
   });
 
   it('rule: header values cannot inject new lines', () => {
-    expect(codeOf(gateway, { ...valid.object(), headers: { Accept: 'x\r\nX-CSRF: 1' } })).toBe('HEADER_NOT_ALLOWED');
+    expect(codeOf(gateway, { ...valid.classification(), headers: { Accept: 'x\r\nX-CSRF: 1' } })).toBe('HEADER_NOT_ALLOWED');
   });
 
   it('rule: no token in query parameters', () => {
-    expect(codeOf(gateway, { ...valid.object(), query: { csrf: 'x' } })).toBe('CSRF_TOKEN');
+    expect(codeOf(gateway, { ...valid.classification(), query: { csrf: 'x' } })).toBe('CSRF_TOKEN');
   });
 
   it('rule: query keys plain and values scalar', () => {
-    expect(codeOf(gateway, { ...valid.object(), query: { 'a b': 'x' } })).toBe('INVALID_QUERY');
-    expect(codeOf(gateway, { ...valid.object(), query: { a: { b: 1 } as never } })).toBe('INVALID_QUERY');
+    expect(codeOf(gateway, { ...valid.classification(), query: { 'a b': 'x' } })).toBe('INVALID_QUERY');
+    expect(codeOf(gateway, { ...valid.classification(), query: { a: { b: 1 } as never } })).toBe('INVALID_QUERY');
   });
 
   it('rule: GET has no body', () => {
-    expect(codeOf(gateway, { ...valid.object(), body: { a: 1 } })).toBe('BODY_NOT_ALLOWED');
+    expect(codeOf(gateway, { ...valid.classification(), body: { a: 1 } })).toBe('BODY_NOT_ALLOWED');
   });
 
   it('rule: POST body is a JSON object without token fields and of bounded size', () => {
@@ -100,7 +100,7 @@ describe('ReadOnlyGateway: one rule per test', () => {
   });
 
   it('rule: purpose is required (it is shown in the Request inspector)', () => {
-    expect(codeOf(gateway, { ...valid.object(), purpose: ' ' })).toBe('MALFORMED_REQUEST');
+    expect(codeOf(gateway, { ...valid.classification(), purpose: ' ' })).toBe('MALFORMED_REQUEST');
   });
 
   it('rule: request must be plain data (no functions, proxies)', () => {
@@ -111,15 +111,15 @@ describe('ReadOnlyGateway: one rule per test', () => {
 describe('ReadOnlyGateway: rejection behaviour and logging', () => {
   it('throws GatewayRejection and never calls the transport', async () => {
     const { gateway, transport } = makeGateway();
-    await expect(gateway.send({ ...valid.object(), method: 'PATCH' })).rejects.toBeInstanceOf(GatewayRejection);
+    await expect(gateway.send({ ...valid.classification(), method: 'PATCH' })).rejects.toBeInstanceOf(GatewayRejection);
     expect(transport.received).toHaveLength(0);
   });
 
   it('logs rejected calls with the reason', async () => {
     const { gateway } = makeGateway();
-    await gateway.send({ ...valid.object(), method: 'PUT' }).catch(() => undefined);
+    await gateway.send({ ...valid.classification(), method: 'PUT' }).catch(() => undefined);
     const [entry] = gateway.log.all();
-    expect(entry).toMatchObject({ outcome: 'rejected', method: 'PUT', path: valid.object().path });
+    expect(entry).toMatchObject({ outcome: 'rejected', method: 'PUT', path: valid.classification().path });
     expect(entry?.reason).toMatch(/^METHOD_NOT_ALLOWED/);
   });
 

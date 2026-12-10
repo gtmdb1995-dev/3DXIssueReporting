@@ -130,6 +130,21 @@ export function describeDataset(
   const concept = schema.concepts.find((c) => c.name === def.concept);
   if (!concept) return { fields: [], errors: [`Unknown concept "${def.concept}"`] };
 
+  // The search runs on the index: its filter and sort may only use indexed attributes.
+  const searchAttrs: string[] = [];
+  const walk = (n: FilterNode | undefined) => {
+    if (!n) return;
+    if ('combine' in n) n.items.forEach(walk);
+    else searchAttrs.push(n.attribute);
+  };
+  walk(def.filter);
+  if (def.orderBy) searchAttrs.push(def.orderBy.attribute);
+  for (const name of new Set(searchAttrs)) {
+    const a = concept.attributes.find((x) => x.name === name);
+    if (!a) errors.push(`Search filter: unknown attribute "${name}"`);
+    else if (a.indexed !== true) errors.push(`Search filter: "${a.displayName}" is not indexed; filter on it under "Keep rows where" instead`);
+  }
+
   const fields: FieldInfo[] = concept.attributes.map((a) => ({
     id: a.name,
     label: a.displayName,

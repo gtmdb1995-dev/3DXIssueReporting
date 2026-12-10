@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import type { ReadOnlyGateway } from '../api/gateway';
 import type { PlatformObject, SchemaResponse } from '../api/types';
-import { expandOne, relationshipsOf, type RelationshipView } from '../engine';
+import { followViaIndex, isIndexed, relationshipsOf, type Reader, type RelationshipView } from '../engine';
 import { formatValue } from './format';
 
-const props = defineProps<{ gateway: ReadOnlyGateway; schema: SchemaResponse; object: PlatformObject }>();
+const props = defineProps<{ gateway: Reader; schema: SchemaResponse; object: PlatformObject }>();
 defineEmits<{ close: [] }>();
 
 interface Group {
@@ -18,7 +17,7 @@ const groups = ref<Group[]>([]);
 const loading = ref(false);
 
 function summaryFields(concept: string): string[] {
-  const names = props.schema.concepts.find((c) => c.name === concept)?.attributes.map((a) => a.name) ?? [];
+  const names = props.schema.concepts.find((c) => c.name === concept)?.attributes.filter(isIndexed).map((a) => a.name) ?? [];
   return ['name', 'title', 'revision', 'state'].filter((n) => names.includes(n));
 }
 
@@ -30,15 +29,9 @@ watch(
     groups.value = await Promise.all(
       views.map(async (view): Promise<Group> => {
         try {
-          const items = await expandOne(
-            props.gateway,
-            props.object.type,
-            props.object.id,
-            view.relationship.name,
-            view.direction,
-            summaryFields(view.target),
-          );
-          return { view, items };
+          // Through the index: one search per relationship ("objects linked to this one").
+          const found = await followViaIndex(props.gateway, props.schema, [props.object.id], view.relationship.name, view.direction, summaryFields(view.target));
+          return { view, items: found.get(props.object.id) ?? [] };
         } catch (err) {
           return { view, items: [], error: String(err) };
         }

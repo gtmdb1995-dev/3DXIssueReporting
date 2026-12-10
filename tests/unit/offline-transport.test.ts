@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { buildExpandRequests, buildObjectRequest, buildSchemaRequests, buildSearchRequests } from '../../src/api/builders';
+import { buildClassificationRequest, buildSchemaRequests, buildSearchRequests } from '../../src/api/builders';
 import { createGateway } from '../../src/api/gateway';
 import { DataStore } from '../../src/api/transports/offline/store';
 import { generateDataSet } from '../../src/api/transports/offline/synthetic/generate';
@@ -93,36 +93,70 @@ describe('offline transport: search', () => {
   });
 });
 
-describe('offline transport: object and expand', () => {
+describe('offline transport: the search index, relations and classifications', () => {
   const issue = issues.find((o) => store.related(o.id, 'resolvedBy').length > 0);
   if (!issue) throw new Error('fixture: no Issue with a CA');
   const ca = store.related(issue.id, 'resolvedBy')[0];
   if (!ca) throw new Error('fixture');
+  const linked = (concept: string, relationship: string, direction: 'out' | 'in', ids: string[], select = ['name']) =>
+    gateway.send(one(buildSearchRequests({ concept, select }, { page: 1, pageSize: 1000, linkedTo: { relationship, direction, ids } })));
 
-  it('reads one object', async () => {
-    const res = await gateway.send(buildObjectRequest('Issue', issue.id, ['name']));
-    expect(res).toMatchObject({ status: 200, body: { item: { id: issue.id, type: 'Issue', attributes: { name: issue.attributes.name } } } });
+  it('refuses to search, filter or sort on an attribute that is not indexed', async () => {
+    for (const r of [
+      buildSearchRequests({ concept: 'Issue', select: ['description'] }, { page: 1 }),
+      buildSearchRequests({ concept: 'Issue', select: ['name'], filter: { attribute: 'defectCode', op: 'eq', value: 'DIM' } }, { page: 1 }),
+      buildSearchRequests({ concept: 'Item', select: ['name'], orderBy: { attribute: 'coating', direction: 'asc' } }, { page: 1 }),
+    ]) {
+      const res = await gateway.send(one(r));
+      expect(res.status).toBe(400);
+      expect(JSON.stringify(res.body)).toMatch(/not indexed/);
+    }
   });
 
-  it('answers 404 for an unknown id or a wrong type', async () => {
-    expect((await gateway.send(buildObjectRequest('Issue', 'ABCDEF', []))).status).toBe(404);
-    expect((await gateway.send(buildObjectRequest('ChangeAction', issue.id, []))).status).toBe(404);
+  it('returns only indexed attributes when no attributes are named, an indexed classification attribute included', async () => {
+    const res = await gateway.send(one(buildSearchRequests({ concept: 'Item', select: [] }, { page: 1, pageSize: 1000 })));
+    const keys = Object.keys((res.body as SearchResponse).items[0]?.attributes ?? {});
+    expect(keys).toContain('materialGrade');
+    expect(keys).not.toContain('coating');
+    expect(keys).not.toContain('yieldStrength');
   });
 
-  it('expands Issue → Change Action (out)', async () => {
-    const res = await gateway.send(one(buildExpandRequests('Issue', [issue.id], 'resolvedBy', { select: ['name'] })));
+  it('finds objects linked to a batch of ids (out) and says which id each belongs to', async () => {
+    const ids = issues.slice(0, 100).map((o) => o.id);
+    const res = await linked('ChangeAction', 'resolvedBy', 'out', ids);
     expect(res.status).toBe(200);
-    expect((res.body as { items: { id: string }[] }).items.map((i) => i.id)).toContain(ca.id);
+    const body = res.body as SearchResponse;
+    const expected = new Map<string, string[]>();
+    for (const id of ids) for (const o of store.related(id, 'resolvedBy')) expected.set(o.id, [...(expected.get(o.id) ?? []), id]);
+    expect(body.total).toBe(expected.size);
+    for (const item of body.items) expect(item.linkedFrom).toEqual(expected.get(item.id));
   });
 
-  it('expands Change Action → its Issues (in)', async () => {
-    const res = await gateway.send(one(buildExpandRequests('ChangeAction', [ca.id], 'resolvedBy', { direction: 'in' })));
-    expect((res.body as { items: { id: string; type: string }[] }).items).toContainEqual(expect.objectContaining({ id: issue.id, type: 'Issue' }));
+  it('finds linked objects in the reverse direction (in)', async () => {
+    const res = await linked('Issue', 'resolvedBy', 'in', [ca.id]);
+    expect((res.body as SearchResponse).items).toContainEqual(expect.objectContaining({ id: issue.id, type: 'Issue', linkedFrom: [ca.id] }));
   });
 
-  it('answers 400 when the relationship cannot be followed that way', async () => {
-    const res = await gateway.send(one(buildExpandRequests('ChangeAction', [ca.id], 'resolvedBy', { direction: 'out' })));
-    expect(res.status).toBe(400);
+  it('answers 400 when the relationship does not lead to the searched type', async () => {
+    expect((await linked('Item', 'resolvedBy', 'out', [issue.id])).status).toBe(400);
+    expect((await linked('ChangeAction', 'nope', 'out', [issue.id])).status).toBe(400);
+  });
+
+  it('reads classification attributes of one object, also those that are not indexed', async () => {
+    const part = store.list('Item').find((o) => o.attributes.coating !== undefined);
+    const doc = store.list('Item').find((o) => o.attributes.itemType === 'Document');
+    if (!part || !doc) throw new Error('fixture');
+    const res = await gateway.send(buildClassificationRequest('Item', part.id, ['coating', 'yieldStrength']));
+    expect(res).toEqual(
+      expect.objectContaining({ status: 200, body: { id: part.id, classes: ['Material'], attributes: { coating: part.attributes.coating, yieldStrength: part.attributes.yieldStrength } } }),
+    );
+    const none = await gateway.send(buildClassificationRequest('Item', doc.id, ['coating']));
+    expect(none.body).toEqual({ id: doc.id, classes: [], attributes: { coating: null } });
+  });
+
+  it('refuses a classification read of an attribute that is not a classification attribute, or of an unknown object', async () => {
+    expect((await gateway.send(buildClassificationRequest('Issue', issue.id, ['description']))).status).toBe(400);
+    expect((await gateway.send(buildClassificationRequest('Issue', 'ABCDEF', ['defectCode']))).status).toBe(404);
   });
 
   it('answers 501 "not supported offline" for an endpoint it does not know', async () => {

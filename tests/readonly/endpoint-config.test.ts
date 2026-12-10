@@ -7,8 +7,14 @@ const withEndpoint = (ep: unknown) => ({ schemaVersion: 1, endpoints: { x: ep } 
 
 describe('config/endpoints.json', () => {
   it('parses and keeps paths as TODO_VERIFY placeholders (CLAUDE.md rule 6)', () => {
-    expect(Object.keys(endpointConfig.endpoints).sort()).toEqual(['expand', 'object', 'search', 'typeInfo']);
+    expect(Object.keys(endpointConfig.endpoints).sort()).toEqual(['classification', 'search', 'typeInfo']);
     for (const ep of Object.values(raw.endpoints)) expect(ep.path.startsWith('TODO_VERIFY/')).toBe(true);
+  });
+
+  it('data comes from the search index: besides the schema, the only database read is the classification read', () => {
+    const database = Object.entries(endpointConfig.endpoints).filter(([, e]) => e.service !== '3dsearch').map(([k]) => k).sort();
+    expect(database).toEqual(['classification', 'typeInfo']);
+    expect(endpointConfig.endpoints.classification).toMatchObject({ method: 'GET' });
   });
 
   it('only search is a POST, and it is flagged readOnly', () => {

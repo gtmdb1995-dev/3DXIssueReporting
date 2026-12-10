@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue';
-import type { ReadOnlyGateway } from '../../api/gateway';
+
 import type { DataType, SchemaResponse } from '../../api/types';
 import { DatasetFileError, parseDatasetsFile, serializeDatasets } from '../../config-store/datasets';
-import { DatasetError, describeDataset, emptyDataset, runDataset, type DatasetDef, type DatasetResult } from '../../engine';
+import { DatasetError, describeDataset, emptyDataset, isIndexed, runDataset, type DatasetDef, type DatasetResult, type Reader } from '../../engine';
 import { downloadFile } from '../download';
 import { persistDatasets, savedDatasets } from '../stores';
 import CalculatedEditor from './CalculatedEditor.vue';
@@ -14,7 +14,7 @@ import PreviewTable from './PreviewTable.vue';
 import RelatedEditor from './RelatedEditor.vue';
 import SummaryEditor from './SummaryEditor.vue';
 
-const props = defineProps<{ gateway: ReadOnlyGateway; schema: SchemaResponse; today: string }>();
+const props = defineProps<{ gateway: Reader; schema: SchemaResponse; today: string }>();
 
 const saved = savedDatasets;
 const draft = ref<EditableDataset>(clone(emptyDataset(props.schema.concepts[0]?.name ?? 'Issue', nextId())));
@@ -276,11 +276,11 @@ async function importFile(event: Event) {
           </select>
         </label>
         <p class="small muted">
-          Conditions here are sent with the search, so fewer objects come back.
+          Conditions here are sent with the search, so fewer objects come back. Only indexed attributes can be used here.
         </p>
         <FilterEditor
           v-model:group="filter"
-          :attributes="conceptDef?.attributes ?? []"
+          :attributes="(conceptDef?.attributes ?? []).filter(isIndexed)"
         />
       </details>
 

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
-import type { ReadOnlyGateway } from '../../api/gateway';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { AttributeValue, PlatformObject, SchemaResponse } from '../../api/types';
 import { mergeImport, parseBoardsFile, serializeBoards } from '../../config-store/boards';
 import { copyFromLibrary, type LibraryEntry } from '../../config-store/library';
@@ -19,7 +18,9 @@ import {
   emptyBoard,
   EMPTY_KEY,
   emptyReport,
+  MIN_REFRESH_MS,
   newVisual,
+  planBoard,
   nextId,
   OTHER_KEY,
   ROW_ID,
@@ -35,6 +36,8 @@ import {
   type DatasetResult,
   type DrillPoint,
   type FieldInfo,
+  type PlanSource,
+  type Reader,
   type Row,
   type VisualData,
   type VisualDef,
@@ -52,7 +55,8 @@ import ReportPane from '../report/ReportPane.vue';
 import { demoBoard } from '../demo-board';
 
 const props = defineProps<{
-  gateway: ReadOnlyGateway;
+  /** The gateway, usually behind the request cache (clear() empties it, for Refresh). */
+  gateway: Reader & { clear?: () => void };
   schema: SchemaResponse;
   today: string;
   /** Offer the demo report (offline mode: it uses the synthetic schema's fields). */
@@ -65,6 +69,8 @@ type EditableBoard = Editable<BoardDef>;
 interface Run {
   result?: DatasetResult;
   error?: string;
+  /** The plan the result was fetched with: a different plan (other fields, filters) runs again. */
+  plan?: string;
 }
 
 const draft = ref<EditableBoard | null>(null);
@@ -132,47 +138,114 @@ const resultOf = (v: VisualDef) => runs.value.get(sourceOf(v).key)?.result;
 const conceptOf = (v: VisualDef) => sourceOf(v).def?.concept ?? '';
 const allVisuals = computed(() => (draft.value?.tabs ?? []).flatMap((t) => t.visuals as VisualDef[]));
 
+// ---- what is fetched: worked out for the whole board, run for the open tab only ---------------
+/**
+ * The board's plan (engine/board-plan.ts): only the fields the visuals, board filters and
+ * drill-down list use; one search per kind of object, shared by the visuals; the visuals' own
+ * filters go into that search. Made for every tab, so switching tabs reuses the same searches.
+ */
+const plan = computed(() => {
+  const sources = new Map<string, { key: string; def: DatasetDef; stored: VisualDef[]; views: VisualDef[] }>();
+  for (const v of allVisuals.value) {
+    const s = sourceOf(v);
+    if (!s.def) continue;
+    const entry = sources.get(s.key) ?? { key: s.key, def: s.def, stored: [], views: [] };
+    entry.stored.push(v);
+    entry.views.push(viewOf(v));
+    sources.set(s.key, entry);
+  }
+  return planBoard([...sources.values()] as PlanSource[], props.schema, (draft.value?.filters ?? []).map((f) => f.field), props.today);
+});
+const planKeyOf = (key: string) => JSON.stringify(plan.value.runs.get(key) ?? {});
+/** The visuals whose data is needed now: those of the open tab (or the pinned one). */
+const neededVisuals = computed(() => {
+  const list = (tab.value?.visuals ?? []) as VisualDef[];
+  return props.single ? list.filter((v) => v.id === props.single?.visual) : list;
+});
+
 let again = false;
+let againForce = false;
 async function runDatasets(force = false) {
   const b = draft.value;
   if (!b) return;
   if (running.value) {
     again = true;
+    againForce ||= force;
     return;
   }
   running.value = true;
   const sources = new Map<string, { def?: DatasetDef; missing: string }>();
-  for (const v of allVisuals.value) {
+  for (const v of neededVisuals.value) {
     const s = sourceOf(v);
     if (!sources.has(s.key)) sources.set(s.key, s);
   }
   for (const [key, s] of sources) {
-    if (!force && runs.value.get(key)?.result) continue;
+    const planKey = planKeyOf(key);
+    const known = runs.value.get(key);
+    if (!force && known?.result && known.plan === planKey) continue;
     const next = new Map(runs.value);
     if (!s.def) {
       next.set(key, { error: s.missing });
     } else {
       try {
-        next.set(key, { result: await runDataset(props.gateway, props.schema, s.def, { today: props.today, allAttributes: true }) });
+        const options = plan.value.runs.get(key);
+        next.set(key, {
+          result: await runDataset(props.gateway, props.schema, s.def, {
+            today: props.today,
+            ...(options ? { extraFields: options.extraFields, ...(options.search ? { search: options.search } : {}) } : {}),
+          }),
+          plan: planKey,
+        });
       } catch (err) {
-        next.set(key, { error: err instanceof DatasetError ? err.problems.join(' · ') : String(err) });
+        next.set(key, { error: err instanceof DatasetError ? err.problems.join(' · ') : String(err), plan: planKey });
       }
     }
     runs.value = next;
   }
-  // Forget results no visual uses any more (e.g. after changing a visual's fields).
+  // Forget results no visual on the board uses any more (e.g. after changing a visual's fields).
   const inUse = new Set(allVisuals.value.map((v) => sourceOf(v).key));
   if ([...runs.value.keys()].some((k) => !inUse.has(k))) runs.value = new Map([...runs.value].filter(([k]) => inUse.has(k)));
   running.value = false;
   if (again) {
+    const f = againForce;
     again = false;
-    void runDatasets();
+    againForce = false;
+    void runDatasets(f);
   }
 }
-watch(
-  () => allVisuals.value.map((v) => sourceOf(v).key).join('\n'),
-  () => void runDatasets(),
-);
+/**
+ * Runs again when what the open tab needs changes. While editing, it waits until the changes
+ * stop for a moment, so dragging a few fields does not send a search after each one.
+ */
+let pending: ReturnType<typeof setTimeout> | undefined;
+function scheduleRun() {
+  if (pending) clearTimeout(pending);
+  if (!editing.value) {
+    void runDatasets();
+    return;
+  }
+  pending = setTimeout(() => {
+    pending = undefined;
+    void runDatasets();
+  }, 600);
+}
+
+// ---- Refresh: asks the platform again, at most once a minute ----------------------------------
+const lastRefresh = ref(0);
+const nowTick = ref(Date.now());
+const ticker = setInterval(() => (nowTick.value = Date.now()), 1000);
+onBeforeUnmount(() => {
+  clearInterval(ticker);
+  if (pending) clearTimeout(pending);
+});
+const refreshWait = computed(() => Math.max(0, Math.ceil((lastRefresh.value + MIN_REFRESH_MS - nowTick.value) / 1000)));
+function refresh() {
+  if (refreshWait.value > 0) return;
+  lastRefresh.value = Date.now();
+  nowTick.value = lastRefresh.value;
+  props.gateway.clear?.();
+  void runDatasets(true);
+}
 
 // ---- open, save, import, export ----------------------------------------------------------
 const saved = savedBoards;
@@ -272,6 +345,10 @@ async function importFile(event: Event) {
 
 // ---- tabs -----------------------------------------------------------------------------------
 const tab = computed(() => draft.value?.tabs.find((t) => t.id === activeTab.value) ?? draft.value?.tabs[0]);
+watch(
+  () => [activeTab.value, ...neededVisuals.value.map((v) => `${sourceOf(v).key}|${planKeyOf(sourceOf(v).key)}`)].join('\n'),
+  scheduleRun,
+);
 function addTab() {
   const b = draft.value;
   if (!b) return;
@@ -373,7 +450,7 @@ watch(
         const def = datasetById(id);
         if (!def) return;
         try {
-          const result = await runDataset(props.gateway, props.schema, def, { today: props.today, allAttributes: true });
+          const result = await runDataset(props.gateway, props.schema, def, { today: props.today });
           runs.value = new Map(runs.value).set(id, { result });
         } catch {
           /* shown when the visual is added */
@@ -839,10 +916,11 @@ function openRow(row: Row) {
             type="button"
             class="secondary"
             data-testid="refresh"
-            :disabled="running"
-            @click="runDatasets(true)"
+            :disabled="running || refreshWait > 0"
+            :title="refreshWait > 0 ? `Refreshed less than a minute ago: again in ${refreshWait} s` : 'Ask the platform again (results are otherwise kept for a few minutes)'"
+            @click="refresh()"
           >
-            {{ running ? 'Loading…' : 'Refresh' }}
+            {{ running ? 'Loading…' : refreshWait > 0 ? `Refresh (${refreshWait} s)` : 'Refresh' }}
           </button>
         </div>
       </header>

@@ -32,7 +32,7 @@ describe('report editor: every field only reads', async () => {
       };
       const c = compileReport(v, schema, () => undefined);
       expect(c.problems).toEqual([]);
-      await runDataset(gateway, schema, c.dataset as DatasetDef, { today: TODAY, allAttributes: true, maxRows: 40 });
+      await runDataset(gateway, schema, c.dataset as DatasetDef, { today: TODAY, maxRows: 40 });
     }
     const log = gateway.log.all();
     expect(log.filter((e) => e.outcome !== 'ok')).toEqual([]);

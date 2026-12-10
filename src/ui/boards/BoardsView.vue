@@ -22,12 +22,14 @@ import {
   newVisual,
   nextId,
   OTHER_KEY,
+  questionsFor,
   ROW_ID,
   ROW_TYPE,
   reportHint,
   rowTable,
   runDataset,
   valuesOf,
+  visualFromQuestion,
   type ActiveFilter,
   type BoardDef,
   type CompiledReport,
@@ -35,6 +37,7 @@ import {
   type DatasetResult,
   type DrillPoint,
   type FieldInfo,
+  type Question,
   type Row,
   type VisualData,
   type VisualDef,
@@ -49,14 +52,11 @@ import type { OptionContext } from './chart-option';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
 import ReportPane from '../report/ReportPane.vue';
-import { demoBoard } from '../demo-board';
 
 const props = defineProps<{
   gateway: ReadOnlyGateway;
   schema: SchemaResponse;
   today: string;
-  /** Offer the demo report (offline mode: it uses the synthetic schema's fields). */
-  demo?: boolean;
   /** Single-visual mode: show only this pinned visual. */
   single?: { board: string; visual: string } | null;
 }>();
@@ -198,11 +198,6 @@ function open(b: BoardDef, edit = false) {
   selectedId.value = null;
   void runDatasets();
 }
-/** Opens the ready-made demo report (not saved until you click Save). */
-function openDemo() {
-  open(demoBoard(props.schema));
-  notice.value = 'Demo report opened. It is built only from fields (click Edit, then Build on a visual to see how). Save it to keep it.';
-}
 /** Opens a team report, read-only. */
 function openTeam(entry: LibraryEntry, b: BoardDef) {
   open(b);
@@ -287,8 +282,31 @@ function removeTab(id: string) {
 }
 
 // ---- visuals --------------------------------------------------------------------------------
-/** A new report visual on the same object type as the last one on this tab, ready to build. */
+/** "Add visual" first asks what the user wants to know; building one yourself is one of the choices. */
+const asking = ref(false);
+const questions = computed(() => questionsFor(props.schema));
+const questionGroups = computed(() =>
+  props.schema.concepts
+    .map((c) => ({ label: c.displayName, items: questions.value.filter((q) => q.report.concept === c.name) }))
+    .filter((g) => g.items.length > 0),
+);
 function addVisual() {
+  asking.value = true;
+  selectedId.value = null;
+  editor.value = null;
+}
+/** A finished visual that answers the question. It can still be changed with "Build". */
+function addQuestion(q: Question) {
+  const b = draft.value;
+  const t = tab.value;
+  if (!b || !t) return;
+  const c = compileReport(visualFromQuestion(q, nextId('v', allVisualIds(b as BoardDef))), props.schema, datasetById);
+  t.visuals.push(clone(c.visual));
+  asking.value = false;
+}
+/** A new report visual on the same object type as the last one on this tab, ready to build. */
+function addBlankVisual() {
+  asking.value = false;
   const b = draft.value;
   const t = tab.value;
   if (!b || !t) return;
@@ -585,15 +603,6 @@ function openRow(row: Row) {
         >
           Import…
         </button>
-        <button
-          v-if="demo"
-          type="button"
-          class="secondary"
-          data-testid="load-demo"
-          @click="openDemo"
-        >
-          Demo report
-        </button>
         <input
           ref="fileInput"
           type="file"
@@ -749,7 +758,7 @@ function openRow(row: Row) {
       v-if="!draft && !single"
       class="hint"
     >
-      Open a report, or create one: add a visual, then drag fields onto it, as in Power BI.
+      Open a report on the left, or click <b>New board</b>, then <b>Add visual</b> and pick a question, e.g. "Which Issues are overdue?".
     </section>
 
     <section
@@ -1027,6 +1036,57 @@ function openRow(row: Row) {
         </button>
       </div>
 
+      <section
+        v-if="editing && asking"
+        class="panel questions"
+        aria-label="What do you want to see?"
+        data-testid="questions"
+      >
+        <header class="row">
+          <h3>What do you want to see?</h3>
+          <button
+            type="button"
+            class="link end-link"
+            data-testid="questions-cancel"
+            @click="asking = false"
+          >
+            Cancel
+          </button>
+        </header>
+        <p class="small muted">
+          Pick a question: the visual appears ready-made. You can change it afterwards with <b>Build</b>.
+        </p>
+        <div
+          v-for="g in questionGroups"
+          :key="g.label"
+          class="question-group"
+        >
+          <h4>{{ g.label }}</h4>
+          <div class="question-list">
+            <button
+              v-for="q in g.items"
+              :key="q.id"
+              type="button"
+              class="question"
+              :data-testid="`question-${q.id}`"
+              @click="addQuestion(q)"
+            >
+              <b>{{ q.text }}</b>
+              <span class="small muted">{{ q.answer }}</span>
+            </button>
+          </div>
+        </div>
+        <button
+          type="button"
+          class="question blank"
+          data-testid="question-blank"
+          @click="addBlankVisual"
+        >
+          <b>Something else: build it myself</b>
+          <span class="small muted">An empty visual; pick the fields yourself</span>
+        </button>
+      </section>
+
       <VisualEditor
         v-if="editor"
         v-model:visual="editor.model"
@@ -1073,7 +1133,7 @@ function openRow(row: Row) {
             v-if="tab.visuals.length === 0"
             class="hint wide"
           >
-            {{ editing ? 'This tab is empty. Use “Add visual”.' : 'This tab is empty. Click Edit to add visuals.' }}
+            {{ editing ? 'This tab is empty. Click “Add visual” and pick a question.' : 'This tab is empty. Click Edit to add visuals.' }}
           </p>
         </div>
         <ReportPane

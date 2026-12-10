@@ -4,5 +4,6 @@
   "liveTransportEnabled": false,
   "pageSize": 100,
   "maxRowsPerRefresh": 5000,
-  "maxExpandDepth": 2
+  "maxExpandDepth": 2,
+  "readConcurrency": 6
 }

@@ -27,7 +27,7 @@ import {
 
 const TODAY = '2026-12-01';
 const gateway = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
-const schema = await loadSchema(gateway);
+const schema = await loadSchema();
 const none = () => undefined;
 
 const visual = (kind: VisualDef['kind'], report: Partial<ReportSpec>, extra: Partial<VisualDef> = {}): VisualDef => ({

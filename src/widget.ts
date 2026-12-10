@@ -30,7 +30,11 @@ async function start(widget: DashboardWidget) {
     return;
   }
   try {
-    mount(await createLiveGateway({ amdRequire: host.require }), 'live');
+    // Read-only: the user picks the security context in the widget preferences (VERIFY the
+    // preference definition when the widget is registered as an Additional App).
+    const ctx = widget.getValue('securityContext');
+    const securityContext = typeof ctx === 'string' && ctx.trim() ? ctx : undefined;
+    mount(await createLiveGateway({ amdRequire: host.require, ...(securityContext ? { securityContext } : {}) }), 'live');
   } catch (err) {
     mount(offline(), 'offline', `Could not connect to the platform (${err instanceof Error ? err.message : String(err)}). Showing synthetic data.`);
   }

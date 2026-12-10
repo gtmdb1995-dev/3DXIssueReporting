@@ -6,14 +6,37 @@ import { EndpointConfigError, endpointConfig, parseEndpointConfig } from '../../
 const withEndpoint = (ep: unknown) => ({ schemaVersion: 1, endpoints: { x: ep } });
 
 describe('config/endpoints.json', () => {
-  it('parses and keeps paths as TODO_VERIFY placeholders (CLAUDE.md rule 6)', () => {
-    expect(Object.keys(endpointConfig.endpoints).sort()).toEqual(['expand', 'object', 'search', 'typeInfo']);
+  it('parses and keeps paths unverified behind the TODO_VERIFY prefix (CLAUDE.md rule 6)', () => {
+    expect(Object.keys(endpointConfig.endpoints).sort()).toEqual([
+      'changeActionRead',
+      'changeActionSearch',
+      'contextRead',
+      'contextSearch',
+      'engItemRead',
+      'engItemSearch',
+      'issueRead',
+      'issueSearch',
+    ]);
     for (const ep of Object.values(raw.endpoints)) expect(ep.path.startsWith('TODO_VERIFY/')).toBe(true);
   });
 
-  it('only search is a POST, and it is flagged readOnly', () => {
-    const posts = Object.entries(endpointConfig.endpoints).filter(([, e]) => e.method === 'POST');
-    expect(posts).toEqual([['search', expect.objectContaining({ readOnly: true })]]);
+  it('holds the documented R2026x 3DSpace paths behind the prefix', () => {
+    const path = (k: keyof typeof raw.endpoints) => raw.endpoints[k].path.replace('TODO_VERIFY/', '');
+    expect(path('issueSearch')).toBe('resources/v1/modeler/dsiss/issue/search');
+    expect(path('issueRead')).toBe('resources/v1/modeler/dsiss/issue/{id}');
+    expect(path('changeActionSearch')).toBe('resources/v1/modeler/dslc/changeaction/search');
+    expect(path('changeActionRead')).toBe('resources/v1/modeler/dslc/changeaction/{id}');
+    expect(path('engItemSearch')).toBe('resources/v1/modeler/dseng/dseng:EngItem/search');
+    expect(path('engItemRead')).toBe('resources/v1/modeler/dseng/dseng:EngItem/{id}');
+  });
+
+  it('every endpoint is a GET on 3DSpace: the widget needs no POST', () => {
+    for (const ep of Object.values(endpointConfig.endpoints)) expect(ep).toMatchObject({ method: 'GET', service: '3dspace' });
+  });
+
+  it('refuses a ":" in the first path segment (it would read as a URL scheme)', () => {
+    expect(() => parseEndpointConfig(withEndpoint({ service: '3dspace', method: 'GET', path: 'dseng:EngItem/{id}' }))).toThrow(/first path segment/);
+    expect(() => parseEndpointConfig(withEndpoint({ service: '3dspace', method: 'GET', path: 'a/dseng:EngItem/{id}' }))).not.toThrow();
   });
 
   it.each(['PUT', 'PATCH', 'DELETE', 'HEAD', 'get'])('refuses an endpoint with method %s', (method) => {
@@ -48,6 +71,6 @@ describe('config/endpoints.json', () => {
 
   it('returns a frozen config', () => {
     expect(Object.isFrozen(endpointConfig.endpoints)).toBe(true);
-    expect(Object.isFrozen(endpointConfig.endpoints.search)).toBe(true);
+    expect(Object.isFrozen(endpointConfig.endpoints.issueSearch)).toBe(true);
   });
 });

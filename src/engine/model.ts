@@ -30,12 +30,44 @@ export interface ModelGroup {
   readonly label: string;
   /** How it is reached, e.g. "Issue → Resolved By". Empty for the root. */
   readonly via: string;
+  /**
+   * The same in plain words, for people who do not know the data model, e.g. "Change Action that
+   * resolves the Issue". The root's own label for the root.
+   */
+  readonly friendly: string;
   readonly concept: string;
   readonly path: readonly RelationStep[];
   readonly fields: readonly ModelField[];
 }
 
 const conceptLabel = (schema: SchemaResponse, name: string) => schema.concepts.find((c) => c.name === name)?.displayName ?? name;
+
+/**
+ * How to say one relationship step in plain words. `{from}` is the object the step starts at.
+ * "out" follows the relationship as it is defined (Issue → its Change Action), "in" goes back.
+ * Relationships missing here fall back to their technical name.
+ */
+const PHRASES: Readonly<Record<string, { out: string; in: string }>> = {
+  reportedAgainst: { out: 'the {from} is reported against', in: 'reported against the {from}' },
+  resolvedBy: { out: 'that resolves the {from}', in: 'resolved by the {from}' },
+  affectedItem: { out: 'changed by the {from}', in: 'that changes the {from}' },
+  realizedItem: { out: 'realized by the {from} (new revision)', in: 'that realized the {from}' },
+};
+
+/** e.g. "Item changed by the Change Action that resolves the Issue". */
+export function friendlyPath(schema: SchemaResponse, root: string, path: readonly RelationStep[]): string {
+  let from = root;
+  let text = conceptLabel(schema, root);
+  for (const step of path) {
+    const r = relationshipsOf(schema, from).find((x) => x.relationship.name === step.relationship && x.direction === step.direction);
+    if (!r) return path.map((x) => x.relationship).join(' → ');
+    const phrase = PHRASES[step.relationship]?.[step.direction] ?? `(${r.relationship.displayName} of the {from})`;
+    // Each step describes the one before it: "Item" + "changed by the" + "Change Action that resolves the Issue".
+    text = `${conceptLabel(schema, r.target)} ${phrase.replace('{from}', text)}`;
+    from = r.target;
+  }
+  return text;
+}
 
 /** The field id of an attribute reached by a path: "resolvedBy_state", "affectedItemOf_resolvedByOf_name". */
 export function modelFieldId(path: readonly RelationStep[], attribute: string): string {
@@ -74,6 +106,7 @@ export function modelGroups(schema: SchemaResponse, base: DatasetDef): ModelGrou
     key: '',
     label: base.related.length || base.calculated.length ? base.name : rootLabel,
     via: '',
+    friendly: base.related.length || base.calculated.length ? base.name : rootLabel,
     concept: base.concept,
     path: [],
     fields: own.map((f) => ({
@@ -95,6 +128,7 @@ export function modelGroups(schema: SchemaResponse, base: DatasetDef): ModelGrou
       key: pathKey(path),
       label: concept.displayName,
       via,
+      friendly: friendlyPath(schema, base.concept, path),
       concept: target,
       path,
       fields: concept.attributes.map((a) => ({

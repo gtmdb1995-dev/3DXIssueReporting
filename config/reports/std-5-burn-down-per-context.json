@@ -1,0 +1,512 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "active",
+  "owner": "Standard report",
+  "description": "How much is still open per context (DSKSystem, Design Space Reference, Manufacturing Space Reference), week by week. Filter on state and person to see what you still have to do.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "stdBurndown",
+      "name": "Burn down per context",
+      "filters": [
+        {
+          "field": "state",
+          "label": "Maturity State",
+          "values": []
+        },
+        {
+          "field": "owner",
+          "label": "Owner (Issues)",
+          "values": []
+        },
+        {
+          "field": "responsible",
+          "label": "Responsible (Change Actions)",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "all",
+          "name": "All contexts",
+          "visuals": [
+            {
+              "id": "issuesPerType",
+              "title": "Open Issues per context type",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [],
+                "columns": [],
+                "legend": {
+                  "field": "issueContext_contextType"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "closedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "casPerType",
+              "title": "Open Change Actions per context type",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [],
+                "columns": [],
+                "legend": {
+                  "field": "changeContext_contextType"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "completedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "issuesNow",
+              "title": "Open Issues now: context × state",
+              "kind": "pivot",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "issueContext_name"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "state"
+                }
+              }
+            },
+            {
+              "id": "casNow",
+              "title": "Open Change Actions now: context × state",
+              "kind": "pivot",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "changeContext_name"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "state"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "dsk",
+          "name": "DSKSystem",
+          "visuals": [
+            {
+              "id": "dskIssues",
+              "title": "Open Issues per DSKSystem",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "issueContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "DSKSystem"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "issueContext_name"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "closedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "dskCas",
+              "title": "Open Change Actions per DSKSystem",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "changeContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "DSKSystem"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "changeContext_name"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "completedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "dskList",
+              "title": "Open Issues in a DSKSystem",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "issueContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "DSKSystem"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "issueContext_name",
+                  "name",
+                  "title",
+                  "state",
+                  "owner",
+                  "dueDate"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        },
+        {
+          "id": "dsr",
+          "name": "Design Space Reference",
+          "visuals": [
+            {
+              "id": "dsrIssues",
+              "title": "Open Issues per Design Space Reference",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "issueContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "Design Space Reference"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "issueContext_name"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "closedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "dsrCas",
+              "title": "Open Change Actions per Design Space Reference",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "changeContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "Design Space Reference"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "changeContext_name"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "completedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "dsrList",
+              "title": "Open Issues in a Design Space Reference",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "issueContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "Design Space Reference"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "issueContext_name",
+                  "name",
+                  "title",
+                  "state",
+                  "owner",
+                  "dueDate"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        },
+        {
+          "id": "msr",
+          "name": "Manufacturing Space Reference",
+          "visuals": [
+            {
+              "id": "msrIssues",
+              "title": "Open Issues per Manufacturing Space Reference",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "issueContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "Manufacturing Space Reference"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "issueContext_name"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "closedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "msrCas",
+              "title": "Open Change Actions per Manufacturing Space Reference",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "changeContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "Manufacturing Space Reference"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "changeContext_name"
+                }
+              },
+              "burndown": {
+                "start": "created",
+                "end": "completedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "msrList",
+              "title": "Open Issues in a Manufacturing Space Reference",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "issueContext_contextType",
+                    "op": "in",
+                    "values": [
+                      "Manufacturing Space Reference"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "issueContext_name",
+                  "name",
+                  "title",
+                  "state",
+                  "owner",
+                  "dueDate"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": []
+}

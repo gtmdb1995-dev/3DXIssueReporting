@@ -9,6 +9,10 @@ describe('App', () => {
     expect(wrapper.get('[data-testid="title"]').text()).toBe('Insight Widget');
     await flushPromises();
     expect(wrapper.get('[data-testid="new-board"]').text()).toBe('New board');
+    // Everyday users see only their reports; the rest is behind "Show technical details".
+    expect(wrapper.find('[data-testid="tab-datasets"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="inspector"]').exists()).toBe(false);
+    await wrapper.get('[data-testid="show-technical"]').setValue(true);
     await wrapper.get('[data-testid="tab-datasets"]').trigger('click');
     expect(wrapper.get('[data-testid="ds-concept"]').text()).toContain('Change Action');
     await wrapper.get('[data-testid="tab-explore"]').trigger('click');
@@ -16,7 +20,7 @@ describe('App', () => {
     await wrapper.get('form').trigger('submit');
     await flushPromises();
     expect(Number(wrapper.get('[data-testid="total"]').text())).toBe(300);
-    // schema GET + 3 search pages of 100
-    expect(wrapper.findAll('[data-testid="call"]')).toHaveLength(4);
+    // 4 search pages of 100 (the 4th is empty: the search returns no total) + one read per Issue.
+    expect(wrapper.findAll('[data-testid="call"]')).toHaveLength(4 + 300);
   });
 });

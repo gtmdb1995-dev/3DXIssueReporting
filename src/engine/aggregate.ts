@@ -52,6 +52,45 @@ export function bucketOf(value: AttributeValue, bucket: Bucket | undefined): str
   }
 }
 
+const DAY_MS = 86_400_000;
+const isoDay = (iso: string) => Math.floor(Date.parse(`${iso}T00:00:00Z`) / DAY_MS);
+const dayIso = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
+
+/** The last day (YYYY-MM-DD) of a bucket key made by bucketOf, e.g. "2026-W05" → its Sunday. */
+export function bucketEnd(key: string, bucket: Bucket): string {
+  switch (bucket) {
+    case 'day':
+      return key;
+    case 'month': {
+      const [y, m] = [Number(key.slice(0, 4)), Number(key.slice(5, 7))];
+      return dayIso(Math.floor(Date.UTC(y, m, 1) / DAY_MS) - 1);
+    }
+    case 'quarter': {
+      const [y, q] = [Number(key.slice(0, 4)), Number(key.slice(6))];
+      return dayIso(Math.floor(Date.UTC(y, q * 3, 1) / DAY_MS) - 1);
+    }
+    case 'year':
+      return `${key}-12-31`;
+    case 'week': {
+      // ISO week: week 1 holds January 4th; weeks run Monday to Sunday.
+      const [y, w] = [Number(key.slice(0, 4)), Number(key.slice(6))];
+      const jan4 = Math.floor(Date.UTC(y, 0, 4) / DAY_MS);
+      const monday1 = jan4 - ((new Date(jan4 * DAY_MS).getUTCDay() + 6) % 7);
+      return dayIso(monday1 + (w - 1) * 7 + 6);
+    }
+  }
+}
+
+/** Every bucket key from one day to another (both YYYY-MM-DD), in order, gaps included. */
+export function timeline(from: string, to: string, bucket: Bucket): string[] {
+  const keys: string[] = [];
+  for (let d = isoDay(from), end = isoDay(to); d <= end; d++) {
+    const key = bucketOf(dayIso(d), bucket);
+    if (keys.at(-1) !== key) keys.push(key);
+  }
+  return keys;
+}
+
 type Acc = { n: number; sum: number; min: AttributeValue; max: AttributeValue; distinct: Set<string>; seen: Set<string> };
 const newAcc = (): Acc => ({ n: 0, sum: 0, min: null, max: null, distinct: new Set(), seen: new Set() });
 

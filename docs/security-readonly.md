@@ -53,8 +53,8 @@ Runtime code bundled into the build (see `../THIRD_PARTY.md`): Vue 3.5 (MIT), EC
 
 ## 6. Open items (verify in the platform spike)
 
-1. The four endpoint paths and two service URLs (`TODO_VERIFY` in `config/endpoints.json` and `config/platform.json`). Until then the live connection cannot start (C8).
-2. That the search endpoint used with `POST` is read-only on our release.
+1. The six endpoint paths (documented R2026x paths behind a `TODO_VERIFY/` prefix in `config/endpoints.json`) and the 3DSpace URL (`config/platform.json`). Until then the live connection cannot start (C8).
+2. The security context: the live connection also needs the user's `SecurityContext` (widget preference `securityContext`); it is sent as a header on every `GET`. No call uses `POST`.
 3. WAFData `authenticatedRequest` option names and behaviour (does it add headers of its own?), and the response shapes.
 4. The UWA `widget` object, `getValue`/`setValue`, and the platform's own preference size limit.
 5. The final `Content-Security-Policy` header for `widget.html` in our 3DDashboard.

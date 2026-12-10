@@ -4,13 +4,20 @@ import type { SchemaResponse } from '../../api/types';
 import {
   autoTitle,
   BUCKETS,
+  BURNDOWN_BUCKETS,
   compileReport,
+  defaultBurndown,
   defaultSize,
   defaultValueFor,
   EMPTY_KEY,
   emptyReport,
   FILTER_OP_LABELS,
   filterOpsFor,
+  isQuickFilterOn,
+  quickFiltersFor,
+  reportHint,
+  toggleQuickFilter,
+  WELL_NAMES,
   MAX_HIGHLIGHTS,
   MAX_TOP,
   TOP_KINDS,
@@ -31,6 +38,7 @@ import {
   type Level,
   type MeasureOp,
   type ModelField,
+  type QuickFilter,
   type ReportFilterOp,
   type VisualDef,
   type VisualKind,
@@ -54,16 +62,20 @@ interface Well {
   id: WellId;
   label: string;
   max: number;
+  /** One line under the box: what it is for, in plain words. */
+  hint: string;
 }
 
-const KINDS: { kind: VisualKind; label: string }[] = [
-  { kind: 'kpi', label: 'KPI' },
-  { kind: 'bar', label: 'Bar' },
-  { kind: 'stackedBar', label: 'Stacked' },
-  { kind: 'line', label: 'Line' },
-  { kind: 'donut', label: 'Donut' },
-  { kind: 'table', label: 'Table' },
-  { kind: 'pivot', label: 'Matrix' },
+/** The visual types in plain words; the tooltip says when to use one. */
+const KINDS: { kind: VisualKind; label: string; hint: string }[] = [
+  { kind: 'kpi', label: 'Number', hint: 'One number, e.g. how many Issues are open' },
+  { kind: 'bar', label: 'Bars', hint: 'Compare groups, e.g. Issues per state' },
+  { kind: 'stackedBar', label: 'Stacked bars', hint: 'Groups split in parts, e.g. per owner, by state' },
+  { kind: 'line', label: 'Line', hint: 'How a number changes over time' },
+  { kind: 'donut', label: 'Donut', hint: 'Shares of a whole, e.g. by priority' },
+  { kind: 'table', label: 'List', hint: 'The objects themselves, one per row' },
+  { kind: 'pivot', label: 'Cross table', hint: 'Counts in rows and columns, with totals' },
+  { kind: 'burndown', label: 'Burn down', hint: 'How many are still open, period by period, up to today' },
 ];
 const SIZES: Record<VisualSize, string> = { s: 'Quarter width', m: 'Third width', l: 'Half width', xl: 'Full width' };
 
@@ -71,21 +83,34 @@ const FIELD_TYPE = 'text/x-insight-field';
 const byId = (id: string) => props.datasets.find((d) => d.id === id);
 
 function wellsFor(kind: VisualKind): Well[] {
-  const filters: Well = { id: 'filters', label: 'Filters on this visual', max: MAX_REPORT_FILTERS };
+  const filters: Well = { id: 'filters', label: WELL_NAMES.filters, max: MAX_REPORT_FILTERS, hint: 'Optional: which objects to count or list' };
+  const show = (max: number): Well => ({ id: 'values', label: WELL_NAMES.values, max, hint: '"Count" counts the objects; a number field is added up' });
   switch (kind) {
     case 'kpi':
-      return [{ id: 'values', label: 'Value', max: 1 }, filters];
+      return [show(1), filters];
     case 'donut':
-      return [{ id: 'axis', label: 'Slices', max: 1 }, { id: 'values', label: 'Value', max: 1 }, filters];
+      return [{ id: 'axis', label: WELL_NAMES.slices, max: 1, hint: 'What the slices are, e.g. Priority' }, show(1), filters];
     case 'table':
-      return [{ id: 'columns', label: 'Columns', max: 30 }, filters];
+      return [{ id: 'columns', label: WELL_NAMES.columns, max: 30, hint: 'The columns of the list, in this order' }, filters];
+    case 'burndown':
+      return [{ id: 'legend', label: WELL_NAMES.linePer, max: 1, hint: 'Optional: one line per value, e.g. Context › Name' }, filters];
     case 'pivot':
-      return [{ id: 'axis', label: 'Rows', max: 3 }, { id: 'legend', label: 'Columns', max: 1 }, { id: 'values', label: 'Values', max: 10 }, filters];
+      return [
+        { id: 'axis', label: WELL_NAMES.rows, max: 3, hint: 'One row per value, e.g. Owner' },
+        { id: 'legend', label: WELL_NAMES.pivotColumns, max: 1, hint: 'One column per value, e.g. Maturity State' },
+        show(10),
+        filters,
+      ];
     default:
       return [
-        { id: 'axis', label: 'X-axis', max: 1 },
-        { id: 'values', label: 'Values', max: 10 },
-        { id: 'legend', label: kind === 'stackedBar' ? 'Stack by' : kind === 'line' ? 'One line per' : 'Legend (split by)', max: 1 },
+        { id: 'axis', label: WELL_NAMES.axis, max: 1, hint: kind === 'line' ? 'Usually a date, e.g. Created (per month)' : 'One bar per value, e.g. Maturity State or Owner' },
+        show(10),
+        {
+          id: 'legend',
+          label: kind === 'stackedBar' ? WELL_NAMES.stackBy : kind === 'line' ? WELL_NAMES.linePer : WELL_NAMES.legend,
+          max: 1,
+          hint: 'Optional: split each one by another field, e.g. Priority',
+        },
         filters,
       ];
   }
@@ -103,6 +128,17 @@ const used = computed(() => new Set(reportFields(spec.value)));
 const active = ref<WellId | null>(null);
 const search = ref('');
 const label = (id: string) => fields.value.get(id)?.fullLabel ?? id;
+/** The next thing to do while the visual is unfinished, in plain words. */
+const nextStep = computed(() => reportHint(clone(v.value) as VisualDef));
+
+// ---- one-click filters ("Only open", …) --------------------------------------------------------
+const chips = computed(() => quickFiltersFor(fields.value));
+const chipOn = (q: QuickFilter) => isQuickFilterOn(spec.value, q);
+function toggleChip(q: QuickFilter) {
+  const s = r();
+  s.filters = clone(toggleQuickFilter(spec.value, q, chips.value));
+  sync();
+}
 
 // ---- keep the visual in step with its wells ---------------------------------------------------
 let lastAuto = autoTitle(clone(v.value) as VisualDef, props.schema, byId);
@@ -151,6 +187,23 @@ function setKind(kind: VisualKind) {
   if (kind === v.value.kind) return;
   v.value.size = defaultSize(kind);
   v.value.kind = kind;
+  if (kind === 'burndown') {
+    const b = defaultBurndown(fields.value);
+    if (b) v.value.burndown = b;
+    const s = r();
+    s.axis = [];
+    s.values = [];
+    s.columns = [];
+    delete v.value.top;
+    delete v.value.target;
+    delete v.value.highlights;
+    delete v.value.drillTo;
+    delete v.value.sort;
+    delete v.value.limit;
+    sync();
+    return;
+  }
+  delete v.value.burndown;
   // Format settings that the new type cannot use.
   if (!TOP_KINDS.includes(kind)) delete v.value.top;
   if (kind !== 'kpi') delete v.value.target;
@@ -247,7 +300,8 @@ function setFilterOp(index: number, op: string) {
   f.op = op as ReportFilterOp;
   if (op === 'in' || op === 'notIn') f.values ??= [];
   else delete f.values;
-  if (!['before', 'after', 'gt', 'lt'].includes(op)) delete f.value;
+  if (!['before', 'after', 'gt', 'lt', 'lastDays'].includes(op)) delete f.value;
+  if (op === 'lastDays') f.value ??= '30';
   sync();
 }
 function toggleFilterValue(index: number, value: string, on: boolean) {
@@ -259,6 +313,19 @@ function toggleFilterValue(index: number, value: string, on: boolean) {
 }
 // ---- format: Top N, drill-through, KPI target, table highlights --------------------------------
 const canTop = computed(() => TOP_KINDS.includes(v.value.kind));
+
+// ---- burn down: when work starts and when it is done -------------------------------------------
+const dateFields = computed(() => [...fields.value.values()].filter((f) => f.path.length === 0 && f.dataType === 'date'));
+function setBurndown(key: 'start' | 'end' | 'bucket' | 'from', value: string) {
+  const b = { ...(v.value.burndown ?? defaultBurndown(fields.value) ?? { start: '', end: '' }) };
+  if (key === 'bucket') b.bucket = value as Bucket;
+  else if (key === 'from') {
+    if (value) b.from = value;
+    else delete b.from;
+  } else b[key] = value;
+  v.value.burndown = b;
+  sync();
+}
 function setTop(text: string) {
   const n = Math.round(Number(text));
   if (!text.trim() || !Number.isFinite(n) || n < 1) delete v.value.top;
@@ -331,15 +398,22 @@ const rootOptions = computed(() => [
   ...props.schema.concepts.map((c) => ({ value: `c:${c.name}`, label: c.displayName })),
   ...props.datasets.map((d) => ({ value: `d:${d.id}`, label: `Dataset: ${d.name}` })),
 ]);
-const shownGroups = computed(() => {
+/** Fields of objects two relationships away are rarely needed: shown on request, or when searching. */
+const showFar = ref(false);
+const searching = computed(() => search.value.trim() !== '');
+const matchingGroups = computed(() => {
   // Every word must appear somewhere: "change action name" finds "Change Action › Name".
   const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
   const hit = (text: string) => words.every((w) => text.toLowerCase().includes(w));
   return compiled.value.groups
-    .map((g) => ({ ...g, fields: words.length ? g.fields.filter((f) => hit(`${f.fullLabel} ${g.via}`)) : g.fields }))
+    .map((g) => ({ ...g, fields: words.length ? g.fields.filter((f) => hit(`${f.fullLabel} ${g.via} ${g.friendly}`)) : g.fields }))
     .filter((g) => g.fields.length > 0);
 });
-const typeIcon = (f: ModelField) => (f.dataType === 'number' ? '#' : f.dataType === 'date' ? 'D' : f.source === 'calculated' ? 'fx' : 'Aa');
+const farCount = computed(() => matchingGroups.value.filter((g) => g.path.length > 1).length);
+const shownGroups = computed(() => matchingGroups.value.filter((g) => g.path.length <= 1 || showFar.value || searching.value));
+const TYPE_NAMES = { number: 'Number', date: 'Date', calculated: 'Calculated', text: 'Text' } as const;
+const typeOf = (f: ModelField): keyof typeof TYPE_NAMES => (f.dataType === 'number' ? 'number' : f.dataType === 'date' ? 'date' : f.source === 'calculated' ? 'calculated' : 'text');
+const TYPE_ICONS = { number: '123', date: 'date', calculated: 'fx', text: 'abc' } as const;
 const tableColumns = computed(() => spec.value.columns.filter((c) => fields.value.has(c)));
 </script>
 
@@ -378,12 +452,81 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
           :key="k.kind"
           type="button"
           :aria-pressed="v.kind === k.kind"
+          :title="k.hint"
           :data-testid="`kind-${k.kind}`"
           @click="setKind(k.kind)"
         >
           {{ k.label }}
         </button>
       </div>
+      <p
+        v-if="nextStep"
+        class="next-step"
+        role="status"
+        data-testid="next-step"
+      >
+        {{ nextStep }}
+      </p>
+
+      <section
+        v-if="v.kind === 'burndown'"
+        class="well"
+        data-testid="burndown"
+      >
+        <div class="well-head">
+          Time line
+        </div>
+        <p class="well-hint">
+          An object counts as open from its start date until its done date.
+        </p>
+        <label class="pane-label">Work starts on
+          <select
+            :value="v.burndown?.start ?? ''"
+            data-testid="burndown-start"
+            @change="setBurndown('start', ($event.target as HTMLSelectElement).value)"
+          >
+            <option
+              v-for="f in dateFields"
+              :key="f.id"
+              :value="f.id"
+            >{{ f.label }}</option>
+          </select>
+        </label>
+        <label class="pane-label">Work is done on
+          <select
+            :value="v.burndown?.end ?? ''"
+            data-testid="burndown-end"
+            @change="setBurndown('end', ($event.target as HTMLSelectElement).value)"
+          >
+            <option
+              v-for="f in dateFields"
+              :key="f.id"
+              :value="f.id"
+            >{{ f.label }}</option>
+          </select>
+        </label>
+        <label class="pane-label">Per
+          <select
+            :value="v.burndown?.bucket ?? 'week'"
+            data-testid="burndown-bucket"
+            @change="setBurndown('bucket', ($event.target as HTMLSelectElement).value)"
+          >
+            <option
+              v-for="b in BURNDOWN_BUCKETS"
+              :key="b"
+              :value="b"
+            >{{ b }}</option>
+          </select>
+        </label>
+        <label class="pane-label">From (optional)
+          <input
+            :value="v.burndown?.from ?? ''"
+            type="date"
+            data-testid="burndown-from"
+            @change="setBurndown('from', ($event.target as HTMLInputElement).value)"
+          >
+        </label>
+      </section>
 
       <section
         v-for="w in wells"
@@ -403,6 +546,28 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         >
           {{ w.label }}
         </button>
+        <p class="well-hint">
+          {{ w.hint }}
+        </p>
+        <div
+          v-if="w.id === 'filters' && chips.length"
+          class="chips"
+          role="group"
+          aria-label="One-click filters"
+        >
+          <button
+            v-for="q in chips"
+            :key="q.id"
+            type="button"
+            class="chip"
+            :aria-pressed="chipOn(q)"
+            :title="q.hint"
+            :data-testid="`chip-${q.id}`"
+            @click="toggleChip(q)"
+          >
+            {{ chipOn(q) ? '✓ ' : '' }}{{ q.label }}
+          </button>
+        </div>
 
         <template v-if="w.id === 'axis'">
           <div
@@ -630,6 +795,16 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
               @change="r().filters[i]!.value = ($event.target as HTMLInputElement).value; sync()"
             >
             <input
+              v-else-if="f.op === 'lastDays'"
+              :value="f.value ?? '30'"
+              type="number"
+              min="0"
+              step="1"
+              aria-label="Number of days"
+              :data-testid="`filter-days-${i}`"
+              @change="r().filters[i]!.value = String(Math.max(0, Math.round(Number(($event.target as HTMLInputElement).value) || 0))); sync()"
+            >
+            <input
               v-else-if="f.op === 'gt' || f.op === 'lt'"
               :value="f.value ?? ''"
               type="number"
@@ -643,23 +818,23 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
           v-if="w.id !== 'filters' && (w.id === 'axis' ? spec.axis.length === 0 : w.id === 'legend' ? !spec.legend : w.id === 'values' ? spec.values.length === 0 : spec.columns.length === 0)"
           class="drop-hint"
         >
-          Drag a field here
+          Click a field on the right, or drag it here
         </p>
         <p
           v-else-if="w.id === 'filters' && spec.filters.length === 0"
           class="drop-hint"
         >
-          Drag a field here to filter
+          Use a button above, or drag a field here for your own filter
         </p>
       </section>
 
-      <section
+      <details
         class="well format"
         data-testid="format"
       >
-        <div class="well-head">
-          <strong>Format</strong>
-        </div>
+        <summary class="well-head">
+          More options
+        </summary>
         <label
           v-if="canTop"
           class="pane-label"
@@ -812,7 +987,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
             >tab "{{ t.name }}" (drill-through)</option>
           </select>
         </label>
-      </section>
+      </details>
 
       <label class="pane-label">Size
         <select
@@ -841,7 +1016,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
 
     <div class="pane-col data-col">
       <h2>Data</h2>
-      <label class="pane-label">Count objects of
+      <label class="pane-label">What do you want to report on?
         <select
           :value="rootValue"
           data-testid="report-root"
@@ -862,20 +1037,16 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         data-testid="field-search"
       >
       <p class="small muted">
-        Click a field, or drag it onto a box{{ active ? ` (now: ${wells.find((w) => w.id === active)?.label})` : '' }}.
+        Click a field to use it, or drag it onto a box{{ active ? ` (now goes to: ${wells.find((w) => w.id === active)?.label})` : '' }}.
       </p>
       <details
         v-for="(g, gi) in shownGroups"
         :key="g.key"
         class="fgroup-list"
-        :open="gi === 0 || search.trim() !== ''"
+        :open="gi === 0 || searching"
       >
-        <summary>
-          <b>{{ g.label }}</b>
-          <span
-            v-if="g.via"
-            class="small muted via"
-          >{{ g.via }}</span>
+        <summary :title="g.via || undefined">
+          <b>{{ g.friendly }}</b>
         </summary>
         <button
           v-for="f in g.fields"
@@ -891,10 +1062,20 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         >
           <span
             class="ficon"
+            :title="TYPE_NAMES[typeOf(f)]"
             aria-hidden="true"
-          >{{ typeIcon(f) }}</span>{{ f.label }}
+          >{{ TYPE_ICONS[typeOf(f)] }}</span>{{ f.label }}
         </button>
       </details>
+      <button
+        v-if="farCount && !searching"
+        type="button"
+        class="link"
+        data-testid="show-far-fields"
+        @click="showFar = !showFar"
+      >
+        {{ showFar ? 'Fewer fields' : `More fields (${farCount} groups two steps away)` }}
+      </button>
     </div>
   </aside>
 </template>

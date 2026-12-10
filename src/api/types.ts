@@ -2,9 +2,10 @@
  * Shared API types. Every data access is expressed as an ApiRequest and must pass the
  * ReadOnlyGateway (src/api/gateway) before any transport sees it (PLAN.md §2, §6).
  *
- * Request bodies and response shapes below are PROVISIONAL: they follow the general shape of
- * platform search/REST responses but must be aligned with our release in the platform spike.
- * The offline transport answers in exactly these shapes, so the engine never notices the switch.
+ * The platform response shapes at the bottom follow the R2026x Developer Assistance (3DSpace
+ * Issue, Change Action and Engineering services). They are documented, not yet verified on our
+ * platform. The offline transport answers in exactly these shapes, so the engine never notices
+ * the switch; src/api/platform-mapping.ts turns them into PlatformObject.
  */
 
 /** Methods the widget may ever use. The gateway rejects anything else. */
@@ -128,53 +129,53 @@ export interface OrderBy {
   readonly direction: 'asc' | 'desc';
 }
 
-/** What the user wants to see: one concept, some attributes, optional filter and sort. */
+/**
+ * What the user wants to see: one concept, some attributes, optional filter and sort.
+ * The platform search only takes a search text and paging, so `filter` and `orderBy` are
+ * applied by the engine after the objects are read (src/engine/query.ts).
+ */
 export interface QuerySpec {
   readonly concept: string;
   readonly select: readonly string[];
   readonly filter?: FilterNode;
   readonly orderBy?: OrderBy;
+  /** Passed to the platform as `$searchStr`. Omitted: every object of the concept the user may see. */
+  readonly searchText?: string;
 }
 
 export type Direction = 'out' | 'in';
 
-// ---------------------------------------------------------------------------
-// Request bodies and responses (PROVISIONAL, see top of file)
-
-/** Body of the search POST. */
-export interface SearchBody {
-  readonly type: string;
-  readonly select: readonly string[];
-  readonly where?: FilterNode;
-  readonly orderBy?: OrderBy;
-  readonly top: number;
-  readonly skip: number;
-}
-
+/** One object in the engine's own shape, after mapping from the platform response. */
 export interface PlatformObject {
   readonly id: string;
+  /** Concept name (Issue, ChangeAction, Item), not the platform type name. */
   readonly type: string;
   readonly attributes: Readonly<Record<string, AttributeValue>>;
 }
 
-export interface SearchResponse {
-  readonly total: number;
-  readonly skip: number;
-  readonly top: number;
-  readonly items: readonly PlatformObject[];
+// ---------------------------------------------------------------------------
+// Platform responses (R2026x Developer Assistance; VERIFY on our platform in the spike).
+// Only the parts the widget reads are typed. The offline transport answers in these shapes.
+
+/** A reference to an object, as search results and relationship fields return it. */
+export interface PlatformRef {
+  readonly source: string;
+  readonly type: string;
+  readonly identifier: string;
+  readonly relativePath: string;
 }
 
-export interface ExpandResponse {
-  readonly id: string;
-  readonly relationship: string;
-  readonly direction: Direction;
-  readonly items: readonly PlatformObject[];
+/** An Issue or Change Action as `GET .../issue/{id}` or `.../changeaction/{id}` returns it: flat fields. */
+export type PlatformRecord = Readonly<Record<string, unknown>>;
+
+/** Engineering services wrap objects: `{ totalItems, member: [...] }`. */
+export interface MemberList {
+  readonly totalItems: number;
+  readonly member: readonly PlatformRecord[];
 }
 
-export interface ObjectResponse {
-  readonly item: PlatformObject;
-}
-
+/** Error body of the 3DSpace services. */
 export interface ErrorResponse {
-  readonly error: string;
+  readonly errorCode?: string;
+  readonly errorMessage?: string;
 }

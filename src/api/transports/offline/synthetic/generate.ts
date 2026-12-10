@@ -53,6 +53,53 @@ const DOCS = ['Assembly drawing', 'Weld procedure', 'Test report', 'Installation
 const PROBLEMS = ['Crack found on', 'Dimension out of tolerance on', 'Wrong material for', 'Interference with', 'Corrosion on', 'Missing hole in'];
 const CHANGES = ['Update design of', 'Change material of', 'Reinforce', 'Correct drawing of', 'Re-route', 'Replace'];
 
+/** The contexts (systems, design spaces, manufacturing spaces) work is done in. */
+const CONTEXTS: readonly { name: string; title: string; contextType: string; weight: number }[] = [
+  { name: 'DSK-001', title: 'Propulsion system', contextType: 'DSKSystem', weight: 3 },
+  { name: 'DSK-002', title: 'Power distribution system', contextType: 'DSKSystem', weight: 2 },
+  { name: 'DSK-003', title: 'HVAC system', contextType: 'DSKSystem', weight: 1.5 },
+  { name: 'DSR-001', title: 'Hull design space', contextType: 'Design Space Reference', weight: 2.5 },
+  { name: 'DSR-002', title: 'Superstructure design space', contextType: 'Design Space Reference', weight: 1.5 },
+  { name: 'MSR-001', title: 'Block assembly space', contextType: 'Manufacturing Space Reference', weight: 2 },
+  { name: 'MSR-002', title: 'Outfitting space', contextType: 'Manufacturing Space Reference', weight: 1 },
+];
+
+/**
+ * Adds the contexts, the context of every Change Action and Issue (an Issue resolved by a Change
+ * Action shares its context), and the Issues' Milestone Review. Uses its own random sequence, so
+ * everything generated before it stays exactly as it was.
+ */
+function addContextsAndMilestones(seed: number, today: number, span: number, usedIds: Set<string>, objects: DataObject[], links: Link[]): void {
+  const rng = new Random(seed * 7919 + 17);
+  const newId = (): string => {
+    let id = rng.hexId();
+    while (usedIds.has(id)) id = rng.hexId();
+    usedIds.add(id);
+    return id;
+  };
+  const contexts = CONTEXTS.map((c) => ({ id: newId(), weight: c.weight, object: { name: c.name, title: c.title, contextType: c.contextType } }));
+  for (const c of contexts) objects.push({ id: c.id, concept: 'Context', attributes: c.object });
+  const pickContext = () => rng.weighted(contexts.map((c) => [c.id, c.weight] as const));
+
+  const contextOf = new Map<string, string>();
+  for (const o of objects.filter((x) => x.concept === 'ChangeAction')) {
+    const ctx = pickContext();
+    contextOf.set(o.id, ctx);
+    links.push({ from: o.id, relationship: 'changeContext', to: ctx });
+  }
+  const resolverOf = new Map(links.filter((l) => l.relationship === 'resolvedBy').map((l) => [l.from, l.to]));
+  objects.forEach((o, i) => {
+    if (o.concept !== 'Issue') return;
+    const resolver = resolverOf.get(o.id);
+    const ctx = (resolver && contextOf.get(resolver)) || pickContext();
+    links.push({ from: o.id, relationship: 'issueContext', to: ctx });
+    // Older Issues belong more often to the earlier review (PDR); some have none yet.
+    const age = (today - toDay(String(o.attributes.created))) / span;
+    const milestoneReview = rng.weighted([['PDR', 1 + 4 * age], ['CDR', 4 - 3 * age], ['', 0.8]] as const);
+    objects[i] = { ...o, attributes: { ...o.attributes, milestoneReview: milestoneReview || null } };
+  });
+}
+
 /** Generates the synthetic Issue / Change Action / Item data set. Pure and deterministic. */
 export function generateDataSet(options: GenerateOptions): DataSet {
   const seed = options.seed ?? 1;
@@ -122,13 +169,13 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     const age = today - created;
     const state =
       age > 180
-        ? rng.weighted([['Completed', 8], ['Cancelled', 1], ['In Approval', 0.7], ['In Work', 0.7]] as const)
+        ? rng.weighted([['Complete', 8], ['Approved', 1], ['In Approval', 0.7], ['In Work', 0.7]] as const)
         : age > 45
-          ? rng.weighted([['Completed', 3], ['Cancelled', 0.4], ['In Approval', 2], ['In Work', 3], ['Draft', 0.5]] as const)
-          : rng.weighted([['Draft', 3], ['In Work', 4], ['In Approval', 1], ['Completed', 0.3]] as const);
-    const open = state !== 'Completed' && state !== 'Cancelled';
+          ? rng.weighted([['Complete', 3], ['Approved', 1], ['In Approval', 2], ['In Work', 3], ['Prepare', 0.5]] as const)
+          : rng.weighted([['Prepare', 3], ['In Work', 4], ['In Approval', 1], ['Complete', 0.3]] as const);
+    const open = state !== 'Complete';
     const dueDate = reschedule(created, created + rng.int(20, 90), open, 0.35);
-    const completed = state === 'Completed' ? Math.min(today, created + rng.int(5, 120)) : null;
+    const completed = state === 'Complete' ? Math.min(today, created + rng.int(5, 120)) : null;
 
     // Every 10th CA has no affected items, so "CAs without affected items" always exists.
     const affected =
@@ -155,7 +202,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     for (const item of affected) links.push({ from: id, relationship: 'affectedItem', to: item.id });
 
     // Realized items: the next revision of each affected item, once the CA is far enough.
-    if (state === 'In Approval' || state === 'Completed') {
+    if (state === 'In Approval' || state === 'Approved' || state === 'Complete') {
       for (const item of affected) {
         const realizedId = newId();
         const nextRev = String.fromCharCode(item.revision.charCodeAt(0) + 1);
@@ -169,7 +216,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
             title: item.title,
             revision: nextRev,
             itemType: item.itemType,
-            state: state === 'Completed' ? 'Released' : 'Frozen',
+            state: state === 'Complete' ? 'Released' : 'Frozen',
             mass,
           },
         });
@@ -188,10 +235,10 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     const age = today - created;
     const state =
       age > 120
-        ? rng.weighted([['Closed', 8], ['Review', 0.6], ['Active', 0.8], ['Assigned', 0.3]] as const)
+        ? rng.weighted([['Closed', 8], ['Review', 0.6], ['Active', 0.8], ['Assign', 0.3]] as const)
         : age > 21
-          ? rng.weighted([['Closed', 3], ['Review', 2], ['Active', 3], ['Assigned', 1.5], ['Draft', 0.5]] as const)
-          : rng.weighted([['Draft', 2], ['Assigned', 3], ['Active', 2], ['Review', 0.5], ['Closed', 0.3]] as const);
+          ? rng.weighted([['Closed', 3], ['Review', 2], ['Active', 3], ['Assign', 1.5], ['Create', 0.5]] as const)
+          : rng.weighted([['Create', 2], ['Assign', 3], ['Active', 2], ['Review', 0.5], ['Closed', 0.3]] as const);
     const closed = state === 'Closed' ? Math.min(today, created + rng.int(2, 150)) : null;
 
     // Resolved by a CA created on or after the Issue (within 120 days); only once work has started.
@@ -215,7 +262,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
         name: `ISS-${String(i).padStart(6, '0')}`,
         title: `${rng.pick(PROBLEMS)} ${first.title}`,
         state,
-        priority: rng.weighted([[ISSUE_PRIORITIES[0], 2], [ISSUE_PRIORITIES[1], 4], [ISSUE_PRIORITIES[2], 2], [ISSUE_PRIORITIES[3], 0.6]] as const),
+        priority: rng.weighted([[ISSUE_PRIORITIES[0], 2], [ISSUE_PRIORITIES[1], 4], [ISSUE_PRIORITIES[2], 2.6]] as const),
         owner: rng.pick(PEOPLE),
         created: toIso(created),
         dueDate: toIso(due),
@@ -226,5 +273,6 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     if (resolver) links.push({ from: id, relationship: 'resolvedBy', to: resolver.id });
   }
 
+  addContextsAndMilestones(seed, today, span, usedIds, objects, links);
   return { seed, asOf: options.asOf, schema: SCHEMA, objects, links };
 }

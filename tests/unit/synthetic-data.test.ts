@@ -105,7 +105,7 @@ describe.each(SEEDS)('synthetic data set (seed %i)', (seed) => {
         expect(days(closed as string)).toBeLessThanOrEqual(days(AS_OF));
       }
       expect(store.related(o.id, 'reportedAgainst').length).toBeGreaterThanOrEqual(1);
-      if (a(o, 'state') === 'Draft' || a(o, 'state') === 'Assigned') {
+      if (a(o, 'state') === 'Create' || a(o, 'state') === 'Assign') {
         expect(store.related(o.id, 'resolvedBy')).toHaveLength(0);
       }
       for (const ca of store.related(o.id, 'resolvedBy')) {
@@ -138,14 +138,14 @@ describe.each(SEEDS)('synthetic data set (seed %i)', (seed) => {
       expect(created).toBeLessThanOrEqual(days(AS_OF));
       expect(days(a(o, 'dueDate') as string)).toBeGreaterThan(created);
       const completed = a(o, 'completedDate');
-      expect(completed !== null).toBe(a(o, 'state') === 'Completed');
+      expect(completed !== null).toBe(a(o, 'state') === 'Complete');
       if (completed !== null) {
         expect(days(completed as string)).toBeGreaterThanOrEqual(created);
         expect(days(completed as string)).toBeLessThanOrEqual(days(AS_OF));
       }
       const affected = store.related(o.id, 'affectedItem');
       const realized = store.related(o.id, 'realizedItem');
-      if (a(o, 'state') === 'In Approval' || a(o, 'state') === 'Completed') {
+      if (['In Approval', 'Approved', 'Complete'].includes(a(o, 'state') as string)) {
         expect(realized).toHaveLength(affected.length);
       } else {
         expect(realized).toHaveLength(0);
@@ -161,7 +161,7 @@ describe.each(SEEDS)('synthetic data set (seed %i)', (seed) => {
 
   it('contains everything the low-code test reports need (PLAN.md §4.3)', () => {
     const asOf = days(AS_OF);
-    const isOpen = (o: DataObject) => !['Closed', 'Completed', 'Cancelled'].includes(a(o, 'state') as string);
+    const isOpen = (o: DataObject) => !['Closed', 'Complete'].includes(a(o, 'state') as string);
     const overdue = (o: DataObject) => isOpen(o) && days(a(o, 'dueDate') as string) < asOf;
 
     expect(issues.some(isOpen) && issues.some((o) => !isOpen(o))).toBe(true);

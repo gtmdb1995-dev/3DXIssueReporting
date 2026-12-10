@@ -10,7 +10,7 @@ import RequestInspector from './RequestInspector.vue';
 import ResultsTable from './ResultsTable.vue';
 import BoardsView from './boards/BoardsView.vue';
 import DatasetsView from './datasets/DatasetsView.vue';
-import { pinnedView, savedBoards } from './stores';
+import { pinnedView, savedBoards, setTechnical, technical } from './stores';
 
 const props = defineProps<{
   gateway: ReadOnlyGateway;
@@ -45,7 +45,7 @@ const columns = computed<AttributeDef[]>(() => {
 
 onMounted(async () => {
   try {
-    schema.value = await loadSchema(gateway);
+    schema.value = await loadSchema();
   } catch (err) {
     error.value = `Could not load the schema: ${String(err)}`;
   }
@@ -72,6 +72,18 @@ async function run(spec: QuerySpec) {
       <h1 data-testid="title">
         Insight Widget
       </h1>
+      <label
+        class="tech-switch"
+        title="Shows every platform call the widget makes, and the advanced Datasets and Explore tabs"
+      >
+        <input
+          type="checkbox"
+          :checked="technical"
+          data-testid="show-technical"
+          @change="setTechnical(($event.target as HTMLInputElement).checked); if (!technical) tab = 'boards'"
+        >
+        Show technical details
+      </label>
       <p class="status">
         <span
           class="pill"
@@ -104,7 +116,7 @@ async function run(spec: QuerySpec) {
     </p>
 
     <nav
-      v-if="schema && !single"
+      v-if="schema && !single && technical"
       class="tabs"
       role="tablist"
       aria-label="Views"
@@ -144,7 +156,6 @@ async function run(spec: QuerySpec) {
       :gateway="gateway"
       :schema="schema"
       :today="asOf"
-      :demo="mode === 'offline'"
     />
 
     <DatasetsView
@@ -194,7 +205,10 @@ async function run(spec: QuerySpec) {
       Loading…
     </p>
 
-    <RequestInspector :log="gateway.log" />
+    <RequestInspector
+      v-if="technical"
+      :log="gateway.log"
+    />
   </div>
 </template>
 
@@ -220,6 +234,7 @@ h1, h2, h3 { margin: 0; }
 .top { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; border-bottom: 1px solid var(--rule); padding-bottom: 12px; }
 .top h1 { font-size: 22px; }
 .status { margin: 0; color: var(--mute); }
+.tech-switch { order: 3; margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--mute); cursor: pointer; }
 .pill { display: inline-block; background: var(--accent-soft); color: var(--accent); font-weight: 600; border-radius: 99px; padding: 1px 10px; margin-right: 6px; }
 .layout { display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 20px; align-items: start; }
 .main { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
@@ -429,6 +444,19 @@ tr.clickable.sel { background: var(--accent-soft); }
 .filter-slot .filter-values, .filter-slot input { order: 4; }
 .filter-values { flex: 1 1 100%; display: flex; flex-direction: column; gap: 2px; max-height: 160px; overflow: auto; background: #fff; border-radius: 4px; padding: 4px; }
 .drop-hint { margin: 0; color: var(--mute); font-size: 12px; padding: 4px 2px; }
+.well-hint { margin: -2px 0 2px; padding: 0 2px; color: var(--mute); font-size: 12px; }
+.next-step { margin: 0; padding: 8px 10px; border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 4px; font-size: 13px; color: var(--ink); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { min-height: 30px; padding: 2px 10px; border: 1px solid #b8c1ca; border-radius: 999px; background: #fff; font-size: 13px; color: var(--ink); cursor: pointer; }
+.chip[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+details.format > summary { cursor: pointer; }
+.questions { display: flex; flex-direction: column; gap: 10px; }
+.questions h3 { font-size: 16px; }
+.question-group h4 { margin: 4px 0; font-size: 13px; color: var(--mute); text-transform: uppercase; letter-spacing: .03em; }
+.question-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.question { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 56px; padding: 8px 10px; background: #fff; border: 1px solid #b8c1ca; border-radius: 6px; color: var(--ink); cursor: pointer; }
+.question:hover, .question:focus-visible { border-color: var(--accent); background: var(--accent-soft); }
+.question.blank { border-style: dashed; align-self: flex-start; }
 .add-count { align-self: flex-start; font-size: 13px; }
 .data-col input[type='search'] { min-height: 34px; padding: 4px 8px; border: 1px solid #b8c1ca; border-radius: 4px; }
 .fgroup-list { border-top: 1px solid var(--rule); padding-top: 6px; }
@@ -440,6 +468,6 @@ tr.clickable.sel { background: var(--accent-soft); }
 .field-btn { display: flex; gap: 6px; align-items: center; width: 100%; text-align: left; background: none; border: 0; border-radius: 4px; padding: 4px 6px; min-height: 30px; font-size: 14px; cursor: grab; color: var(--ink); }
 .field-btn:hover { background: #fff; }
 .field-btn.used { background: var(--accent-soft); font-weight: 600; }
-.ficon { width: 20px; flex: 0 0 20px; color: var(--mute); font-size: 11px; font-weight: 700; text-align: center; }
+.ficon { width: 30px; flex: 0 0 30px; color: var(--mute); font-size: 11px; font-weight: 700; text-align: center; }
 .visual-editor .field input, .visual-editor .field select { max-width: 420px; }
 </style>

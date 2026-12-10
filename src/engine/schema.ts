@@ -1,12 +1,11 @@
-import { buildSchemaRequests } from '../api/builders';
-import type { ReadOnlyGateway } from '../api/gateway';
+import { SCHEMA } from '../api/platform-model';
 import type { SchemaResponse } from '../api/types';
-import { ApiError, errorText } from './api-error';
 
-export async function loadSchema(gateway: ReadOnlyGateway): Promise<SchemaResponse> {
-  const [request] = buildSchemaRequests();
-  if (!request) throw new Error('no schema request');
-  const response = await gateway.send(request);
-  if (response.status !== 200) throw new ApiError(response.status, errorText(response.body, response.status));
-  return response.body as SchemaResponse;
+/**
+ * Concepts, attributes and relationships. The R2026x services have no schema call for Issues,
+ * Change Actions and Engineering Items, so this is the model in src/api/platform-model.ts;
+ * it costs no platform call.
+ */
+export async function loadSchema(): Promise<SchemaResponse> {
+  return SCHEMA;
 }

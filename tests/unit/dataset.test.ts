@@ -6,7 +6,7 @@ import { DatasetError, describeDataset, emptyDataset, loadSchema, runDataset, to
 
 const TODAY = '2026-12-01';
 const gateway = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
-const schema = await loadSchema(gateway);
+const schema = await loadSchema();
 const base = (patch: Partial<DatasetDef>): DatasetDef => ({ ...emptyDataset('Issue'), ...patch });
 
 describe('describeDataset: validation', () => {
@@ -74,11 +74,12 @@ describe('runDataset', () => {
     expect(gateway.log.all().length).toBe(before);
   });
 
-  it('only asks the platform for the attributes it uses', async () => {
+  it('without related fields, reads each object once and asks for no relationship blocks', async () => {
     const gw = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
     await runDataset(gw, schema, base({ groupBy: [{ field: 'owner' }], measures: [{ id: 'n', label: 'n', op: 'count', where: 'priority = "High"' }] }), { today: TODAY });
-    const body = gw.log.all()[0]?.body as { select: string[] };
-    expect([...body.select].sort()).toEqual(['name', 'owner', 'priority']);
+    const reads = gw.log.all().filter((e) => e.endpoint === 'issueRead');
+    expect(reads).toHaveLength(300);
+    expect(reads.every((e) => e.query === undefined)).toBe(true);
   });
 
   it('learns the type of calculated fields from their values, so dates bucket and chain', async () => {
@@ -118,7 +119,7 @@ describe('runDataset', () => {
   it('reports progress and respects the row cap', async () => {
     const steps: string[] = [];
     const result = await runDataset(gateway, schema, base({}), { today: TODAY, maxRows: 50, onProgress: (m) => steps.push(m) });
-    expect(result).toMatchObject({ fetched: 50, total: 300, truncated: true });
+    expect(result).toMatchObject({ fetched: 50, total: 50, truncated: true });
     expect(steps).toEqual(['Searching Issue…']);
   });
 });
@@ -137,7 +138,7 @@ describe('toFieldId', () => {
 describe('runDataset input', () => {
   it('accepts a reactive (proxied) dataset definition', async () => {
     const gateway = createGateway({ asOf: '2026-12-01', seed: 1, transport: 'offline' });
-    const schema = await loadSchema(gateway);
+    const schema = await loadSchema();
     const def = reactive({ ...emptyDataset('Issue'), filter: { attribute: 'state', op: 'neq' as const, value: 'Closed' }, groupBy: [{ field: 'state' }] });
     const result = await runDataset(gateway, schema, def, { today: '2026-12-01' });
     expect(result.fetched).toBeGreaterThan(0);

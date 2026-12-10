@@ -21,7 +21,7 @@ const cas = store.list('ChangeAction');
 
 async function run(id: string) {
   const gateway = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
-  const schema = await loadSchema(gateway);
+  const schema = await loadSchema();
   const result = await runDataset(gateway, schema, byId(id), { today: TODAY });
   return { result, gateway, labels: result.table.columns.map((c) => c.label) };
 }
@@ -41,21 +41,21 @@ describe('example datasets (examples/datasets.json)', () => {
 
   it('open Issues per maturity state and priority', async () => {
     const { result, labels } = await run('openIssuesByStatePriority');
-    expect(labels).toEqual(['Maturity State', 'Low', 'Medium', 'High', 'Urgent', 'Total']);
+    expect(labels).toEqual(['Maturity State', 'Low', 'Medium', 'High', 'Total']);
     const open = issues.filter((o) => a(o, 'state') !== 'Closed');
     for (const row of result.table.rows) {
       const inState = open.filter((o) => a(o, 'state') === row[0]);
       expect(row.slice(1)).toEqual([
-        ...['Low', 'Medium', 'High', 'Urgent'].map((p) => inState.filter((o) => a(o, 'priority') === p).length),
+        ...['Low', 'Medium', 'High'].map((p) => inState.filter((o) => a(o, 'priority') === p).length),
         inState.length,
       ]);
     }
-    expect(result.table.rows.map((r) => r[0])).toEqual(['Draft', 'Assigned', 'Active', 'Review']);
+    expect(result.table.rows.map((r) => r[0])).toEqual(['Create', 'Assign', 'Active', 'Review']);
   });
 
   it('open Change Actions per maturity state and severity', async () => {
     const { result } = await run('openCasByStateSeverity');
-    const open = cas.filter((o) => !['Completed', 'Cancelled'].includes(a(o, 'state') as string));
+    const open = cas.filter((o) => a(o, 'state') !== 'Complete');
     const total = result.table.rows.reduce((s, r) => s + (r.at(-1) as number), 0);
     expect(total).toBe(open.length);
   });
@@ -94,7 +94,7 @@ describe('example datasets (examples/datasets.json)', () => {
   });
 
   it('Change Actions with their number of affected and realized items (each lookup made once)', async () => {
-    const { result, labels } = await run('casWithItemCounts');
+    const { result, labels, gateway } = await run('casWithItemCounts');
     expect(labels).toEqual(['Name', 'Title', 'Maturity State', 'Affected items', 'Realized items', 'Issues']);
     expect(result.table.rows).toHaveLength(120);
     for (const row of result.table.rows) {
@@ -105,8 +105,13 @@ describe('example datasets (examples/datasets.json)', () => {
         store.related(ca.id, 'resolvedBy', 'in').length,
       ]);
     }
-    // 2 search pages + 3 expand calls per CA + schema is separate
-    expect(result.calls).toBe(2 + 3 * 120);
+    // CA search (2 pages) + one read per CA, with both item blocks in it ($fields), + one read per item
+    // touched, + for "Issues" (followed in reverse): Issue search (3 pages + an empty 4th) and one read per Issue.
+    const items = new Set(cas.flatMap((ca) => [...store.related(ca.id, 'affectedItem'), ...store.related(ca.id, 'realizedItem')].map((o) => o.id)));
+    expect(result.calls).toBe(2 + 120 + items.size + 4 + 300);
+    // Each object is read once: no read path appears twice in this run's calls.
+    const reads = gateway.log.all().slice(-result.calls).filter((e) => !e.endpoint?.endsWith('Search')).map((e) => e.path);
+    expect(new Set(reads).size).toBe(reads.length);
   });
 
   it('two relationship steps: Issue → its CA → the items it changes', async () => {

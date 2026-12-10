@@ -261,7 +261,7 @@
                   "field": "priority",
                   "op": "in",
                   "values": [
-                    "Urgent"
+                    "High"
                   ],
                   "level": "warning"
                 },

@@ -10,22 +10,36 @@ The Insight Widget shows reports on Issues and Change Actions. You build every r
 2. A **visual** shows a dataset: a number, a chart or a table.
 3. A **board** holds visuals on one or more tabs, with filters for the whole board.
 
-The widget has three tabs: **Reports**, **Datasets (advanced)** and **Explore**. At the bottom, the **Request inspector** lists every call the widget made, so you can always check that it only reads.
+Normally you see only **Reports**. Tick **Show technical details** (top right) for two more tabs, **Datasets (advanced)** and **Explore**, and the **Request inspector** at the bottom, which lists every call the widget made, so you can always check that it only reads. The widget remembers this setting in this browser.
+
+## The quickest start: pick a question
+
+Click **New board**, then **Add visual**. The widget asks **What do you want to see?** and offers ready-made questions, for example:
+
+- *How many Issues are open?* (one number)
+- *Who has overdue Issues?* (bar chart per owner)
+- *Which Issues are overdue?* (a list, oldest due date first)
+- *Which open Issues have no Change Action yet?*
+- *Which Change Actions are late?*, *How much open change work does each person have?*
+
+Click one and the visual is there, finished. Click **Save** to keep the board. To change a visual, click **Build** on it (next section). **Something else: build it myself** gives an empty visual.
 
 ## Reports: drag fields, like in Power BI
 
-Open **Reports**, click **New board**, then **Add visual**. In the offline (synthetic data) version, **Demo report** opens a ready-made report built this way; `docs/demo-script.md` is a 15-minute walkthrough for showing it. A pane opens on the right:
+Click **Build** on a visual (or **Something else: build it myself** under **Add visual**). Every visual in the standard reports (below) is built this way; `docs/demo-script.md` is a 15-minute walkthrough for showing it. A pane opens on the right. While the visual is not finished, a blue line at the top says what to do next.
 
-- **Visual**: the type (KPI, Bar, Stacked, Line, Donut, Table, Matrix) and boxes for fields:
-  - *X-axis* (or *Rows*, *Slices*): what the bars or rows are, e.g. Maturity State. Dates are grouped by month; change it to day, week, quarter or year.
-  - *Values*: what is counted. It starts as **Count of Issue**. A number field dropped here is summed (change it to average, lowest or highest); another field is counted (each different value once).
-  - *Legend* / *Stack by* / *One line per*: split each bar or line, e.g. by Priority.
-  - *Filters on this visual*: e.g. *Maturity State is not one of Closed*, *Due Date is before today*.
-  - *Columns* (Table): the columns, plus sort and number of rows.
+- **Visual**: the type (Number, Bars, Stacked bars, Line, Donut, List, Cross table; hover a type to see when to use it) and boxes for fields, each with a one-line explanation:
+  - *Group by* (or *Rows*, *Slices*): what the bars or rows are, e.g. Maturity State. Dates are grouped by month; change it to day, week, quarter or year.
+  - *Show*: what is counted. It starts as **Count of Issue**. A number field put here is added up (change it to average, lowest or highest); another field is counted (each different value once).
+  - *Split by colour* / *Stack by* / *One line per*: split each bar or line, e.g. by Priority.
+  - *Only include*: which objects count. One click on **Only open**, **Only overdue**, **High priority** or **Created in the last 30 days** does the common ones; a ✓ shows which are on, and a second click switches it off. For your own filter, drag a field here, e.g. *Maturity State is not one of Closed*, *Due Date is before today*, *Created is in the last 7 days*.
+  - *Columns* (List): the columns, plus sort and number of rows.
+  - **More options** (closed until you open it): Top N, targets, highlights, drill-through (see below).
 - **Data**: every field you can use.
-  - *Count objects of* says what is counted: Issue, Change Action, Item, or one of your datasets.
-  - Below it are the fields of that object, then the objects reached through relationships, e.g. *Change Action (Issue → Resolved By)* or *Item (Issue → Resolved By → Affected Item)*. Search finds a field by any words, e.g. "change action name".
-  - **Drag** a field onto a box, or **click** it: it goes to the box you chose (click a box's name), or to the obvious one.
+  - *What do you want to report on?*: Issue, Change Action, Item, or one of your datasets.
+  - Below it are the fields of that object, then the related objects in plain words, e.g. *Change Action that resolves the Issue* or *Item the Issue is reported against*. Objects two steps away (e.g. *Item changed by the Change Action that resolves the Issue*) appear under **More fields**. Search finds a field by any words, e.g. "change action name", and searches all of them.
+  - The small tag in front of a field says its kind: *abc* text, *123* number, *date*, *fx* calculated.
+  - **Click** a field: it goes to the obvious box, or to the box you chose (click a box's name first). You can also **drag** it onto a box.
 
 An object linked to several others counts once under each of them: a Change Action with a document and a part counts once under *Document* and once under *Part*. The rows behind a bar list each object once. The title follows the fields until you type your own. A visual that still misses a field says which one; the board can still be saved.
 
@@ -79,13 +93,30 @@ Open **Boards**, click **New board** (you need at least one dataset), give it a 
 - Each visual: **CSV**, **XLSX** (Excel) and, for charts, **PNG**. Text that a spreadsheet would read as a formula is saved as plain text.
 - **Export** on a board saves one file with the board and the datasets it uses. **Import…** loads it again, also on another computer. If a dataset in the file has the same name as a different one you already have, the imported one is added under a new name; yours is never overwritten.
 
+## Standard reports
+
+Under **Team reports** (left) are six standard reports. Open one, click **Copy to my reports**, and change the copy into your own setup (add or remove visuals, tabs and filters, save it under your own name).
+
+| Report | For | What is in it |
+| --- | --- | --- |
+| **Change Control Board** | the CCB meeting | Change Actions waiting for approval (the agenda), approved but not complete, late, high severity; open Change Actions by state and severity and per context; impact: the items they change and the Issues they resolve. Filters: Severity, Maturity State. |
+| **Project Management** | project leads | Open and overdue Issues, open and late Change Actions, the Issue burn down per week, Issues created per month, open Issues per context and per milestone review; a *Risks* tab with the overdue lists and Issues without a Change Action. Filter: Priority. |
+| **Teamleaders** | team leads | Open and overdue work per person (Issues per owner, Change Actions per responsible, by state), owner × priority; a *Follow up* tab with overdue Issues, Issues waiting to be assigned and late Change Actions. Filters: Owner, Responsible. |
+| **Engineers** | everyone, for their own work | Tick **yourself** under *Owner* and *Responsible*: your open and overdue Issues and Change Actions, listed by due date (overdue dates marked), and the items they involve. |
+| **Burn down per context** | anyone following a system or space | How many Issues and Change Actions are still open, week by week, per context type and per context (one tab each for DSKSystem, Design Space Reference and Manufacturing Space Reference), and what is open now per context and state. Filter on **Maturity State** and on yourself (Owner, Responsible) to see what *you* still have to do in those states. |
+| **Milestone reviews** | review preparation | Issues per value of the classification attribute **Milestone Review**, by state; what is still open per review over time; Issues without a review. A tab each for **PDR** and **CDR**. Other values of the attribute appear on the *All reviews* tab and in the *Milestone Review* filter by themselves; for a tab of its own, copy the report and add a tab like the PDR one. |
+
+### Burn down
+
+A **Burn down** visual (type *Burn down* in the report editor) shows how many objects were still open at the end of every day, week or month, up to today. An object counts as open from its start date (*Work starts on*, normally Created) until its done date (*Work is done on*: Closed Date or Completed Date). Put a field in **One line per** (e.g. *Context › Name*) for a line per value. Click a point for the objects that were still open then.
+
 ## Team reports
 
-Under **Team reports** (left) are reports your administrator prepared. They open **read-only**: you can filter, click and export, but not change them. **Copy to my reports** makes your own copy, which you can change and save; the team report itself stays as it is. Reports marked **Draft** appear only with **Show drafts**. A team report with a problem (e.g. a field that does not exist on this platform) shows how many; hover to read them.
+Under **Team reports** (left) are the standard reports above and reports your administrator prepared. They open **read-only**: you can filter, click and export, but not change them. **Copy to my reports** makes your own copy, which you can change and save; the team report itself stays as it is. Reports marked **Draft** appear only with **Show drafts**. A team report with a problem (e.g. a field that does not exist on this platform) shows how many; hover to read them.
 
-## Format: Top N, targets, highlights, drill-through
+## More options: Top N, targets, highlights, drill-through
 
-In the report editor, the **Format** box under the wells offers what fits the visual:
+In the report editor, **More options** under the boxes offers what fits the visual:
 
 - **Show top N** (bar, stacked bar, donut): the N largest categories, the rest together as **(other)**. Clicking (other) works like any bar.
 - **Target** (KPI): say whether lower or higher is better, and from which value the tile shows **⚠ Warning** or **⛔ Critical** (✓ On target otherwise).

@@ -4,14 +4,14 @@
  * so board filters and cross-filters can be applied before counting.
  */
 import type { AttributeValue, DataType } from '../api/types';
-import { aggregate, bucketOf, EMPTY_KEY, ROW_ID, rowTable, type ResultTable, type Row } from './aggregate';
+import { aggregate, bucketEnd, bucketOf, EMPTY_KEY, ROW_ID, rowTable, timeline, type ResultTable, type Row } from './aggregate';
 import { ID_RE, typeMap, type Bucket, type FieldInfo, type GroupField, type Measure } from './dataset';
 import { compileFormula, FormulaError, truthy } from './formula';
 import { filterFormula, REPORT_FILTER_OPS, type ReportFilter } from './filters';
 import type { ReportSpec } from './report';
 
-export type VisualKind = 'kpi' | 'bar' | 'stackedBar' | 'line' | 'donut' | 'table' | 'pivot';
-export const VISUAL_KINDS: readonly VisualKind[] = ['kpi', 'bar', 'stackedBar', 'line', 'donut', 'table', 'pivot'];
+export type VisualKind = 'kpi' | 'bar' | 'stackedBar' | 'line' | 'donut' | 'table' | 'pivot' | 'burndown';
+export const VISUAL_KINDS: readonly VisualKind[] = ['kpi', 'bar', 'stackedBar', 'line', 'donut', 'table', 'pivot', 'burndown'];
 export const CHART_KINDS: readonly VisualKind[] = ['bar', 'stackedBar', 'line', 'donut'];
 
 /** Width on the board: a quarter, a third, half or the full width. */
@@ -28,6 +28,22 @@ export interface KpiTarget {
   readonly warning?: number;
   readonly critical?: number;
 }
+
+/**
+ * Burn down: how many objects were still open at the end of each period, from the first start
+ * date up to today. Open at a day = started on or before it, and not done yet on that day.
+ */
+export interface BurndownSpec {
+  /** Date the work starts, e.g. created. */
+  readonly start: string;
+  /** Date the work is done, e.g. closedDate; empty = still open. */
+  readonly end: string;
+  readonly bucket?: Bucket;
+  /** Optional first day shown (YYYY-MM-DD); default: the first start date. */
+  readonly from?: string;
+}
+export const BURNDOWN_BUCKETS: readonly Bucket[] = ['day', 'week', 'month'];
+export const MAX_BURNDOWN_POINTS = 400;
 
 /** Table rule: cells of `field` (or the row's first cell when the field is not shown) where the filter holds get a level. */
 export interface Highlight extends ReportFilter {
@@ -78,6 +94,8 @@ export interface VisualDef {
   readonly target?: KpiTarget;
   /** Table: cell highlight rules. */
   readonly highlights?: readonly Highlight[];
+  /** Burn down: the start and done dates (kind "burndown" only). */
+  readonly burndown?: BurndownSpec;
 }
 
 /** A board filter or cross-filter: keep rows whose (bucketed) value is one of these keys. */
@@ -231,7 +249,23 @@ export function describeVisual(v: VisualDef, fields: readonly FieldInfo[] | unde
     case 'table':
       if (v.measures.length || v.groupBy.length) errors.push(`${what}: a table shows rows; remove groupings and values`);
       break;
+    case 'burndown': {
+      const b = v.burndown;
+      if (!b) {
+        errors.push(`${what}: a burn down needs a start date and a done date`);
+        break;
+      }
+      for (const [id, name] of [[b.start, 'start date'], [b.end, 'done date']] as const) {
+        if (!known.has(id)) errors.push(`${what}: ${name}: unknown field "${id}"`);
+        else if (known.get(id) !== 'date') errors.push(`${what}: ${name}: "${id}" is not a date`);
+      }
+      if (b.bucket !== undefined && !BURNDOWN_BUCKETS.includes(b.bucket)) errors.push(`${what}: a burn down goes per day, week or month`);
+      if (b.from !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(b.from)) errors.push(`${what}: "from" must be a date (YYYY-MM-DD)`);
+      if (v.groupBy.length) errors.push(`${what}: a burn down has a time line; remove the grouping`);
+      break;
+    }
   }
+  if (v.burndown && v.kind !== 'burndown') errors.push(`${what}: start and done dates work on a burn down only`);
   return errors;
 }
 
@@ -286,6 +320,8 @@ export function computeVisual(v: VisualDef, input: { rows: readonly Row[]; field
   const cond = compileCond(v.where, known, opts.today);
   const rows = cond ? filtered.filter(cond) : filtered;
   const base = { rows, applied, skipped };
+
+  if (v.kind === 'burndown') return burndownData(v, rows, input.fields, opts.today, base);
 
   if (v.kind === 'table') {
     let lineRows = [...rows];
@@ -435,6 +471,20 @@ function keyOf(v: AttributeValue): string {
  * the value's own condition). A value placed in time by another date uses that date.
  */
 export function drillRows(v: VisualDef, data: VisualData, fields: readonly FieldInfo[], point: DrillPoint, today: string): Row[] {
+  if (v.kind === 'burndown' && v.burndown) {
+    // The objects still open at the end of the clicked period (and in the clicked line).
+    const b = v.burndown;
+    const day = point.category === undefined ? today : minIso(bucketEnd(point.category, b.bucket ?? 'week'), today);
+    const seen = new Set<string>();
+    return data.rows.filter((r) => {
+      if (!openAt(r, b, day)) return false;
+      if (point.pivotKey !== undefined && v.pivot && bucketOf(r[v.pivot.field] ?? null, v.pivot.bucket) !== point.pivotKey) return false;
+      const id = String(r[ROW_ID] ?? '');
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }
   const known = typeMap(fields);
   const g = v.groupBy[0];
   const m = point.measureId ? v.measures.find((x) => x.id === point.measureId) : undefined;
@@ -462,6 +512,63 @@ export function drillRows(v: VisualDef, data: VisualData, fields: readonly Field
   }
 }
 
+const minIso = (a: string, b: string) => (a < b ? a : b);
+const isoOf = (v: AttributeValue) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
+
+/** Started on or before `day`, and not done on that day yet. */
+function openAt(r: Row, b: BurndownSpec, day: string): boolean {
+  const start = isoOf(r[b.start] ?? null);
+  if (!start || start > day) return false;
+  const end = isoOf(r[b.end] ?? null);
+  return !end || end > day;
+}
+
+/** The burn down line(s): one value per period, one line per value of the "one line per" field. */
+function burndownData(v: VisualDef, rows: readonly Row[], fieldList: readonly FieldInfo[], today: string, base: { rows: readonly Row[]; applied: readonly string[]; skipped: readonly string[] }): ChartData {
+  const b = v.burndown as BurndownSpec;
+  const bucket = b.bucket ?? 'week';
+  const starts = rows.map((r) => isoOf(r[b.start] ?? null)).filter((s): s is string => !!s && s <= today);
+  const first = b.from ?? starts.reduce((m, s) => (s < m ? s : m), today);
+  // Keep the newest periods when the time line would be too long to read.
+  const categories = first <= today ? timeline(first, today, bucket).slice(-MAX_BURNDOWN_POINTS) : [];
+  const ends = categories.map((k) => minIso(bucketEnd(k, bucket), today));
+
+  const groups = new Map<string, Row[]>();
+  for (const r of rows) {
+    const key = v.pivot ? bucketOf(r[v.pivot.field] ?? null, v.pivot.bucket) : '';
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const fields = new Map(fieldList.map((f) => [f.id, f]));
+  const pivotField = v.pivot ? fields.get(v.pivot.field) : undefined;
+  const order = pivotField?.values ? new Map(pivotField.values.map((x, i) => [x, i])) : null;
+  const keys = [...groups.keys()].sort((a, c) => {
+    if (a === EMPTY_KEY || c === EMPTY_KEY) return a === EMPTY_KEY ? 1 : -1;
+    if (order?.has(a) && order.has(c)) return (order.get(a) as number) - (order.get(c) as number);
+    return a < c ? -1 : a > c ? 1 : 0;
+  });
+  const label = v.measures[0]?.label || 'Still open';
+  const series: ChartSeries[] = keys.map((key) => {
+    const group = groups.get(key) ?? [];
+    return {
+      id: v.pivot ? `open:${key}` : 'open',
+      label: v.pivot ? key : label,
+      measureId: 'open',
+      ...(v.pivot ? { pivotKey: key } : {}),
+      // Count objects, not rows: a row per related object repeats its object.
+      values: ends.map((day) => new Set(group.filter((r) => openAt(r, b, day)).map((r) => String(r[ROW_ID] ?? ''))).size),
+    };
+  });
+  const periodLabel = bucket === 'day' ? 'Day' : bucket === 'week' ? 'Week' : 'Month';
+  const table: ResultTable = {
+    columns: [
+      { id: 'period', label: periodLabel, dataType: 'string', role: 'group' },
+      ...series.map((s) => ({ id: s.id, label: s.label, dataType: 'number' as const, role: 'measure' as const })),
+    ],
+    rows: categories.map((c, i) => [c, ...series.map((s) => s.values[i] ?? null)]),
+  };
+  return { kind: 'chart', chart: 'line', ...base, table, categories, categoryLabel: periodLabel, series };
+}
+
 /** Distinct (bucketed) values of a field over several row sets, for a board filter's choices. */
 export function valuesOf(field: string, sets: readonly { rows: readonly Row[]; fields: readonly FieldInfo[] }[], bucket?: Bucket): string[] {
   const seen = new Set<string>();
@@ -484,7 +591,7 @@ export function valuesOf(field: string, sets: readonly { rows: readonly Row[]; f
 
 /** Default width of a visual type: KPI tiles a quarter, tables full width, charts half. */
 export function defaultSize(kind: VisualKind): VisualSize {
-  return kind === 'kpi' ? 's' : kind === 'table' || kind === 'pivot' ? 'xl' : 'l';
+  return kind === 'kpi' ? 's' : kind === 'table' || kind === 'pivot' || kind === 'burndown' ? 'xl' : 'l';
 }
 
 /** A new visual with sensible defaults for its type. */

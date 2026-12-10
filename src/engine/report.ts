@@ -1,5 +1,5 @@
 /**
- * Report visuals: built like in Power BI, by putting fields in wells (X-axis, Values, Legend,
+ * Report visuals: built like in Power BI, by putting fields in wells (Group by, Show, Split by,
  * Filters, Columns). A report visual keeps its wells in `VisualDef.report`; compileReport turns
  * them into the dataset to run (with the related fields the wells use) and into the visual's
  * groupBy, measures, series, columns and condition, so the rest of the engine is unchanged.
@@ -8,7 +8,7 @@ import type { DataType, SchemaResponse } from '../api/types';
 import { emptyDataset, MEASURE_OPS, type Bucket, type DatasetDef, type Measure, type MeasureOp, type RelatedField } from './dataset';
 import { modelFieldMap, modelGroups, type ModelField, type ModelGroup } from './model';
 import { filterFormula, type ReportFilter, type ReportFilterOp } from './filters';
-import { CHART_KINDS, type VisualDef } from './visual';
+import { CHART_KINDS, type BurndownSpec, type VisualDef } from './visual';
 
 export { filterFormula, REPORT_FILTER_OPS, type ReportFilter, type ReportFilterOp } from './filters';
 
@@ -48,7 +48,7 @@ export const emptyReport = (concept?: string): ReportSpec => ({ ...(concept ? { 
 export function filterOpsFor(type: DataType): ReportFilterOp[] {
   switch (type) {
     case 'date':
-      return ['beforeToday', 'afterToday', 'before', 'after', 'empty', 'notEmpty'];
+      return ['beforeToday', 'afterToday', 'lastDays', 'before', 'after', 'empty', 'notEmpty'];
     case 'number':
       return ['gt', 'lt', 'in', 'notIn', 'empty', 'notEmpty'];
     default:
@@ -63,6 +63,7 @@ export const FILTER_OP_LABELS: Record<ReportFilterOp, string> = {
   notEmpty: 'is not empty',
   beforeToday: 'is before today',
   afterToday: 'is after today',
+  lastDays: 'is in the last … days',
   before: 'is before',
   after: 'is after',
   gt: 'is more than',
@@ -104,6 +105,7 @@ export function defaultValueFor(field: ModelField | undefined, id: string): Repo
 /** Where a field goes when clicked without a chosen well (Power BI-like). */
 export function smartWell(kind: VisualDef['kind'], spec: ReportSpec, field: ModelField): 'axis' | 'values' | 'legend' | 'columns' {
   if (kind === 'table') return 'columns';
+  if (kind === 'burndown') return 'legend';
   if (kind === 'kpi' || field.dataType === 'number') return 'values';
   if (spec.axis.length === 0) return 'axis';
   if (kind === 'pivot') return spec.legend ? 'axis' : 'legend';
@@ -163,6 +165,7 @@ export function autoTitle(v: VisualDef, schema: SchemaResponse, datasetById: (id
   const root = rootLabel(schema, base, spec);
   const label = (id: string) => fields.get(id)?.fullLabel ?? id;
   if (v.kind === 'table') return `${root} list`;
+  if (v.kind === 'burndown') return `Open ${root}s over time${spec.legend ? ` per ${label(spec.legend.field)}` : ''}`;
   const value = spec.values[0] ? valueLabel(spec.values[0], fields, root) : `Count of ${root}`;
   const by = [...spec.axis.slice(0, v.kind === 'pivot' ? 3 : 1), ...(spec.legend && v.kind !== 'donut' ? [spec.legend] : [])].map((g) => label(g.field));
   return by.length && v.kind !== 'kpi' ? `${value} by ${by.join(' and ')}` : value;
@@ -183,7 +186,7 @@ export function compileReport(v: VisualDef, schema: SchemaResponse, datasetById:
   const fields = modelFieldMap(groups);
   const problems: string[] = [];
   // Highlight rules may use fields that are not in the wells: fetch those too.
-  const used = [...reportFields(spec), ...(v.highlights ?? []).map((h) => h.field)];
+  const used = [...reportFields(spec), ...(v.highlights ?? []).map((h) => h.field), ...(v.burndown ? [v.burndown.start, v.burndown.end] : [])];
   if (used.length > MAX_REPORT_FIELDS) problems.push(`At most ${MAX_REPORT_FIELDS} fields in one visual`);
   if (spec.filters.length > MAX_REPORT_FILTERS) problems.push(`At most ${MAX_REPORT_FILTERS} filters on one visual`);
 
@@ -222,11 +225,11 @@ export function compileReport(v: VisualDef, schema: SchemaResponse, datasetById:
   const isChart = CHART_KINDS.includes(v.kind);
   const { groupBy: _g, measures: _m, pivot: _p, columns: _c, where: _w, ...rest } = v;
   void [_g, _m, _p, _c, _w];
-  const legend = spec.legend && (isChart || v.kind === 'pivot') && v.kind !== 'donut' ? group(spec.legend) : undefined;
+  const legend = spec.legend && (isChart || v.kind === 'pivot' || v.kind === 'burndown') && v.kind !== 'donut' ? group(spec.legend) : undefined;
   const visual: VisualDef = {
     ...rest,
-    groupBy: v.kind === 'kpi' || v.kind === 'table' ? [] : isChart ? spec.axis.slice(0, 1).map(group) : spec.axis.map(group),
-    measures: v.kind === 'table' ? [] : v.kind === 'kpi' || v.kind === 'donut' ? measures.slice(0, 1) : legend && isChart ? measures.slice(0, 1) : measures,
+    groupBy: v.kind === 'kpi' || v.kind === 'table' || v.kind === 'burndown' ? [] : isChart ? spec.axis.slice(0, 1).map(group) : spec.axis.map(group),
+    measures: v.kind === 'table' || v.kind === 'burndown' ? [] : v.kind === 'kpi' || v.kind === 'donut' ? measures.slice(0, 1) : legend && isChart ? measures.slice(0, 1) : measures,
     ...(legend ? { pivot: legend } : {}),
     columns: v.kind === 'table' ? spec.columns.filter((c) => fields.has(c)) : [],
     ...(conditions.length ? { where: conditions.join(' and ') } : {}),
@@ -234,14 +237,43 @@ export function compileReport(v: VisualDef, schema: SchemaResponse, datasetById:
   return { dataset, visual, groups, problems };
 }
 
+/**
+ * The names of the boxes (wells) in plain words, for people who do not build reports every day.
+ * The report editor and the hints use the same names.
+ */
+export const WELL_NAMES = {
+  axis: 'Group by',
+  rows: 'Rows',
+  slices: 'Slices',
+  values: 'Show',
+  legend: 'Split by colour',
+  stackBy: 'Stack by',
+  linePer: 'One line per',
+  columns: 'Columns',
+  pivotColumns: 'Columns',
+  filters: 'Only include',
+} as const;
+
+/**
+ * Sensible start and done dates for a burn down: "created" and the first date that says the work
+ * is finished (closed, completed, …). Undefined when the object type has no such dates.
+ */
+export function defaultBurndown(fields: ReadonlyMap<string, ModelField>): BurndownSpec | undefined {
+  const dates = [...fields.values()].filter((f) => f.path.length === 0 && f.dataType === 'date');
+  const start = dates.find((f) => f.id === 'created') ?? dates[0];
+  const end = dates.find((f) => f !== start && /closed|complet|end|done|finish/i.test(f.id));
+  return start && end ? { start: start.id, end: end.id, bucket: 'week' } : undefined;
+}
+
 /** What to do next, for an unfinished report visual (shown instead of an error). */
 export function reportHint(v: VisualDef): string | undefined {
   const spec = v.report;
   if (!spec) return undefined;
-  if (v.kind === 'table') return spec.columns.length ? undefined : 'Drag fields to Columns.';
-  if (v.kind === 'kpi') return spec.values.length ? undefined : 'Drag a field to Values, or use "Count".';
+  if (v.kind === 'table') return spec.columns.length ? undefined : 'Next: pick the columns of the list (click fields on the right).';
+  if (v.kind === 'burndown') return v.burndown ? undefined : 'Next: pick when the work starts and when it is done.';
+  if (v.kind === 'kpi') return spec.values.length ? undefined : 'Next: pick what to show, e.g. "Count".';
   const parts: string[] = [];
-  if (spec.axis.length === 0) parts.push(v.kind === 'pivot' ? 'Rows' : v.kind === 'donut' ? 'Slices' : 'X-axis');
-  if (spec.values.length === 0) parts.push('Values');
-  return parts.length ? `Drag a field to ${parts.join(' and ')}.` : undefined;
+  if (spec.axis.length === 0) parts.push(`${v.kind === 'pivot' ? 'the rows' : v.kind === 'donut' ? 'the slices' : 'what to group by'}, e.g. Maturity State`);
+  if (spec.values.length === 0) parts.push('what to show, e.g. "Count"');
+  return parts.length ? `Next: pick ${parts.join(' and ')}.` : undefined;
 }

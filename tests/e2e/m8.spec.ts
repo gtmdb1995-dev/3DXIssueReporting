@@ -14,6 +14,8 @@ async function settled(page: Page) {
 }
 async function openIssueHealth(page: Page) {
   await page.goto(url);
+  // The inspector and the advanced tabs are behind "Show technical details".
+  await page.getByTestId('show-technical').check();
   await page.getByTestId('team-issueHealth').click();
   await expect(page.getByTestId('board-title')).toHaveText('Issue health');
   await settled(page);
@@ -72,11 +74,18 @@ test('Top N shows Other; a click drills through to the details tab with exactly 
   await expect(page.getByTestId('drill-through')).toHaveCount(0);
 });
 
+/** Opens "More options" in the report editor (closed by default), if it is not open yet. */
+async function moreOptions(page: Page) {
+  const format = page.getByTestId('format');
+  if ((await format.getAttribute('open')) === null) await format.locator('summary').click();
+}
+
 test('format settings in the report editor: target and Top N', async ({ page }) => {
   await openIssueHealth(page);
   await page.getByTestId('copy-report').click();
   await page.getByTestId('toggle-edit').click();
   await visual(page, 'Open Issues').getByTestId('edit-visual').click();
+  await moreOptions(page);
   await page.getByTestId('target-better').selectOption('lower');
   await page.getByTestId('target-warning').fill('');
   await page.getByTestId('target-warning').press('Tab');
@@ -85,6 +94,7 @@ test('format settings in the report editor: target and Top N', async ({ page }) 
   await expect(visual(page, 'Open Issues').getByTestId('kpi-status')).toHaveText('⛔ Critical');
 
   await visual(page, 'Open Issues per owner (top 6)').getByTestId('edit-visual').click();
+  await moreOptions(page);
   await page.getByTestId('format-top').fill('2');
   await page.getByTestId('format-top').press('Tab');
   await page.getByTestId('pane-done').click();

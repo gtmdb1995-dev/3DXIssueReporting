@@ -6,7 +6,11 @@ export class EndpointConfigError extends Error {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const SERVICE_RE = /^[a-z0-9][a-z0-9-]*$/;
-const LITERAL_SEGMENT_RE = /^[A-Za-z0-9_~-][A-Za-z0-9_.~-]*$/;
+/**
+ * A ':' may appear inside a literal segment (e.g. "dseng:EngItem"). The first segment of a path
+ * may not contain one at all (checked below), so a path can never be read as a URL scheme.
+ */
+const LITERAL_SEGMENT_RE = /^[A-Za-z0-9_~-][A-Za-z0-9_.~:-]*$/;
 const PARAM_SEGMENT_RE = /^\{[A-Za-z][A-Za-z0-9_]*\}$/;
 
 /**
@@ -36,11 +40,14 @@ export function parseEndpointConfig(raw: unknown): EndpointConfig {
       throw new EndpointConfigError(`${where}: POST is only allowed with "readOnly": true`);
     }
     if (typeof path !== 'string' || path.length === 0) throw new EndpointConfigError(`${where}: path required`);
-    for (const segment of path.split('/')) {
+    const segments = path.split('/');
+    for (const segment of segments) {
       if (!LITERAL_SEGMENT_RE.test(segment) && !PARAM_SEGMENT_RE.test(segment)) {
         throw new EndpointConfigError(`${where}: unsafe path segment "${segment}"`);
       }
     }
+    // "dseng:EngItem/x" on its own would read as a URL with scheme "dseng".
+    if (segments[0]?.includes(':')) throw new EndpointConfigError(`${where}: the first path segment must not contain ":"`);
     endpoints[key] = Object.freeze({
       service,
       method: method as AllowedMethod,

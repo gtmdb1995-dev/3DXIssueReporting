@@ -1,0 +1,343 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "active",
+  "owner": "Standard report",
+  "description": "My work: pick yourself under Owner and Responsible to see your open Issues and Change Actions, what is overdue, and the items involved.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "stdEngineers",
+      "name": "Engineers",
+      "filters": [
+        {
+          "field": "owner",
+          "label": "Owner (my Issues)",
+          "values": []
+        },
+        {
+          "field": "responsible",
+          "label": "Responsible (my Change Actions)",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "myWork",
+          "name": "My work",
+          "visuals": [
+            {
+              "id": "openI",
+              "title": "Open Issues",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "overdueI",
+              "title": "Overdue Issues",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 1,
+                "critical": 3
+              }
+            },
+            {
+              "id": "openCa",
+              "title": "Open Change Actions",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "lateCa",
+              "title": "Late Change Actions",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 1,
+                "critical": 3
+              }
+            },
+            {
+              "id": "issues",
+              "title": "My open Issues, by due date",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "priority",
+                  "owner",
+                  "dueDate",
+                  "milestoneReview",
+                  "issueContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200,
+              "highlights": [
+                {
+                  "field": "dueDate",
+                  "op": "beforeToday",
+                  "level": "critical"
+                }
+              ]
+            },
+            {
+              "id": "cas",
+              "title": "My open Change Actions, by due date",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "severity",
+                  "responsible",
+                  "dueDate",
+                  "changeContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200,
+              "highlights": [
+                {
+                  "field": "dueDate",
+                  "op": "beforeToday",
+                  "level": "critical"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "items",
+          "name": "Items",
+          "visuals": [
+            {
+              "id": "caItems",
+              "title": "Items my open Change Actions change",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "responsible",
+                  "affectedItem_name",
+                  "affectedItem_title",
+                  "affectedItem_revision",
+                  "affectedItem_state"
+                ]
+              },
+              "sort": {
+                "field": "name",
+                "direction": "asc"
+              },
+              "limit": 200
+            },
+            {
+              "id": "issueItems",
+              "title": "Items my open Issues are reported against",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "owner",
+                  "reportedAgainst_name",
+                  "reportedAgainst_title",
+                  "reportedAgainst_state"
+                ]
+              },
+              "sort": {
+                "field": "name",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": []
+}

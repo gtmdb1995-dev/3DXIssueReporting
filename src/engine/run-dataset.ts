@@ -1,9 +1,11 @@
+import { limits } from '../api/builders';
 import type { ReadOnlyGateway } from '../api/gateway';
+import { RELATIONSHIPS } from '../api/platform-model';
 import type { AttributeValue, DataType, PlatformObject, SchemaResponse } from '../api/types';
 import { aggregate, eachKey, ROW_ID, ROW_TYPE, rowTable, type ResultTable, type Row } from './aggregate';
 import { describeDataset, pathKey, typeMap, type DatasetDef, type FieldInfo, type Measure } from './dataset';
-import { expandOne } from './expand';
 import { compileFormula, typeOfValue } from './formula';
+import { PlatformReader, pool } from './reader';
 import { runSearch } from './search';
 
 export class DatasetError extends Error {
@@ -18,9 +20,10 @@ export interface DatasetResult {
   /** Rows after related fields, calculated fields and the row filter. */
   readonly rows: readonly Row[];
   readonly table: ResultTable;
-  /** Objects fetched from the platform, and how many matched there in total. */
+  /** Objects that meet the dataset's search filter, and how many objects were read to find them. */
   readonly fetched: number;
   readonly total: number;
+  /** True when the row cap stopped loading (results may be incomplete). */
   readonly truncated: boolean;
   /** Calls made through the gateway for this run. */
   readonly calls: number;
@@ -31,7 +34,7 @@ export interface RunOptions {
   readonly today: string;
   readonly maxRows?: number;
   readonly pageSize?: number;
-  /** Parallel expand calls. */
+  /** Platform calls in flight at once (default config/app.json readConcurrency). */
   readonly concurrency?: number;
   readonly onProgress?: (message: string) => void;
   /**
@@ -43,21 +46,13 @@ export interface RunOptions {
 
 export { ROW_ID, ROW_TYPE };
 
+/** The `$fields` value of a relationship. */
+const fieldOf = (relationship: string): string | undefined => RELATIONSHIPS.find((r) => r.name === relationship)?.field;
+
 /** Splitting rows by related objects stops here, so a board cannot run the browser out of memory. */
 export const MAX_SPLIT_ROWS = 50_000;
 
 const IMPLICIT_COUNT: Measure = { id: 'count', label: 'Count', op: 'count' };
-
-async function pool<T>(items: readonly T[], limit: number, work: (item: T) => Promise<void>): Promise<void> {
-  let next = 0;
-  const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
-    while (next < items.length) {
-      const item = items[next++] as T;
-      await work(item);
-    }
-  });
-  await Promise.all(runners);
-}
 
 /** Runs a dataset: search → related fields → calculated fields → row filter → table. */
 export async function runDataset(
@@ -95,11 +90,23 @@ export async function runDataset(
   }
   const select = showAll ? [...attributeIds] : [...used].filter((id) => attributeIds.has(id));
 
+  // One reader per run: every object is read once, and calls in flight stay within the limit.
+  const reader = new PlatformReader(gateway, options.concurrency ? { concurrency: options.concurrency } : {});
+  // Relationships followed "out" from the dataset's own objects come back with the first read ($fields).
+  const rootFields = [
+    ...new Set(def.related.flatMap((f) => (f.path[0]?.direction === 'out' ? [fieldOf(f.path[0].relationship)] : [])).filter((x): x is string => x !== undefined)),
+  ];
+
   options.onProgress?.(`Searching ${def.concept}…`);
   const search = await runSearch(
     gateway,
     { concept: def.concept, select, ...(def.filter ? { filter: def.filter } : {}), ...(def.orderBy ? { orderBy: def.orderBy } : {}) },
-    { ...(options.maxRows ? { maxRows: options.maxRows } : {}), ...(options.pageSize ? { pageSize: options.pageSize } : {}) },
+    {
+      reader,
+      fields: rootFields,
+      ...(options.maxRows ? { maxRows: options.maxRows } : {}),
+      ...(options.pageSize ? { pageSize: options.pageSize } : {}),
+    },
   );
   const rows: Record<string, AttributeValue>[] = search.rows.map((o) => ({ ...o.attributes, [ROW_ID]: o.id, [ROW_TYPE]: o.type }));
 
@@ -108,7 +115,7 @@ export async function runDataset(
   const expand = (obj: PlatformObject | { id: string; type: string }, relationship: string, direction: 'out' | 'in') => {
     const key = `${obj.type}|${obj.id}|${relationship}|${direction}`;
     let hit = cache.get(key);
-    if (!hit) cache.set(key, (hit = expandOne(gateway, obj.type, obj.id, relationship, direction)));
+    if (!hit) cache.set(key, (hit = reader.related(obj.type, obj.id, relationship, direction)));
     return hit;
   };
   const endObjects = async (obj: PlatformObject, path: DatasetDef['related'][number]['path']) => {
@@ -126,7 +133,7 @@ export async function runDataset(
     const values: AttributeValue[] = new Array(rows.length).fill(null);
     await pool(
       search.rows.map((o, i) => [o, i] as const),
-      options.concurrency ?? 8,
+      options.concurrency ?? limits.readConcurrency,
       async ([obj, i]) => {
         const level = await endObjects(obj, field.path);
         if (field.output === 'count') values[i] = level.length;
@@ -156,7 +163,7 @@ export async function runDataset(
     for (const [via, { path, fields: group }] of eachPaths) {
       options.onProgress?.(`Following ${group[0]?.label ?? via}…`);
       const ends = new Map<PlatformObject, readonly PlatformObject[]>();
-      await pool(search.rows, options.concurrency ?? 8, async (obj) => {
+      await pool(search.rows, options.concurrency ?? limits.readConcurrency, async (obj) => {
         ends.set(obj, await endObjects(obj, path));
       });
       const next: Record<string, AttributeValue>[] = [];
@@ -224,8 +231,8 @@ export async function runDataset(
     rows: kept,
     table,
     fetched: search.rows.length,
-    total: search.total,
-    truncated: search.truncated,
+    total: search.loaded,
+    truncated: search.truncated || reader.incomplete,
     calls: lastId() - callsBefore,
   };
 }

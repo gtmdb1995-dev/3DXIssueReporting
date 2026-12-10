@@ -18,7 +18,8 @@ config-store ────────┘                                       �
 | Folder | Role | May import |
 | --- | --- | --- |
 | `src/api/types.ts` | Request/response shapes, shared by both transports | – |
-| `src/api/builders/` | Build exact `ApiRequest`s (search, object, expand, types) from endpoint config | types |
+| `src/api/builders/` | Build exact `ApiRequest`s (search and read per concept, R2026x) from endpoint config | types, platform model |
+| `src/api/platform-model.ts`, `platform-mapping.ts` | The data model and where it lives on the platform; pure translation of platform responses (`docs/platform-api-findings.md`) | types |
 | `src/api/gateway/` | `ReadOnlyGateway`, allowlist, request log, gateway factory | types, transports |
 | `src/api/transports/offline/` | Synthetic data store and a small request interpreter | types |
 | `src/api/transports/wafdata/` | Live transport over WAFData, platform config, AMD loader | types |
@@ -32,8 +33,8 @@ ESLint (`eslint-plugin-boundaries`) enforces this table; `scripts/static-scan.mj
 
 ## 3. Data flow
 
-1. **Search.** `engine/search.ts` turns conditions into a search body and pages through results (`pageSize`, capped by `maxRowsPerRefresh`).
-2. **Expand.** `engine/expand.ts` follows up to `maxExpandDepth` relationships per object (Issue → Change Action → affected/realized items).
+1. **Search.** `engine/search.ts` pages through the platform search (ids only, `pageSize`, capped by `maxRowsPerRefresh`), reads each object through `engine/reader.ts` (once per run, at most `readConcurrency` calls at a time), then filters and sorts in the widget (`engine/query.ts`).
+2. **Expand.** `engine/expand.ts` follows up to `maxExpandDepth` relationships per object (Issue → Change Action → affected/realized items): "out" from the read response's `$fields` blocks, "in" through a reverse index built once per run.
 3. **Dataset.** `engine/run-dataset.ts` runs search + expand, evaluates calculated fields (`engine/formula.ts`, a hand-written parser and evaluator; no `eval`), applies the row filter, then either returns rows or a summary (`engine/aggregate.ts`: group by with date buckets, measures with their own condition and date, pivot).
 4. **Visual.** `engine/visual.ts` turns the dataset rows into KPI, chart, table or pivot data after board filters and cross-filters, and gives the rows behind any point (`drillRows`).
 5. **UI.** Charts use ECharts 6 (tree-shaken, canvas). Every chart has a data list with the same numbers.
@@ -72,7 +73,7 @@ See `security-readonly.md` for the full control list. In short:
 3. If `liveProblems()` reports anything (flag off, `TODO_VERIFY` left): offline app with a banner naming the reason.
 4. Otherwise load WAFData through the dashboard's AMD `require`, build the live gateway, mount in Live mode. On error: offline with an error banner.
 
-**To verify in the platform spike:** the `widget` object and its `onLoad` event, `widget.getValue/setValue` and their size limits, the AMD `require` and module name, WAFData option names and response handling, the search and expand response shapes against `src/api/types.ts`, and the four endpoint paths.
+**To verify in the platform spike:** the `widget` object and its `onLoad` event, `widget.getValue/setValue` and their size limits, the AMD `require` and module name, WAFData option names and response handling, the response shapes against `src/api/platform-mapping.ts`, and the six endpoint paths.
 
 ## 8. Testing
 
@@ -86,6 +87,6 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint + static scan, unit tests, 
 
 ## 9. Known limits
 
-- Related fields are fetched per object; large datasets with relationships are slow. A batch expand needs a verified platform endpoint.
+- Every object is read with its own call (the R2026x searches return ids only), and filters run in the widget; large datasets are slow. Reverse relationships read every object of the other type once per run.
 - Everything runs in memory in the browser; `maxRowsPerRefresh` (5,000) keeps it responsive.
 - No server-side caching or scheduling: a board is computed when opened or refreshed.

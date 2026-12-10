@@ -19,7 +19,7 @@ const pane = (page: Page) => page.getByTestId('report-pane');
 
 /** Choose the Filters box, click a field (the other way besides dragging), choose the box off again. */
 async function notClosed(page: Page, index: number) {
-  const head = pane(page).getByTestId('well-filters').getByRole('button', { name: 'Filters on this visual' });
+  const head = pane(page).getByTestId('well-filters').getByRole('button', { name: 'Only include' });
   await head.click();
   await pane(page).getByTestId('field-state').click();
   await head.click();
@@ -35,6 +35,8 @@ test('build a report by clicking and dragging fields; numbers match the example 
   });
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
+  // The inspector and the advanced tabs are behind "Show technical details".
+  await page.getByTestId('show-technical').check();
   await expect(page.getByTestId('tab-boards')).toHaveText('Reports');
 
   // The reference: the M5 example board, built on datasets with formulas.
@@ -50,6 +52,7 @@ test('build a report by clicking and dragging fields; numbers match the example 
 
   // 2. KPI: count of Issue, filter Maturity State is not Closed.
   await page.getByTestId('add-visual').click();
+  await page.getByTestId('question-blank').click();
   await pane(page).getByTestId('kind-kpi').click();
   await notClosed(page, 0);
   await pane(page).getByTestId('visual-title').fill('Open (fields)');
@@ -57,6 +60,7 @@ test('build a report by clicking and dragging fields; numbers match the example 
 
   // 3. KPI: overdue = also Due Date before today (a click on the field, with the Filters box chosen).
   await page.getByTestId('add-visual').click();
+  await page.getByTestId('question-blank').click();
   await pane(page).getByTestId('kind-kpi').click();
   await notClosed(page, 0);
   await pane(page).getByTestId('field-dueDate').dragTo(pane(page).getByTestId('well-filters'));
@@ -66,6 +70,7 @@ test('build a report by clicking and dragging fields; numbers match the example 
 
   // 4. Stacked bar: click State (→ X-axis) and Priority (→ Stack by); the title follows.
   await page.getByTestId('add-visual').click();
+  await page.getByTestId('question-blank').click();
   await pane(page).getByTestId('kind-stackedBar').click();
   await pane(page).getByTestId('field-state').click();
   await pane(page).getByTestId('field-priority').click();
@@ -77,6 +82,7 @@ test('build a report by clicking and dragging fields; numbers match the example 
 
   // 5. Change Actions per affected item type: a field two objects away, found by search.
   await page.getByTestId('add-visual').click();
+  await page.getByTestId('question-blank').click();
   await pane(page).getByTestId('report-root').selectOption({ label: 'Change Action' });
   await pane(page).getByTestId('field-search').fill('item type');
   await pane(page).getByTestId('field-affectedItem_itemType').dragTo(pane(page).getByTestId('well-axis'));
@@ -87,6 +93,7 @@ test('build a report by clicking and dragging fields; numbers match the example 
 
   // 6. A table: Issue name, state and the Change Action that resolves it.
   await page.getByTestId('add-visual').click();
+  await page.getByTestId('question-blank').click();
   await pane(page).getByTestId('report-root').selectOption({ label: 'Issue' });
   await pane(page).getByTestId('kind-table').click();
   await pane(page).getByTestId('field-name').click();
@@ -118,26 +125,70 @@ test('build a report by clicking and dragging fields; numbers match the example 
   expect(errors).toEqual([]);
 });
 
-test('the demo report opens with every visual working, on every tab', async ({ page }) => {
+/** The six standard reports (config/reports/std-*.json): board id, title and tab ids. */
+const STANDARD: readonly [string, string, readonly string[]][] = [
+  ['stdCcb', 'Change Control Board', ['decide', 'impact']],
+  ['stdProject', 'Project Management', ['overview', 'risks']],
+  ['stdTeamleaders', 'Teamleaders', ['workload', 'followUp']],
+  ['stdEngineers', 'Engineers', ['myWork', 'items']],
+  ['stdBurndown', 'Burn down per context', ['all', 'dsk', 'dsr', 'msr']],
+  ['stdMilestones', 'Milestone reviews', ['overview', 'pdr', 'cdr']],
+];
+
+test('the six standard reports open with every visual working, on every tab', async ({ page }) => {
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(url);
-  await page.getByTestId('load-demo').click();
-  await expect(page.getByTestId('board-title')).toHaveText('Demo: Issues & Change Actions');
-  for (const [tab, count] of [['tab1', 7], ['tab2', 3], ['tab3', 3]] as const) {
-    await page.getByTestId(`board-tab-${tab}`).click();
-    const grid = page.getByTestId('board-grid');
-    await expect(grid.locator('article.visual')).toHaveCount(count);
-    await expect(grid.getByText('Loading…')).toHaveCount(0);
-    await expect(grid.getByRole('alert')).toHaveCount(0);
-    await expect(grid.getByTestId('visual-hint')).toHaveCount(0);
+  await expect(page.getByTestId('load-demo')).toHaveCount(0);
+  for (const [id, title, tabs] of STANDARD) {
+    await page.getByTestId(`team-${id}`).click();
+    await expect(page.getByTestId('board-title')).toHaveText(title);
+    for (const tab of tabs) {
+      await page.getByTestId(`board-tab-${tab}`).click();
+      const grid = page.getByTestId('board-grid');
+      await expect(grid.locator('article.visual').first()).toBeVisible();
+      await expect(grid.getByText('Loading…')).toHaveCount(0);
+      await expect(grid.getByRole('alert')).toHaveCount(0);
+      await expect(grid.getByTestId('visual-hint')).toHaveCount(0);
+    }
   }
-  // How it is built: Edit, then Build on a visual shows its wells.
-  await page.getByTestId('board-tab-tab1').click();
-  await page.getByTestId('toggle-edit').click();
-  await visual(page, 'Open Issues by state and priority').getByTestId('edit-visual').click();
-  await expect(pane(page).getByTestId('well-axis')).toContainText('Maturity State');
-  await expect(pane(page).getByTestId('well-legend')).toContainText('Priority');
-  await expect(page.getByTestId('inspector')).toContainText('0 rejected');
   expect(errors).toEqual([]);
+});
+
+test('a burn down line per context; a click lists what is still open', async ({ page }) => {
+  await page.goto(url);
+  await page.getByTestId('team-stdBurndown').click();
+  await page.getByTestId('board-tab-dsk').click();
+  const burn = visual(page, 'Open Issues per DSKSystem');
+  await burn.locator('summary', { hasText: 'Data' }).click();
+  // One line per DSKSystem context.
+  await expect(burn.getByRole('columnheader')).toHaveText(['Week', 'DSK-001', 'DSK-002', 'DSK-003']);
+  const cell = burn.getByTestId('data-cell').last();
+  const n = Number((await cell.innerText()).replace(/D/g, ''));
+  await cell.click();
+  await expect(page.getByTestId('drill-row')).toHaveCount(n);
+});
+
+test('a newcomer gets a finished visual from a question and narrows it with one click', async ({ page }) => {
+  await page.goto(url);
+  // Everyday view: only the reports, no inspector, no advanced tabs.
+  await expect(page.getByTestId('inspector')).toHaveCount(0);
+  await expect(page.getByTestId('tab-datasets')).toHaveCount(0);
+
+  await page.getByTestId('new-board').click();
+  await page.getByTestId('add-visual').click();
+  await page.getByTestId('question-openIssues').click();
+  const open = await kpi(page, 'How many Issues are open?');
+  expect(open).toBeGreaterThan(0);
+
+  // Change it in plain words: "Only overdue" narrows it, and switching it off brings the number back.
+  await visual(page, 'How many Issues are open?').getByTestId('edit-visual').click();
+  await expect(pane(page).getByTestId('chip-open')).toHaveAttribute('aria-pressed', 'true');
+  await pane(page).getByTestId('chip-overdue').click();
+  const overdue = await kpi(page, 'How many Issues are open?');
+  expect(overdue).toBeGreaterThan(0);
+  expect(overdue).toBeLessThan(open);
+  await pane(page).getByTestId('chip-overdue').click();
+  expect(await kpi(page, 'How many Issues are open?')).toBe(open);
 });

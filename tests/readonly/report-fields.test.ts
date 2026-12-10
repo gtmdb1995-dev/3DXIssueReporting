@@ -11,7 +11,7 @@ const TODAY = '2026-12-01';
 
 describe('report editor: every field only reads', async () => {
   const gateway = createGateway({ asOf: TODAY, seed: 3, transport: 'offline' });
-  const schema = await loadSchema(gateway);
+  const schema = await loadSchema();
 
   it.each(schema.concepts.map((c) => c.name))('all fields reachable from %s', async (concept) => {
     const groups = modelGroups(schema, emptyDataset(concept));

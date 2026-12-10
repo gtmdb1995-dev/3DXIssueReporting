@@ -1,0 +1,351 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "active",
+  "owner": "Standard report",
+  "description": "Workload of the team: open and overdue work per person, by state and priority, with the lists to follow up.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "stdTeamleaders",
+      "name": "Teamleaders",
+      "filters": [
+        {
+          "field": "owner",
+          "label": "Owner (Issues)",
+          "values": []
+        },
+        {
+          "field": "responsible",
+          "label": "Responsible (Change Actions)",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "workload",
+          "name": "Workload",
+          "visuals": [
+            {
+              "id": "issuesPerOwner",
+              "title": "Open Issues per owner",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "owner"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "state"
+                }
+              }
+            },
+            {
+              "id": "casPerResp",
+              "title": "Open Change Actions per responsible",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "responsible"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "state"
+                }
+              }
+            },
+            {
+              "id": "overduePerOwner",
+              "title": "Overdue Issues per owner",
+              "kind": "bar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "owner"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "latePerResp",
+              "title": "Late Change Actions per responsible",
+              "kind": "bar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "responsible"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "ownerPriority",
+              "title": "Open Issues: owner × priority",
+              "kind": "pivot",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "owner"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "priority"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "followUp",
+          "name": "Follow up",
+          "visuals": [
+            {
+              "id": "overdue",
+              "title": "Overdue Issues",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "priority",
+                  "owner",
+                  "dueDate",
+                  "issueContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            },
+            {
+              "id": "stuck",
+              "title": "Issues waiting to be assigned",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "in",
+                    "values": [
+                      "Create",
+                      "Assign"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "priority",
+                  "owner",
+                  "dueDate",
+                  "issueContext_name"
+                ]
+              },
+              "sort": {
+                "field": "created",
+                "direction": "asc"
+              },
+              "limit": 200
+            },
+            {
+              "id": "lateCa",
+              "title": "Late Change Actions",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "severity",
+                  "responsible",
+                  "dueDate",
+                  "changeContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": []
+}

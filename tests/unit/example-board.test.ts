@@ -21,7 +21,7 @@ describe('example board (examples/board-issues-and-cas.json)', () => {
 
   it('every visual works on the synthetic data, and the KPIs match a direct count', async () => {
     const gateway = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
-    const schema = await loadSchema(gateway);
+    const schema = await loadSchema();
     const runs = new Map<string, DatasetResult>();
     for (const d of file.datasets) runs.set(d.id, await runDataset(gateway, schema, d, { today: TODAY, allAttributes: true }));
     expect(describeBoard(board as never, (id) => runs.get(id)?.fields)).toEqual([]);

@@ -1,10 +1,9 @@
 {
   "schemaVersion": 1,
-  "_note": "Live platform settings, used only by the wafdata transport. VERIFY every value in the platform spike (CLAUDE.md rule 6). The transport refuses to send while any value is TODO_VERIFY.",
+  "_note": "Live platform settings, used only by the wafdata transport. VERIFY every value in the platform spike (CLAUDE.md rule 6). The transport refuses to send while any value is TODO_VERIFY. All R2026x services used are on 3DSpace.",
   "wafdataModule": "DS/WAFData/WAFData",
   "services": {
-    "3dspace": "TODO_VERIFY",
-    "3dsearch": "TODO_VERIFY"
+    "3dspace": "TODO_VERIFY"
   },
   "requestTimeoutMs": 30000,
   "preferences": {

@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue';
 import type { ReadOnlyGateway } from '../api/gateway';
 import type { PlatformObject, SchemaResponse } from '../api/types';
-import { expandOne, relationshipsOf, type RelationshipView } from '../engine';
+import { expandOne, PlatformReader, relationshipsOf, type RelationshipView } from '../engine';
 import { formatValue } from './format';
 
 const props = defineProps<{ gateway: ReadOnlyGateway; schema: SchemaResponse; object: PlatformObject }>();
@@ -16,6 +16,11 @@ interface Group {
 
 const groups = ref<Group[]>([]);
 const loading = ref(false);
+/**
+ * One reader while the panel is open: objects read for one row are not read again for the next,
+ * and the costly reverse lookups ("from Issue") are built once, not on every click.
+ */
+const reader = new PlatformReader(props.gateway);
 
 function summaryFields(concept: string): string[] {
   const names = props.schema.concepts.find((c) => c.name === concept)?.attributes.map((a) => a.name) ?? [];
@@ -37,6 +42,7 @@ watch(
             view.relationship.name,
             view.direction,
             summaryFields(view.target),
+            reader,
           );
           return { view, items };
         } catch (err) {

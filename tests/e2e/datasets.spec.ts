@@ -13,6 +13,8 @@ async function previewRows(page: Page): Promise<string[][]> {
 
 test('build "overdue per owner" in the UI only, export it, reload, import it, same result', async ({ page }) => {
   await page.goto(url);
+  // The inspector and the advanced tabs are behind "Show technical details".
+  await page.getByTestId('show-technical').check();
   await page.getByTestId('tab-datasets').click();
   await expect(page.getByTestId('ds-concept')).toContainText('Issue');
   await page.getByTestId('dataset-name').fill('Overdue per owner');
@@ -60,6 +62,7 @@ test('build "overdue per owner" in the UI only, export it, reload, import it, sa
   // Fresh page with empty storage, import the file, same numbers
   await page.evaluate(() => localStorage.clear());
   await page.reload();
+  await page.getByTestId('show-technical').check();
   await page.getByTestId('tab-datasets').click();
   await page.getByTestId('import-file').setInputFiles(file);
   await expect(page.getByTestId('notice')).toContainText('Imported 1 dataset');
@@ -74,6 +77,8 @@ test('build "overdue per owner" in the UI only, export it, reload, import it, sa
 
 test('import the example datasets and run "Issues created vs. closed per month"', async ({ page }) => {
   await page.goto(url);
+  // The inspector and the advanced tabs are behind "Show technical details".
+  await page.getByTestId('show-technical').check();
   await page.getByTestId('tab-datasets').click();
   await page.getByTestId('import-file').setInputFiles(examples);
   await expect(page.getByTestId('notice')).toContainText('Imported 7 datasets');
@@ -88,6 +93,8 @@ test('import the example datasets and run "Issues created vs. closed per month"'
 
 test('a bad file is refused with a clear message', async ({ page }) => {
   await page.goto(url);
+  // The inspector and the advanced tabs are behind "Show technical details".
+  await page.getByTestId('show-technical').check();
   await page.getByTestId('tab-datasets').click();
   await page.getByTestId('import-file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{"hello":1}') });
   await expect(page.getByTestId('notice')).toContainText('not an Insight Widget datasets file');

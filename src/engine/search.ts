@@ -1,14 +1,19 @@
-import { buildSearchRequests, limits } from '../api/builders';
 import type { ReadOnlyGateway } from '../api/gateway';
-import type { PlatformObject, QuerySpec, SearchResponse } from '../api/types';
-import { ApiError, errorText } from './api-error';
+import { conceptOf } from '../api/platform-model';
+import type { PlatformObject, QuerySpec } from '../api/types';
+import { matchesFilter, project, QueryError, sortObjects, validateQuery } from './query';
+import { PlatformReader } from './reader';
 
 export interface SearchResult {
+  /** Objects that meet the filter, sorted, with the selected attributes. */
   readonly rows: readonly PlatformObject[];
-  /** Number of matching objects on the platform. */
+  /** Number of rows (objects that meet the filter among those loaded). */
   readonly total: number;
-  /** True when the row cap stopped fetching before all matches were loaded. */
+  /** Objects read from the platform before the filter. */
+  readonly loaded: number;
+  /** True when the row cap stopped loading; there may be more objects on the platform. */
   readonly truncated: boolean;
+  /** Search pages requested. */
   readonly pages: number;
 }
 
@@ -16,27 +21,38 @@ export interface SearchOptions {
   readonly pageSize?: number;
   /** Hard cap per refresh (config/app.json maxRowsPerRefresh). */
   readonly maxRows?: number;
+  /** Share reads with later relationship calls (one reader per run). */
+  readonly reader?: PlatformReader;
+  /** Relationship `$fields` to read along with each object. */
+  readonly fields?: readonly string[];
 }
 
-/** Fetches every page of a QuerySpec through the gateway, up to the row cap. */
+/**
+ * Runs a QuerySpec: search (ids), read each object, then filter, sort and select here.
+ * The filter is checked before any call, so a wrong query costs nothing.
+ */
 export async function runSearch(gateway: ReadOnlyGateway, spec: QuerySpec, options: SearchOptions = {}): Promise<SearchResult> {
-  const pageSize = options.pageSize ?? limits.pageSize;
-  const maxRows = Math.min(options.maxRows ?? limits.maxRowsPerRefresh, limits.maxRowsPerRefresh);
-  const rows: PlatformObject[] = [];
-  let total = 0;
-  let page = 0;
-  while (rows.length < maxRows) {
-    page += 1;
-    const size = Math.min(pageSize, maxRows - rows.length);
-    // Pages keep a fixed size so skip stays aligned; only the rows needed to reach the cap are kept.
-    const [request] = buildSearchRequests(spec, { page, pageSize });
-    if (!request) break;
-    const response = await gateway.send(request);
-    if (response.status !== 200) throw new ApiError(response.status, errorText(response.body, response.status));
-    const body = response.body as SearchResponse;
-    total = body.total;
-    rows.push(...body.items.slice(0, size));
-    if (body.items.length < pageSize || rows.length >= total) break;
+  let def;
+  try {
+    def = conceptOf(spec.concept);
+  } catch {
+    throw new QueryError(`unknown concept "${spec.concept}"`);
   }
-  return { rows, total, truncated: rows.length < total, pages: page };
+  const { filter, orderBy } = validateQuery(def, spec);
+  const reader = options.reader ?? new PlatformReader(gateway);
+  const found = await reader.search(def.name, {
+    ...(spec.searchText ? { searchText: spec.searchText } : {}),
+    ...(options.pageSize ? { pageSize: options.pageSize } : {}),
+    ...(options.maxRows ? { maxRows: options.maxRows } : {}),
+    ...(options.fields ? { fields: options.fields } : {}),
+  });
+  let rows = filter ? found.objects.filter((o) => matchesFilter(o, filter)) : [...found.objects];
+  if (orderBy) rows = sortObjects(rows, orderBy);
+  return {
+    rows: rows.map((o) => project(o, spec.select)),
+    total: rows.length,
+    loaded: found.objects.length,
+    truncated: found.truncated,
+    pages: found.pages,
+  };
 }

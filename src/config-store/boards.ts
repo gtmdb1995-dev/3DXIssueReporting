@@ -16,6 +16,8 @@ import {
   MAX_HIGHLIGHTS,
   REPORT_FILTER_OPS,
   VISUAL_KINDS,
+  BURNDOWN_BUCKETS,
+  type BurndownSpec,
   VISUAL_SIZES,
   type BoardDef,
   type BoardFilterDef,
@@ -145,8 +147,19 @@ function parseVisual(raw: unknown, at: string): VisualDef {
   };
 }
 
-/** M8 settings: drill-through, Top N, KPI target, table highlights. */
-function optional(raw: Obj, where: string): Pick<VisualDef, 'drillTo' | 'top' | 'target' | 'highlights'> {
+function parseBurndown(raw: unknown, at: string): BurndownSpec {
+  if (!isObj(raw)) return fail(at, 'invalid burn down');
+  const from = str(raw, 'from', at, true);
+  return {
+    start: str(raw, 'start', at) as string,
+    end: str(raw, 'end', at) as string,
+    ...(raw.bucket === undefined ? {} : { bucket: oneOf(raw.bucket, BURNDOWN_BUCKETS, at, 'bucket') }),
+    ...(from === undefined ? {} : { from }),
+  };
+}
+
+/** M8 settings: drill-through, Top N, KPI target, table highlights; burn down dates. */
+function optional(raw: Obj, where: string): Pick<VisualDef, 'drillTo' | 'top' | 'target' | 'highlights' | 'burndown'> {
   const drillTo = str(raw, 'drillTo', where, true);
   const top = num(raw, 'top', where);
   if (top !== undefined && !Number.isInteger(top)) fail(where, '"top" must be a whole number');
@@ -155,6 +168,7 @@ function optional(raw: Obj, where: string): Pick<VisualDef, 'drillTo' | 'top' | 
     ...(top === undefined ? {} : { top }),
     ...(raw.target === undefined ? {} : { target: parseTarget(raw.target, where) }),
     ...(raw.highlights === undefined ? {} : { highlights: parseHighlights(raw, where) }),
+    ...(raw.burndown === undefined ? {} : { burndown: parseBurndown(raw.burndown, where) }),
   };
 }
 

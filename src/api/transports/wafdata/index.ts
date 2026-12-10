@@ -51,6 +51,22 @@ function queryString(query: Readonly<Record<string, QueryValue>> | undefined): s
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
+/** The errorMessage of a 3DSpace error body (object or JSON text), if any. */
+function backendMessage(body: unknown): string | undefined {
+  let value = body;
+  if (typeof value === 'string') {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { errorCode, errorMessage } = value as { errorCode?: unknown; errorMessage?: unknown };
+  const parts = [errorCode, errorMessage].filter((p): p is string => typeof p === 'string' && p !== '');
+  return parts.length ? parts.join(': ') : undefined;
+}
+
 /** The full URL of an approved request: the service's verified base URL + the checked path. */
 export function urlOf(request: ApprovedRequest, platform: PlatformConfig): string {
   const base = platform.services[request.service];
@@ -106,7 +122,13 @@ export function createWafDataTransport(options: WafDataTransportOptions): Transp
             timeout: platform.requestTimeoutMs,
             onComplete: (body) =>
               finish(() => resolve({ status: 200, body, bytes: typeof body === 'string' ? body.length : JSON.stringify(body ?? null).length })),
-            onFailure: (error) => finish(() => reject(new LiveTransportError(`Platform request failed: ${error instanceof Error ? error.message : String(error)}`))),
+            // onFailure gets (error, backendResponse, headers); 3DSpace errors carry { errorCode, errorMessage }.
+            onFailure: (error, body) =>
+              finish(() => {
+                const detail = backendMessage(body);
+                const base = error instanceof Error ? error.message : String(error);
+                reject(new LiveTransportError(`Platform request failed: ${base}${detail ? ` (${detail})` : ''}`));
+              }),
             onTimeout: () => finish(() => reject(new LiveTransportError(`Platform request timed out after ${platform.requestTimeoutMs} ms`))),
           });
         });

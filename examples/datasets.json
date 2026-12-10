@@ -23,8 +23,7 @@
       "filter": {
         "combine": "and",
         "items": [
-          { "attribute": "state", "op": "neq", "value": "Completed" },
-          { "attribute": "state", "op": "neq", "value": "Cancelled" }
+          { "attribute": "state", "op": "neq", "value": "Complete" }
         ]
       },
       "related": [],

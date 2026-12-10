@@ -33,7 +33,7 @@ import {
 
 const TODAY = '2026-12-01';
 const gateway = createGateway({ asOf: TODAY, seed: 1, transport: 'offline' });
-const schema = await loadSchema(gateway);
+const schema = await loadSchema();
 const store = new DataStore(generateDataSet({ asOf: TODAY, seed: 1 }));
 const none = () => undefined;
 
@@ -232,8 +232,8 @@ describe('wells', () => {
   it('titles and hints', () => {
     const v = visual('bar', { axis: [{ field: 'resolvedBy_severity' }], legend: { field: 'priority' }, values: [{ id: 'm1', op: 'count' }] });
     expect(autoTitle(v, schema, none)).toBe('Count of Issue by Change Action › Severity and Priority');
-    expect(reportHint(visual('bar', {}))).toBe('Drag a field to X-axis and Values.');
-    expect(reportHint(visual('kpi', {}))).toMatch(/Values/);
+    expect(reportHint(visual('bar', {}))).toBe('Next: pick what to group by, e.g. Maturity State and what to show, e.g. "Count".');
+    expect(reportHint(visual('kpi', {}))).toMatch(/what to show/);
     expect(reportHint(v)).toBeUndefined();
   });
 

@@ -16,17 +16,19 @@ All settings are files in `config/`, read at build time. They are checked when t
 | File | Setting | Default | Meaning |
 | --- | --- | --- | --- |
 | `app.json` | `liveTransportEnabled` | `false` | Master switch for the live connection. While `false`, the widget only shows synthetic data. |
-| `app.json` | `pageSize`, `maxRowsPerRefresh` | 100, 5000 | Search page size and the cap per dataset refresh. |
-| `endpoints.json` | `endpoints.*.path` | `TODO_VERIFY/...` | Paths of the four read-only calls (search, object, expand, types). |
-| `platform.json` | `services` | `TODO_VERIFY` | Base URL per service (`3dspace`, `3dsearch`), `https` only. |
+| `app.json` | `pageSize`, `maxRowsPerRefresh` | 100, 5000 | Search page size and the cap per dataset refresh. Every object found is read with its own call. |
+| `app.json` | `readConcurrency` | 6 | Platform calls in flight at once, per refresh. |
+| `endpoints.json` | `endpoints.*.path` | `TODO_VERIFY/resources/v1/modeler/...` | The six read-only GET calls (search and read for Issue, Change Action, Engineering Item), documented for R2026x. Remove the `TODO_VERIFY/` prefix once verified. |
+| `platform.json` | `services` | `TODO_VERIFY` | Base URL of `3dspace`, `https` only. |
 | `platform.json` | `wafdataModule` | `DS/WAFData/WAFData` | Module name of the platform's request library. |
 | `platform.json` | `requestTimeoutMs` | 30000 | Timeout per platform call. |
 | `platform.json` | `preferences.maxBytes` | 100000 | Maximum size of the widget's saved settings. |
 
 The live connection is locked until **both** are true:
 
-1. `liveTransportEnabled` is `true`, and
-2. no endpoint path and no service URL contains `TODO_VERIFY`.
+1. `liveTransportEnabled` is `true`,
+2. no endpoint path and no service URL contains `TODO_VERIFY`, and
+3. the widget preference `securityContext` holds the user's `Role.Organization.CollabSpace` (sent as the `SecurityContext` header).
 
 While locked, `widget.html` shows the synthetic data with a banner that says why. Verifying the paths and URLs is the job of the platform spike (`PLAN.md`); do not guess them.
 
@@ -41,11 +43,11 @@ While locked, `widget.html` shows the synthetic data with a banner that says why
    - `X-Content-Type-Options: nosniff`.
    - `Cache-Control: no-cache`, so users get a new version at once.
 4. Register it in 3DDashboard as an **Additional App** (or the equivalent in our release) for a pilot group, pointing to the URL of `widget.html`.
-5. Open it on a dashboard. Check the top line (**Live** or **Offline**) and the Request inspector: every call must be `GET` or the search `POST`, with status `sent`.
+5. Open it on a dashboard. Check the top line (**Live** or **Offline**) and the Request inspector: every call must be `GET`, with status `sent`.
 
 ## Team reports (`config/reports/`)
 
-Team reports are report files that every user sees under **Team reports**, read-only, with **Copy to my reports**. There is no XML and no server part.
+Team reports are report files that every user sees under **Team reports**, read-only, with **Copy to my reports**. There is no XML and no server part. The six standard reports (`config/reports/std-*.json`: Change Control Board, Project Management, Teamleaders, Engineers, Burn down per context, Milestone reviews) are team reports too; change or remove them like any other.
 
 1. Build the report in the widget and click **Export**. That file is a team report as it is.
 2. Optionally add three fields at the top level of the file:

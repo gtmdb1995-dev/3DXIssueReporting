@@ -8,15 +8,15 @@ interface FilterField {
   readonly dataType: DataType;
 }
 
-export type ReportFilterOp = 'in' | 'notIn' | 'empty' | 'notEmpty' | 'beforeToday' | 'afterToday' | 'before' | 'after' | 'gt' | 'lt';
-export const REPORT_FILTER_OPS: readonly ReportFilterOp[] = ['in', 'notIn', 'empty', 'notEmpty', 'beforeToday', 'afterToday', 'before', 'after', 'gt', 'lt'];
+export type ReportFilterOp = 'in' | 'notIn' | 'empty' | 'notEmpty' | 'beforeToday' | 'afterToday' | 'lastDays' | 'before' | 'after' | 'gt' | 'lt';
+export const REPORT_FILTER_OPS: readonly ReportFilterOp[] = ['in', 'notIn', 'empty', 'notEmpty', 'beforeToday', 'afterToday', 'lastDays', 'before', 'after', 'gt', 'lt'];
 
 export interface ReportFilter {
   readonly field: string;
   readonly op: ReportFilterOp;
   /** For in / notIn. */
   readonly values?: readonly string[];
-  /** For before / after (YYYY-MM-DD) and gt / lt (a number). */
+  /** For before / after (YYYY-MM-DD), gt / lt (a number) and lastDays (a whole number of days). */
   readonly value?: string;
 }
 
@@ -48,6 +48,12 @@ export function filterFormula(f: ReportFilter, field: FilterField): string | und
       return `${id} < today()`;
     case 'afterToday':
       return `${id} > today()`;
+    case 'lastDays': {
+      // "Created in the last 30 days": from 30 days ago up to and including today. Relative, so it never goes stale.
+      const n = Number(f.value);
+      if (f.value === undefined || f.value.trim() === '' || !Number.isInteger(n) || n < 0) return undefined;
+      return `(${id} >= today() - ${n} and ${id} <= today())`;
+    }
     case 'before':
     case 'after':
       if (!f.value || !ISO.test(f.value)) return undefined;

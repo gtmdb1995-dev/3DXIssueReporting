@@ -8,7 +8,7 @@ test.beforeAll(() => {
   if (!existsSync(distIndex)) throw new Error('dist/index.html missing: run `npm run build` first');
 });
 
-test('dist/index.html opens from file:// with no network and loads the schema', async ({ page }) => {
+test('dist/index.html opens from file:// with no network and has the schema built in', async ({ page }) => {
   const requests: string[] = [];
   const errors: string[] = [];
   page.on('request', (r) => {
@@ -21,12 +21,15 @@ test('dist/index.html opens from file:// with no network and loads the schema', 
 
   const url = pathToFileURL(distIndex).href;
   await page.goto(url);
+  // The inspector and the advanced tabs are behind "Show technical details".
+  await page.getByTestId('show-technical').check();
 
   await expect(page.getByTestId('title')).toHaveText('Insight Widget');
   await expect(page.getByTestId('tab-boards')).toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('tab-datasets').click();
   await expect(page.getByTestId('ds-concept')).toContainText('Change Action');
-  await expect(page.getByTestId('call')).toHaveCount(1);
+  // The schema is the built-in platform model (src/api/platform-model.ts): no call.
+  await expect(page.getByTestId('call')).toHaveCount(0);
   expect(requests, 'no network requests').toEqual([]);
   expect(errors, 'no console or page errors').toEqual([]);
 });

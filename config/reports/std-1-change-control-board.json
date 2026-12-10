@@ -1,0 +1,444 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "active",
+  "owner": "Standard report",
+  "description": "For the CCB meeting: Change Actions waiting for a decision, their severity, impact per context and on items, and what is late.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "stdCcb",
+      "name": "Change Control Board",
+      "filters": [
+        {
+          "field": "severity",
+          "label": "Severity",
+          "values": []
+        },
+        {
+          "field": "state",
+          "label": "Maturity State",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "decide",
+          "name": "To decide",
+          "visuals": [
+            {
+              "id": "inApproval",
+              "title": "Waiting for approval",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "in",
+                    "values": [
+                      "In Approval"
+                    ]
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 10,
+                "critical": 20
+              }
+            },
+            {
+              "id": "approved",
+              "title": "Approved, not complete yet",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "in",
+                    "values": [
+                      "Approved"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "lateCa",
+              "title": "Late Change Actions",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 5,
+                "critical": 15
+              }
+            },
+            {
+              "id": "highOpen",
+              "title": "Open, high severity",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "severity",
+                    "op": "in",
+                    "values": [
+                      "High"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "bySeverity",
+              "title": "Open Change Actions by state and severity",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "state"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "severity"
+                }
+              }
+            },
+            {
+              "id": "byContext",
+              "title": "Open Change Actions per context",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "changeContext_name"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "state"
+                }
+              }
+            },
+            {
+              "id": "agenda",
+              "title": "Agenda: Change Actions waiting for approval",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "in",
+                    "values": [
+                      "In Approval"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "severity",
+                  "responsible",
+                  "dueDate",
+                  "changeContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        },
+        {
+          "id": "impact",
+          "name": "Impact",
+          "visuals": [
+            {
+              "id": "itemTypes",
+              "title": "Items changed by open Change Actions, by type",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "affectedItem_itemType"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "severity"
+                }
+              }
+            },
+            {
+              "id": "issuesPerCa",
+              "title": "Issues resolved by open Change Actions, by priority",
+              "kind": "bar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [
+                  {
+                    "field": "resolvedByOf_priority"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "items",
+              "title": "Open Change Actions and the items they change",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "state",
+                  "severity",
+                  "affectedItem_name",
+                  "affectedItem_title",
+                  "affectedItem_state"
+                ]
+              },
+              "sort": {
+                "field": "name",
+                "direction": "asc"
+              },
+              "limit": 200
+            },
+            {
+              "id": "late",
+              "title": "Late Change Actions",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "severity",
+                  "responsible",
+                  "dueDate",
+                  "changeContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": []
+}

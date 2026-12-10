@@ -43,6 +43,21 @@ export interface LiveGatewayOptions {
   readonly enabled?: boolean;
   readonly platform?: PlatformConfig;
   readonly endpoints?: EndpointConfig;
+  /**
+   * The user's security context, "Role.Organization.CollabSpace" (with or without the "ctx::"
+   * prefix). Every 3DSpace call needs it as the SecurityContext header.
+   */
+  readonly securityContext?: string;
+}
+
+/** The SecurityContext header value: "ctx::" prefix, URL-encoded (Developer Assistance, "Consuming 3DSpace Web Service"). */
+export function securityContextHeader(value: string): string {
+  const trimmed = value.trim();
+  // Three non-empty parts; names may contain spaces (organizations, collaborative spaces), not line breaks.
+  if (!/^(ctx::)?[^.\s][^.\r\n\0]*\.[^.\s][^.\r\n\0]*\.[^.\s][^.\r\n\0]*$/.test(trimmed)) {
+    throw new LiveDisabledError(`Security context "${value}" is not "Role.Organization.CollabSpace"`);
+  }
+  return encodeURIComponent(trimmed.startsWith('ctx::') ? trimmed : `ctx::${trimmed}`);
 }
 
 /** Why the live connection cannot be used now, or an empty list. Checks the flag first. */
@@ -56,14 +71,21 @@ export function liveProblems(
 }
 
 /**
- * Builds the gateway to the live platform, behind two locks: the flag in config/app.json, and
- * every endpoint path and service URL verified (no TODO_VERIFY). Throws LiveDisabledError otherwise.
+ * Builds the gateway to the live platform, behind three locks: the flag in config/app.json,
+ * every endpoint path and service URL verified (no TODO_VERIFY), and a security context for the
+ * user. Throws LiveDisabledError otherwise.
  */
 export async function createLiveGateway(options: LiveGatewayOptions): Promise<ReadOnlyGateway> {
   const platform = options.platform ?? platformConfig;
   const endpoints = options.endpoints ?? endpointConfig;
   const problems = liveProblems(options.enabled ?? app.liveTransportEnabled, platform, endpoints);
   if (problems.length) throw new LiveDisabledError(problems.join('; '));
+  if (!options.securityContext) throw new LiveDisabledError('No security context: set the widget preference "securityContext" (Role.Organization.CollabSpace)');
+  const securityContext = securityContextHeader(options.securityContext);
   const waf = await loadWafData(options.amdRequire, platform.wafdataModule);
-  return new ReadOnlyGateway({ config: endpoints, transport: createWafDataTransport({ waf, platform, endpoints }) });
+  return new ReadOnlyGateway({
+    config: endpoints,
+    transport: createWafDataTransport({ waf, platform, endpoints }),
+    headers: { SecurityContext: securityContext },
+  });
 }

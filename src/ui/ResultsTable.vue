@@ -21,8 +21,8 @@ const visible = computed(() => props.result.rows.slice(0, MAX_RENDERED));
       data-testid="summary"
     >
       <strong data-testid="row-count">{{ result.rows.length }}</strong> of
-      <strong data-testid="total">{{ result.total }}</strong> matching objects loaded in
-      {{ result.pages }} {{ result.pages === 1 ? 'page' : 'pages' }}
+      <strong data-testid="total">{{ result.total }}</strong> matching objects
+      ({{ result.loaded }} read; search in {{ result.pages }} {{ result.pages === 1 ? 'page' : 'pages' }})
       <span
         v-if="result.truncated"
         class="warn"

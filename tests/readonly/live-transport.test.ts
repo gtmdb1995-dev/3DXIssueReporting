@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createLiveGateway, endpointConfig, liveProblems, LiveDisabledError, platformConfig, ReadOnlyGateway } from '../../src/api/gateway';
+import { createLiveGateway, endpointConfig, liveProblems, LiveDisabledError, platformConfig, ReadOnlyGateway, securityContextHeader } from '../../src/api/gateway';
 import { createWafDataTransport, LiveTransportError, unverified, urlOf, type WafData, type WafRequestOptions } from '../../src/api/transports/wafdata';
 import { loadWafData } from '../../src/api/transports/wafdata/load';
 import { baseUrlProblem, parsePlatformConfig, type PlatformConfig } from '../../src/api/transports/wafdata/platform-config';
@@ -54,7 +54,7 @@ describe('live transport: locked until verified', () => {
   it('the repository config is locked: flag off and every path TODO_VERIFY', () => {
     expect(liveProblems()).toEqual(['The live connection is switched off ("liveTransportEnabled": false in config/app.json)']);
     const problems = liveProblems(true);
-    expect(problems.join('\n')).toMatch(/endpoint "search": path not verified/);
+    expect(problems.join('\n')).toMatch(/endpoint "issueSearch": path not verified/);
     expect(problems.join('\n')).toMatch(/service "3dspace": not verified yet/);
   });
 
@@ -69,7 +69,7 @@ describe('live transport: locked until verified', () => {
     const { waf, calls } = fakeWaf();
     const transport = createWafDataTransport({ waf, platform: platformConfig, endpoints: endpointConfig });
     const gateway = new ReadOnlyGateway({ config: endpointConfig, transport });
-    await expect(gateway.send({ method: 'GET', service: '3dspace', path: 'TODO_VERIFY/types', purpose: 'Load types' })).rejects.toThrow(/locked/);
+    await expect(gateway.send({ method: 'GET', service: '3dspace', path: 'TODO_VERIFY/resources/v1/modeler/dsiss/issue/search', purpose: 'Search' })).rejects.toThrow(/locked/);
     expect(calls).toEqual([]);
   });
 
@@ -154,10 +154,47 @@ describe('live transport: what it sends', () => {
   it('createLiveGateway, with flag on and verified config, loads WAFData and sends through the gateway', async () => {
     const { waf, calls } = fakeWaf();
     const amdRequire = vi.fn((mods: string[], onLoad: (...m: unknown[]) => void) => onLoad(waf));
-    const gateway = await createLiveGateway({ amdRequire, enabled: true, platform: verifiedPlatform, endpoints: verifiedEndpoints });
+    const gateway = await createLiveGateway({ amdRequire, enabled: true, platform: verifiedPlatform, endpoints: verifiedEndpoints, securityContext: 'Reader.Org Name.Space' });
     await gateway.send({ method: 'GET', service: '3dspace', path: 'test/types', purpose: 'Load types' });
     expect(amdRequire.mock.calls[0]?.[0]).toEqual([platformConfig.wafdataModule]);
     expect(calls[0]?.url).toBe('https://platform.test/space/test/types');
+    // Every call carries the user's security context, "ctx::" prefixed and URL-encoded.
+    expect(calls[0]?.options.headers).toMatchObject({ SecurityContext: 'ctx%3A%3AReader.Org%20Name.Space' });
+    expect(gateway.log.all()[0]).toMatchObject({ outcome: 'ok' });
+  });
+
+  it('createLiveGateway refuses without a security context, before loading anything', async () => {
+    const amdRequire = vi.fn();
+    await expect(createLiveGateway({ amdRequire, enabled: true, platform: verifiedPlatform, endpoints: verifiedEndpoints })).rejects.toThrow(/security context/);
+    expect(amdRequire).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['Reader.Org.Space', 'ctx%3A%3AReader.Org.Space'],
+    ['ctx::Reader.Org.Space', 'ctx%3A%3AReader.Org.Space'],
+    [' VPLMProjectLeader.Company Name.Common Space ', 'ctx%3A%3AVPLMProjectLeader.Company%20Name.Common%20Space'],
+  ])('security context %j is sent as %s', (value, header) => {
+    expect(securityContextHeader(value)).toBe(header);
+  });
+
+  it.each(['', 'Reader', 'Reader.Org', 'a.b.c.d', 'ctx::'])('refuses security context %j', (value) => {
+    expect(() => securityContextHeader(value)).toThrow(LiveDisabledError);
+  });
+
+  it('keeps "dseng:EngItem" inside the service URL', () => {
+    const req = forged({ path: 'resources/v1/modeler/dseng/dseng:EngItem/AB12', query: { $fields: 'x' } });
+    expect(urlOf(req, verifiedPlatform)).toBe('https://platform.test/space/resources/v1/modeler/dseng/dseng:EngItem/AB12?%24fields=x');
+  });
+
+  it('a 3DSpace error body ({ errorCode, errorMessage }) is part of the error text', async () => {
+    const failing: WafData = {
+      authenticatedRequest: (_url, options) => {
+        options.onFailure(new Error('NetworkError: return ResponseCode with value "401"'), { errorCode: 'NoContext', errorMessage: 'missing security context' });
+      },
+    };
+    const transport = createWafDataTransport({ waf: failing, platform: verifiedPlatform, endpoints: verifiedEndpoints });
+    const gateway = new ReadOnlyGateway({ config: verifiedEndpoints, transport });
+    await expect(gateway.send({ method: 'GET', service: '3dspace', path: 'test/types', purpose: 'x' })).rejects.toThrow(/401.*NoContext: missing security context/);
   });
 });
 
@@ -173,7 +210,7 @@ describe('loading WAFData', () => {
 
 describe('config/platform.json', () => {
   it('parses the repository file', () => {
-    expect(platformConfig.services).toEqual({ '3dspace': 'TODO_VERIFY', '3dsearch': 'TODO_VERIFY' });
+    expect(platformConfig.services).toEqual({ '3dspace': 'TODO_VERIFY' });
   });
   it.each([
     [{ schemaVersion: 2 }, /schemaVersion/],

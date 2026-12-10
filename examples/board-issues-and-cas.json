@@ -191,12 +191,7 @@
           {
             "attribute": "state",
             "op": "neq",
-            "value": "Completed"
-          },
-          {
-            "attribute": "state",
-            "op": "neq",
-            "value": "Cancelled"
+            "value": "Complete"
           }
         ]
       },

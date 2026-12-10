@@ -35,7 +35,7 @@ UI (boards, builders)
    ▼
 Analytics engine  ──►  Request builder  ──►  ReadOnlyGateway  ──►  Transport
 (group/aggregate/       (turns QuerySpec      (allowlist, GET/       ├─ OfflineTransport       ← now
- pivot, calc fields)     into ApiRequest[])    search-POST only,     └─ WafDataTransport       ← later (on-prem)
+ pivot, calc fields)     into ApiRequest[])    GET only (R2026x),    └─ WafDataTransport       ← later (on-prem)
                                                logs every call)
 ```
 
@@ -96,22 +96,21 @@ Attribute names, maturity states and relationship names are **illustrative**. In
 
 ## 5. Request builders (the "API calls")
 
-The request builders turn a `QuerySpec` into the platform calls. Endpoint paths live in **`config/endpoints.json`**, not in code, because they must be verified against our release in the Phase 1 platform spike.
+The request builders turn a `QuerySpec` into the platform calls. Endpoint paths live in **`config/endpoints.json`**, not in code. *As built (R2026x):* they are the documented 3DSpace services (Issue `dsiss`, Change Action `dslc`, Engineering `dseng`), all `GET`, behind a `TODO_VERIFY/` prefix until the platform spike has called them. Details, costs and open points: `docs/platform-api-findings.md`.
 
 ```jsonc
-// config/endpoints.json  – placeholders, VERIFY against your release's developer docs
+// config/endpoints.json (excerpt): documented R2026x paths, still locked by the TODO_VERIFY/ prefix
 {
-  "search":   { "service": "3dsearch", "method": "POST", "path": "TODO_VERIFY/search",  "readOnly": true },
-  "object":   { "service": "3dspace",  "method": "GET",  "path": "TODO_VERIFY/{type}/{id}" },
-  "expand":   { "service": "3dspace",  "method": "GET",  "path": "TODO_VERIFY/{type}/{id}/{relationship}" },
-  "typeInfo": { "service": "3dspace",  "method": "GET",  "path": "TODO_VERIFY/types" }
+  "issueSearch": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/search" },
+  "issueRead":   { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/{id}" }
+  // ... changeActionSearch/Read (dslc), engItemSearch/Read (dseng)
 }
 ```
 
-Builders to implement:
-- `buildSchemaRequests()`: list concepts and attributes.
-- `buildSearchRequests(spec, page)`: type, predicates, selected attributes, paging (page size configurable, default 100; hard cap per refresh, default 5,000).
-- `buildExpandRequests(ids, relationship, direction)`: follow one relationship level (max depth 2), in either direction (e.g. Issue → CA via `resolvedBy`, and CA → its Issues in reverse).
+Builders:
+- `buildSearchRequest(concept, page)`: `$searchStr` (optional), `$top`, `$skip` (page size configurable, default 100, max 1000; hard cap per refresh, default 5,000). The platform search takes no filter or sort: the engine applies those after reading (`engine/query.ts`).
+- `buildReadRequest(concept, id, fields)`: one object, with relationship blocks via `$fields` (e.g. Issue `resolvedBy`, Change Action `proposedChanges`).
+- The schema is not loaded: it is the model in `src/api/platform-model.ts`. Relationships are followed by `engine/reader.ts` (out: read with `$fields`; in: reverse index over the `from` objects).
 
 The offline transport must support exactly these request kinds. Any other request → error "not supported offline", so gaps show up early.
 
@@ -120,7 +119,7 @@ The offline transport must support exactly these request kinds. Any other reques
 ## 6. Read-only guarantee (testable offline)
 
 - `ReadOnlyGateway` is the **only** module allowed to call a transport (enforced by an ESLint rule: no imports of transports outside the gateway).
-- Allowed: `GET` to allowlisted paths; `POST` only to endpoints flagged `"readOnly": true` (search).
+- Allowed: `GET` to allowlisted paths; `POST` only to endpoints flagged `"readOnly": true` (none in use since the R2026x rework).
 - Rejected: `PUT`, `PATCH`, `DELETE`, any non-allowlisted path, any request carrying a CSRF/security-token header.
 - The widget never calls a token or CSRF endpoint.
 - **Tests:**

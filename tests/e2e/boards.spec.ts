@@ -56,6 +56,8 @@ const kpi = async (page: Page, title: string) => Number((await visual(page, titl
 test('build the Issues & Change Actions board in the UI, use it, export, import: same board', async ({ page }) => {
   const { requests, errors } = watch(page);
   await page.goto(url);
+  // The inspector and the advanced tabs are behind "Show technical details".
+  await page.getByTestId('show-technical').check();
 
   // The example datasets from M4 (importing datasets is not building the board).
   await page.getByTestId('tab-datasets').click();
@@ -128,7 +130,8 @@ test('build the Issues & Change Actions board in the UI, use it, export, import:
   await page.getByTestId('drill-row').first().click();
   const relatedPanel = page.locator('.drill .related');
   await expect(relatedPanel).toContainText(/Affected/i);
-  await expect(relatedPanel.locator('li').first()).toContainText(/PRD-|DOC-/);
+  const affected = relatedPanel.locator('section', { has: page.locator('h3', { hasText: 'Affected Item' }) });
+  await expect(affected.locator('li').first()).toContainText(/PRD-|DOC-/);
 
   // 8. Exports: CSV, XLSX and PNG of the trend. Switching tabs clears the chart selection.
   await expect(page.getByTestId('cross-filter')).toContainText('Maturity State = In Work');

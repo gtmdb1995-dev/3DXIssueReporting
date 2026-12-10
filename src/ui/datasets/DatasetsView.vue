@@ -368,7 +368,7 @@ async function importFile(event: Event) {
           class="summary"
           data-testid="preview-stats"
         >
-          <strong>{{ result.fetched }}</strong> of {{ result.total }} objects fetched ·
+          <strong>{{ result.fetched }}</strong> matching of {{ result.total }} objects read ·
           <strong data-testid="kept">{{ result.rows.length }}</strong> rows kept ·
           <strong>{{ result.table.rows.length }}</strong> result rows ·
           {{ result.calls }} calls

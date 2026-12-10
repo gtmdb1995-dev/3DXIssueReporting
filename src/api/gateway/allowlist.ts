@@ -38,12 +38,16 @@ function matchTemplate(templatePath: string, path: string): Record<string, strin
   return params;
 }
 
-/** All endpoints whose path template matches (service and method are checked by the gateway). */
+/**
+ * All endpoints whose path template matches (service and method are checked by the gateway),
+ * the most literal first: `.../issue/search` is the search endpoint, not `.../issue/{id}` with
+ * id "search".
+ */
 export function findPathMatches(config: EndpointConfig, path: string): AllowlistMatch[] {
   const matches: AllowlistMatch[] = [];
   for (const [endpoint, template] of Object.entries(config.endpoints)) {
     const params = matchTemplate(template.path, path);
     if (params) matches.push({ endpoint, template, params: Object.freeze(params) });
   }
-  return matches;
+  return matches.sort((a, b) => Object.keys(a.params).length - Object.keys(b.params).length);
 }

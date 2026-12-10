@@ -68,24 +68,45 @@ const reject = (code: RejectionCode, message: string): GatewayDecision => ({ all
 /**
  * The one door to the platform (CLAUDE.md rules 1 and 2). Every request is snapshotted,
  * checked against the allowlist from config/endpoints.json, logged, and only then handed to
- * the transport. GET to allowlisted paths; POST only to endpoints flagged readOnly.
+ * the transport. GET to allowlisted paths; POST only to endpoints flagged readOnly (the R2026x
+ * endpoints in use are all GET).
  */
 export class ReadOnlyGateway {
   readonly log: RequestLog;
   private readonly transport: Transport;
   private readonly config: EndpointConfig;
   private readonly now: () => number;
+  private readonly headers: Readonly<Record<string, string>> | undefined;
   private nextId = 1;
 
-  constructor(options: { config: EndpointConfig; transport: Transport; log?: RequestLog; now?: () => number }) {
+  constructor(options: {
+    config: EndpointConfig;
+    transport: Transport;
+    log?: RequestLog;
+    now?: () => number;
+    /**
+     * Headers added to every request before it is checked and logged, e.g. the user's
+     * SecurityContext for the live platform. They pass the same header rules as any other.
+     */
+    headers?: Readonly<Record<string, string>>;
+  }) {
     this.config = options.config;
     this.transport = options.transport;
     this.log = options.log ?? new RequestLog();
     this.now = options.now ?? (() => Date.now());
+    this.headers = options.headers && Object.keys(options.headers).length ? { ...options.headers } : undefined;
+  }
+
+  /** The request with the gateway's own headers added (the request's own headers win). */
+  private withHeaders(input: ApiRequest): ApiRequest {
+    if (!this.headers || !isRecord(input)) return input;
+    const own = isRecord(input.headers) ? input.headers : {};
+    return { ...input, headers: { ...this.headers, ...own } };
   }
 
   /** Pure check: never calls the transport and never logs. */
-  check(input: ApiRequest): GatewayDecision {
+  check(original: ApiRequest): GatewayDecision {
+    const input = this.withHeaders(original);
     // Snapshot first, so getters or later mutation cannot change what was checked.
     let req: ApiRequest;
     try {
@@ -179,8 +200,9 @@ export class ReadOnlyGateway {
   }
 
   /** Checks, logs and (if allowed) sends the request. Throws GatewayRejection when refused. */
-  async send(input: ApiRequest): Promise<ApiResponse> {
-    const decision = this.check(input);
+  async send(original: ApiRequest): Promise<ApiResponse> {
+    const input = this.withHeaders(original); // what gets logged
+    const decision = this.check(original); // check() adds the same headers itself
     const id = this.nextId++;
     const started = this.now();
     const base = {

@@ -2,8 +2,10 @@
 // index.html (standalone, offline, connect-src 'none') and widget.html (3DDashboard entry).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const dist = new URL('../dist/', import.meta.url).pathname;
+// fileURLToPath, not URL.pathname: on Windows the pathname is "/C:/...", which is not a path.
+const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const errors = [];
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })

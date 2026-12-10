@@ -1,0 +1,423 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "active",
+  "owner": "Standard report",
+  "description": "Project overview: open and late work, the trend, the burn down, and where the work sits per context and milestone review.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "stdProject",
+      "name": "Project Management",
+      "filters": [
+        {
+          "field": "priority",
+          "label": "Priority",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "overview",
+          "name": "Overview",
+          "visuals": [
+            {
+              "id": "openI",
+              "title": "Open Issues",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "overdueI",
+              "title": "Overdue Issues",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 10,
+                "critical": 30
+              }
+            },
+            {
+              "id": "openCa",
+              "title": "Open Change Actions",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "lateCa",
+              "title": "Late Change Actions",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": []
+              },
+              "target": {
+                "better": "lower",
+                "warning": 5,
+                "critical": 15
+              }
+            },
+            {
+              "id": "burnI",
+              "title": "Issues still open, per week",
+              "kind": "burndown",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [],
+                "columns": []
+              },
+              "burndown": {
+                "start": "created",
+                "end": "closedDate",
+                "bucket": "week"
+              }
+            },
+            {
+              "id": "created",
+              "title": "Issues created per month",
+              "kind": "line",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "created",
+                    "bucket": "month"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [],
+                "columns": []
+              }
+            },
+            {
+              "id": "perContext",
+              "title": "Open Issues per context",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "issueContext_name"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "state"
+                }
+              }
+            },
+            {
+              "id": "perMilestone",
+              "title": "Open Issues per milestone review",
+              "kind": "stackedBar",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "l",
+              "report": {
+                "concept": "Issue",
+                "axis": [
+                  {
+                    "field": "milestoneReview"
+                  }
+                ],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  }
+                ],
+                "columns": [],
+                "legend": {
+                  "field": "priority"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "risks",
+          "name": "Risks",
+          "visuals": [
+            {
+              "id": "overdue",
+              "title": "Overdue Issues",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "priority",
+                  "owner",
+                  "dueDate",
+                  "issueContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            },
+            {
+              "id": "noCa",
+              "title": "Open Issues without a Change Action",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "resolvedBy_name",
+                    "op": "empty"
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "priority",
+                  "owner",
+                  "created",
+                  "issueContext_name"
+                ]
+              },
+              "sort": {
+                "field": "created",
+                "direction": "asc"
+              },
+              "limit": 200
+            },
+            {
+              "id": "lateCaList",
+              "title": "Late Change Actions",
+              "kind": "table",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "xl",
+              "report": {
+                "concept": "ChangeAction",
+                "axis": [],
+                "values": [],
+                "filters": [
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Complete"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "beforeToday"
+                  }
+                ],
+                "columns": [
+                  "name",
+                  "title",
+                  "state",
+                  "severity",
+                  "responsible",
+                  "dueDate",
+                  "changeContext_name"
+                ]
+              },
+              "sort": {
+                "field": "dueDate",
+                "direction": "asc"
+              },
+              "limit": 200
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "datasets": []
+}

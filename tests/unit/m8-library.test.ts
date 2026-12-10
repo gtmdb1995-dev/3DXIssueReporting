@@ -2,12 +2,10 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { createGateway } from '../../src/api/gateway';
 import { copyFromLibrary, parseLibrary, parseLibraryFile } from '../../src/config-store/library';
 import { checkBoards, didYouMean, emptyReport, loadSchema, type BoardDef, type VisualDef } from '../../src/engine';
 
-const TODAY = '2026-12-01';
-const schema = await loadSchema(createGateway({ asOf: TODAY, seed: 1, transport: 'offline' }));
+const schema = await loadSchema();
 const DIR = join(__dirname, '../../config/reports');
 const files = Object.fromEntries(readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => [`../../config/reports/${f}`, JSON.parse(readFileSync(join(DIR, f), 'utf8')) as unknown]));
 
@@ -96,7 +94,7 @@ describe('checkBoards gives readable problems', () => {
     const text = p.join('\n');
     expect(text).toContain('drills through to a tab that does not exist');
     expect(text).toContain('board filter "Owner" uses the field "ownr", which no visual has (did you mean "owner"?)');
-    expect(text).toContain('"v2": not finished: Drag a field to X-axis.');
+    expect(text).toContain('"v2": not finished: Next: pick what to group by, e.g. Maturity State.');
   });
   it('checks M8 settings on the compiled visual', () => {
     const p = check(board([visual('v1', { kind: 'line', size: 'l', top: 3 }, { axis: [{ field: 'created' }] })]));

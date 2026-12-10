@@ -1,10 +1,46 @@
 {
   "schemaVersion": 1,
-  "_note": "Placeholders. VERIFY every path against the developer docs of our 3DEXPERIENCE release in the platform spike (CLAUDE.md rule 6).",
+  "_note": "Paths of the 3DSpace REST services in the R2026x Developer Assistance (Issue dsiss v1.4.0, Change Action dslc v1.13.0, Engineering dseng v1.4.1), relative to the 3DSpace service URL. Documented, not yet verified on our platform: the TODO_VERIFY/ prefix keeps the live transport locked until the platform spike has called each one (CLAUDE.md rule 6, docs/platform-api-findings.md). All GET: the widget needs no POST. contextSearch and contextRead are not documented paths but placeholders: which service reads a context object (DSKSystem, Design Space Reference, Manufacturing Space Reference) is still to be found.",
   "endpoints": {
-    "search": { "service": "3dsearch", "method": "POST", "path": "TODO_VERIFY/search", "readOnly": true },
-    "object": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}" },
-    "expand": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/{type}/{id}/{relationship}" },
-    "typeInfo": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/types" }
+    "issueSearch": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/search"
+    },
+    "issueRead": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/{id}"
+    },
+    "changeActionSearch": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/search"
+    },
+    "changeActionRead": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/{id}"
+    },
+    "engItemSearch": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/search"
+    },
+    "engItemRead": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/{id}"
+    },
+    "contextSearch": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/context/search"
+    },
+    "contextRead": {
+      "service": "3dspace",
+      "method": "GET",
+      "path": "TODO_VERIFY/context/{id}"
+    }
   }
 }

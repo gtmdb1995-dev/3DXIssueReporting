@@ -1,7 +1,7 @@
-import { buildExpandRequests } from '../api/builders';
 import type { ReadOnlyGateway } from '../api/gateway';
-import type { Direction, ExpandResponse, PlatformObject, RelationshipDef, SchemaResponse } from '../api/types';
-import { ApiError, errorText } from './api-error';
+import type { Direction, PlatformObject, RelationshipDef, SchemaResponse } from '../api/types';
+import { project } from './query';
+import { PlatformReader } from './reader';
 
 export interface RelationshipView {
   readonly relationship: RelationshipDef;
@@ -25,7 +25,10 @@ export function relationshipsOf(schema: SchemaResponse, concept: string): Relati
   return views;
 }
 
-/** Follows one relationship from one object. */
+/**
+ * Follows one relationship from one object. Pass the run's reader to share its cache;
+ * "in" is costly without one (see PlatformReader.related).
+ */
 export async function expandOne(
   gateway: ReadOnlyGateway,
   concept: string,
@@ -33,10 +36,8 @@ export async function expandOne(
   relationship: string,
   direction: Direction,
   select: readonly string[] = [],
+  reader: PlatformReader = new PlatformReader(gateway),
 ): Promise<readonly PlatformObject[]> {
-  const [request] = buildExpandRequests(concept, [id], relationship, { direction, select });
-  if (!request) return [];
-  const response = await gateway.send(request);
-  if (response.status !== 200) throw new ApiError(response.status, errorText(response.body, response.status));
-  return (response.body as ExpandResponse).items;
+  const objects = await reader.related(concept, id, relationship, direction);
+  return objects.map((o) => project(o, select));
 }

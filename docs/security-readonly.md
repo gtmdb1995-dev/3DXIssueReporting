@@ -39,6 +39,7 @@ The Insight Widget **reads** Issues, Change Actions and related items from 3DEXP
 | Team reports (`config/reports/`) | Bundled at build time (no run-time fetch, C11); parsed with the same strict validation as imports; read-only in the UI, copying only adds to the user's own boards (`config-store/library.ts`, `m8-library.test.ts`) |
 | Spreadsheet formula injection in exports | CSV puts a `'` before text starting with `= + - @`, tab or CR (`src/export/csv.ts`); XLSX writes every value as an inline string or number, never a formula (`src/export/xlsx.ts`); both in `export.test.ts` |
 | Too much data loaded (denial of service on the browser or platform) | `pageSize`, `maxRowsPerRefresh`, `maxExpandDepth`, request timeout (`config/app.json`, `config/platform.json`). Data is read from the search index only; relations are followed with batched index searches (`relatedBatchSize`); the only per-object database read is for non-indexed classification attributes, only when used and capped (`maxClassificationReads`); answers are cached (`cacheSeconds`) and Refresh is rate-limited (`minRefreshSeconds`). Tests: `tests/unit/database-load.test.ts`, `tests/e2e/load.spec.ts`. |
+| Drag to the native client used to change data (M10) | The widget only puts a description of a catalog part (id, type, name) on the browser's drag data (`dataTransfer.setData`, `src/engine/drag-payload.ts`); it sends nothing. Any insert is done by the native client, under the user's own account and rights. Tests: `tests/unit/space-report.test.ts`, `tests/e2e/spaces.spec.ts` (no request other than index searches). |
 | Preferences filled with large data | C9 size cap; error shown, nothing written |
 
 ## 4. Dependencies
@@ -57,5 +58,6 @@ Runtime code bundled into the build (see `../THIRD_PARTY.md`): Vue 3.5 (MIT), EC
 2. That the search endpoint used with `POST` is read-only on our release.
 3. WAFData `authenticatedRequest` option names and behaviour (does it add headers of its own?), and the response shapes.
 4. The UWA `widget` object, `getValue`/`setValue`, and the platform's own preference size limit.
-5. The final `Content-Security-Policy` header for `widget.html` in our 3DDashboard.
+5. The 3DXContent drag format the native client accepts (`envId`, `contextId`, `serviceId`), and the names of the space relations in the index (M10).
+6. The final `Content-Security-Policy` header for `widget.html` in our 3DDashboard.
 6. Pilot test in a non-production tenant with a read-only test user, reviewing the platform's access logs for the widget's calls.

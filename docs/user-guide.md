@@ -96,6 +96,23 @@ In the report editor, the **Format** box under the wells offers what fits the vi
 
 On a saved report, **Pin** on a visual makes this widget show only that visual (with the report's filters). Use it to build a 3DDashboard from several small Insight widgets, each pinned to a different visual. **Show the full report** undoes it. The pin is kept with your reports.
 
+## Spaces: parts against their intended space
+
+The **Spaces** tab compares the logical design with the physical design. In the logical design every part has an *intended space* (the Design Space Reference) and an *intended part* (the catalog part). The tab shows, per logical part:
+
+| Status | Meaning |
+| --- | --- |
+| Placed in intended space | The implemented physical part sits under a volume of its intended space. |
+| Wrong space | It sits under a volume of another space. |
+| Placed, under no volume | It is placed, but there is no volume between it and its system. |
+| Implement relation missing | A physical part with the same identifier exists, but the implement relation is not there. |
+| Not placed | There is no physical part yet. |
+| No intended space | The logical part has no space assigned. |
+
+Click a tile or a cell of the *Parts per intended space* table to list those parts. **CSV** exports the list.
+
+**Drag to the native client.** For a part that is not placed, drag the intended catalog part (marked ⠿) into the native client and drop it under the volume shown in *Drop under*. The widget only hands over which part it is; the native client inserts it under your own account. The widget itself never changes data.
+
 ## Checks on import
 
 **Import…** checks the file against the platform's object types and fields. Problems are listed under the message, with a suggestion where possible, e.g. *unknown field "stat" (did you mean "state"?)* or *the value "Hgh" does not exist (did you mean "High"?)*. The file is imported anyway, so you can fix it in the editor.

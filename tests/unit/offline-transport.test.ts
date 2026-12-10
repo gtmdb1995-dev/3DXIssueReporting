@@ -26,8 +26,19 @@ describe('offline transport: schema', () => {
     const res = await gateway.send(one(buildSchemaRequests()));
     expect(res.status).toBe(200);
     const body = res.body as { concepts: { name: string }[]; relationships: { name: string }[] };
-    expect(body.concepts.map((c) => c.name)).toEqual(['Issue', 'ChangeAction', 'Item']);
-    expect(body.relationships.map((r) => r.name)).toEqual(['reportedAgainst', 'resolvedBy', 'affectedItem', 'realizedItem']);
+    expect(body.concepts.map((c) => c.name)).toEqual(['Issue', 'ChangeAction', 'Item', 'LogicalSystem', 'LogicalPart', 'DesignSpace', 'PhysicalVolume', 'PhysicalPart', 'CatalogPart']);
+    expect(body.relationships.map((r) => r.name)).toEqual([
+      'inSystem',
+      'spaceAssignment',
+      'intendedPart',
+      'implementRelation',
+      'inVolume',
+      'volumeSpace',
+      'reportedAgainst',
+      'resolvedBy',
+      'affectedItem',
+      'realizedItem',
+    ]);
   });
 });
 

@@ -16,3 +16,5 @@ export * from './board';
 export * from './model';
 export * from './report';
 export * from './validate';
+export { runSpaceReport, spaceMatrix, spaceModelProblems, SPACE_MODEL, SPACE_STATUSES, SPACE_STATUS_LABELS, type SpaceRow, type SpaceReport, type SpaceStatus, type Ref } from './space-report';
+export { dragContent, DRAG_MIME, OFFLINE_DRAG_CONTEXT, type DragContent, type DragContext, type DragItem } from './drag-payload';

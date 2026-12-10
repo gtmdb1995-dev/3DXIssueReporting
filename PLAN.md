@@ -84,6 +84,13 @@ There is **no Excel or CSV import**. Offline, the transport answers from a synth
   - `resolvedBy`: Issue → Change Action
   - `affectedItem`: Change Action → Item
   - `realizedItem`: Change Action → Item (the next revision of an affected item)
+- Space relations (M10, illustrative names, `TODO_VERIFY`): `Logical System`, `Logical Part` (the instance identifier, e.g. `100A001`), `Design Space` (Design Space Reference), `Physical Volume`, `Physical Part`, `Catalog Part`, with
+  - `inSystem`: Logical Part → Logical System
+  - `spaceAssignment`: Logical Part → Design Space (the intended space)
+  - `intendedPart`: Logical Part → Catalog Part (the intended part)
+  - `implementRelation`: Logical Part → Physical Part
+  - `inVolume`: Physical Part → Physical Volume (the volume somewhere between the part and its system in the physical tree)
+  - `volumeSpace`: Physical Volume → Design Space
 - A schema (concepts, attributes, data types `string|number|date|enum|person|bool`, enum values) is part of the data set and answers the schema request.
 
 ### 4.3 What the data must contain (for the low-code test reports)
@@ -245,6 +252,14 @@ Ideas taken from the TECHNIA Helium / Value Components comparison, without their
 
 *Done when:* `tests/unit/database-load.test.ts`, builder and gateway tests for the new requests, `tests/e2e/load.spec.ts`, and all earlier tests pass with the same report numbers.
 
+**M10 – Space relations and drag to the native client** (branch `claude/space-relations`)
+- New tab **Spaces** (`ui/spaces/SpacesView.vue`, `engine/space-report.ts`): each logical part against its intended space (logical) and where its physical part is (physical), read through the index only (one search per concept and relation batch, no per-object reads).
+- Status per logical part: *Placed in intended space*, *Wrong space*, *Placed, under no volume*, *Implement relation missing* (a physical part with the same instance identifier exists but has no implement relation), *Not placed*, *No intended space*.
+- Reports: status tiles, a matrix *parts per intended space × status*, and a list with search, system filter and CSV export. Clicking a tile or a matrix cell filters the list.
+- Drag to the native client (`engine/drag-payload.ts`): for a part that is not placed, the intended catalog part can be dragged; the widget only hands over a 3DXContent payload (object id, type, name) plus the volume to drop it under. Inserting is done by the native client under the user's own account; the widget writes nothing. The payload format, `envId` and `contextId` are `TODO_VERIFY`.
+- Synthetic data: 5 systems, 7 design spaces, ~90 logical parts, generated from its own seed so the earlier data and report numbers are unchanged.
+*Done when:* `tests/unit/space-report.test.ts` (status of every part checked against the store, call count, exact drag payload) and `tests/e2e/spaces.spec.ts` pass with all earlier tests.
+
 **Later – Platform spike (on the on-premise test environment)**
 Verify the endpoint templates, enable `wafdata`, compare live responses with offline responses, register as an Additional App for a pilot group.
 
@@ -256,6 +271,7 @@ Verify the endpoint templates, enable `wafdata`, compare live responses with off
 - The real **maturity states** and attribute names of Issue and Change Action in our release (to align the synthetic names in the platform spike).
 - Platform **release/FD level**, to verify the endpoint templates later.
 - The first **5–10 reports** users will build themselves, to check the low-code builders cover them.
+- For M10: the real names of the space assignment, intended part, implement relation and volume relations; whether the index holds them; how the volume level between part and system is found; and the 3DXContent drag format (`envId`, `contextId`, `serviceId`) the native client accepts.
 - Approval to use the listed **libraries** (licences) and any internal coding standards.
 
 ---

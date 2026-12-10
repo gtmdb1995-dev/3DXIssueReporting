@@ -33,6 +33,9 @@ const classAttr = (classification: string, indexed: boolean, name: string, displ
   classification,
 });
 
+export const PART_STATES = ['In Work', 'Frozen', 'Released'] as const;
+export const PART_KINDS = ['Equipment', 'Instrument', 'Valve', 'Cabinet'] as const;
+
 export const DEFECT_CODES = ['DIM', 'MAT', 'WLD', 'SUR', 'ASM'] as const;
 export const MATERIAL_GRADES = ['S235', 'S355', 'S460', 'AISI 316L'] as const;
 export const COATINGS = ['None', 'Galvanized', 'Painted', 'Powder coated'] as const;
@@ -84,8 +87,56 @@ export const SCHEMA: Schema = {
         classAttr('Material', false, 'coating', 'Coating', 'enum', COATINGS),
       ],
     },
+    // The logical ↔ physical space model. A logical part (an instance in a logical system) is
+    // assigned to a Design Space Reference (its intended space) and to a catalog part (its intended
+    // part). In the physical structure, a system has one Physical Volume per space it uses; a
+    // physical part sits under a volume (at some level between the part and its system), and the
+    // volume points to its Design Space Reference. An implement relation links the logical part
+    // to its physical part. Names are illustrative, TODO_VERIFY in the platform spike.
+    {
+      name: 'LogicalSystem',
+      displayName: 'Logical System',
+      attributes: [attr('name', 'Name', 'string'), attr('title', 'Title', 'string'), attr('systemCode', 'System Code', 'string')],
+    },
+    {
+      name: 'LogicalPart',
+      displayName: 'Logical Part',
+      attributes: [
+        attr('name', 'Instance Identifier', 'string'),
+        attr('title', 'Title', 'string'),
+        attr('kind', 'Kind', 'enum', PART_KINDS),
+        attr('state', 'Maturity State', 'enum', PART_STATES),
+      ],
+    },
+    {
+      name: 'DesignSpace',
+      displayName: 'Design Space',
+      attributes: [attr('name', 'Name', 'string'), attr('title', 'Title', 'string')],
+    },
+    {
+      name: 'PhysicalVolume',
+      displayName: 'Physical Volume',
+      attributes: [attr('name', 'Name', 'string'), attr('title', 'Title', 'string'), attr('systemCode', 'System Code', 'string')],
+    },
+    {
+      name: 'PhysicalPart',
+      displayName: 'Physical Part',
+      attributes: [attr('name', 'Instance Identifier', 'string'), attr('title', 'Title', 'string'), attr('state', 'Maturity State', 'enum', PART_STATES)],
+    },
+    {
+      name: 'CatalogPart',
+      displayName: 'Catalog Part',
+      attributes: [attr('name', 'Name', 'string'), attr('title', 'Title', 'string'), attr('revision', 'Revision', 'string')],
+    },
   ],
   relationships: [
+    // Logical ↔ physical space model (illustrative names, TODO_VERIFY in the platform spike).
+    { name: 'inSystem', displayName: 'In System', from: 'LogicalPart', to: 'LogicalSystem' },
+    { name: 'spaceAssignment', displayName: 'Intended Space', from: 'LogicalPart', to: 'DesignSpace' },
+    { name: 'intendedPart', displayName: 'Intended Part', from: 'LogicalPart', to: 'CatalogPart' },
+    { name: 'implementRelation', displayName: 'Implemented By', from: 'LogicalPart', to: 'PhysicalPart' },
+    { name: 'inVolume', displayName: 'In Volume', from: 'PhysicalPart', to: 'PhysicalVolume' },
+    { name: 'volumeSpace', displayName: 'Design Space', from: 'PhysicalVolume', to: 'DesignSpace' },
     { name: 'reportedAgainst', displayName: 'Reported Against', from: 'Issue', to: 'Item' },
     { name: 'resolvedBy', displayName: 'Resolved By', from: 'Issue', to: 'ChangeAction' },
     { name: 'affectedItem', displayName: 'Affected Item', from: 'ChangeAction', to: 'Item' },

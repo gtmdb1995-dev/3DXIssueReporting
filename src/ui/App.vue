@@ -10,6 +10,7 @@ import RequestInspector from './RequestInspector.vue';
 import ResultsTable from './ResultsTable.vue';
 import BoardsView from './boards/BoardsView.vue';
 import DatasetsView from './datasets/DatasetsView.vue';
+import SpacesView from './spaces/SpacesView.vue';
 import { pinnedView, savedBoards } from './stores';
 
 const props = defineProps<{
@@ -32,7 +33,7 @@ const result = shallowRef<SearchResult | null>(null);
 const lastSpec = shallowRef<QuerySpec | null>(null);
 const selected = shallowRef<PlatformObject | null>(null);
 const busy = ref(false);
-const tab = ref<'boards' | 'datasets' | 'explore'>('boards');
+const tab = ref<'boards' | 'datasets' | 'explore' | 'spaces'>('boards');
 const error = ref('');
 
 /** Single-visual mode: a pinned visual that still exists in a saved report. */
@@ -142,7 +143,22 @@ async function run(spec: QuerySpec) {
       >
         Explore
       </button>
+      <button
+        type="button"
+        role="tab"
+        :aria-selected="tab === 'spaces'"
+        data-testid="tab-spaces"
+        @click="tab = 'spaces'"
+      >
+        Spaces
+      </button>
     </nav>
+
+    <SpacesView
+      v-if="schema && !single && tab === 'spaces'"
+      :gateway="gateway"
+      :schema="schema"
+    />
 
     <BoardsView
       v-if="schema && (tab === 'boards' || single)"

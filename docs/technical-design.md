@@ -90,5 +90,6 @@ CI (`.github/workflows/ci.yml`) runs typecheck, lint + static scan, unit tests, 
 
 - Relations are followed through the index with batched searches; whether the platform's index can answer "linked to these ids" (and in which field) is to be verified in the platform spike.
 - Classification attributes that are not indexed cost one database read per object; above `maxClassificationReads` objects a report must be filtered first. Asking for such attributes to be indexed removes the reads.
+- Space relations (M10): the relation names, whether the index holds space assignments, implement relations and the part–volume link, and the drag format for the native client (3DXContent, `envId`, `contextId`) are illustrative until the platform spike. Drag only hands data to the browser (`dataTransfer`); nothing is sent to the platform.
 - Everything runs in memory in the browser; `maxRowsPerRefresh` (5,000) keeps it responsive.
 - No server-side caching or scheduling: a board is computed when opened or refreshed.

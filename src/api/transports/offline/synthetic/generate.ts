@@ -5,6 +5,8 @@ import {
   DEFECT_CODES,
   ISSUE_PRIORITIES,
   MATERIAL_GRADES,
+  PART_KINDS,
+  PART_STATES,
   ITEM_TYPES,
   PEOPLE,
   SCHEMA,
@@ -229,7 +231,88 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     if (resolver) links.push({ from: id, relationship: 'resolvedBy', to: resolver.id });
   }
 
-  return { seed, asOf: options.asOf, schema: SCHEMA, objects: classify(objects, seed), links };
+  const spaces = spaceModel(seed);
+  return { seed, asOf: options.asOf, schema: SCHEMA, objects: [...classify(objects, seed), ...spaces.objects], links: [...links, ...spaces.links] };
+}
+
+const SPACES = ['Engine Room', 'Pump Room', 'Pipe Duct', 'Switchboard Room', 'Aft Store', 'Deck House', 'Bow Thruster Room'];
+const SYSTEMS = ['Cooling Water System', 'Fuel Oil System', 'Bilge System', 'Fire Main System', 'Ventilation System'];
+const CATALOG: readonly (readonly [string, (typeof PART_KINDS)[number]])[] = [
+  ['Centrifugal pump', 'Equipment'],
+  ['Heat exchanger', 'Equipment'],
+  ['Filter unit', 'Equipment'],
+  ['Pressure transmitter', 'Instrument'],
+  ['Temperature sensor', 'Instrument'],
+  ['Flow meter', 'Instrument'],
+  ['Butterfly valve', 'Valve'],
+  ['Check valve', 'Valve'],
+  ['3-way control valve', 'Valve'],
+  ['Control cabinet', 'Cabinet'],
+  ['Junction box', 'Cabinet'],
+];
+
+/**
+ * The logical ↔ physical space model, with its own random stream (nothing above changes). Every
+ * logical part gets one outcome, so each report status occurs: placed in its intended space,
+ * placed in another space, implemented but under no volume, a physical part with the same
+ * identifier but no implement relation, not placed yet, and no intended space at all.
+ */
+function spaceModel(seed: number): { objects: DataObject[]; links: Link[] } {
+  const rng = new Random(seed * 104_729 + 3);
+  const objects: DataObject[] = [];
+  const links: Link[] = [];
+  const used = new Set<string>();
+  const newId = (): string => {
+    let id = rng.hexId();
+    while (used.has(id)) id = rng.hexId();
+    used.add(id);
+    return id;
+  };
+  const add = (concept: string, attributes: Record<string, AttributeValue>): string => {
+    const id = newId();
+    objects.push({ id, concept, attributes });
+    return id;
+  };
+
+  const spaces = SPACES.map((title, i) => ({ id: add('DesignSpace', { name: `DSR-${String(i + 1).padStart(3, '0')}`, title }), title }));
+  const catalog = CATALOG.flatMap(([title, kind], i) =>
+    ['DN50', 'DN100'].map((size, j) => ({ id: add('CatalogPart', { name: `CAT-${String(i * 2 + j + 1).padStart(4, '0')}`, title: `${title} ${size}`, revision: rng.chance(0.7) ? 'A' : 'B' }), kind, title })),
+  );
+
+  SYSTEMS.forEach((title, s) => {
+    const code = String((s + 1) * 100);
+    const system = add('LogicalSystem', { name: `SYS-${code}`, title, systemCode: code });
+    // The spaces this system runs through: one Physical Volume each.
+    const mine = rng.sample(spaces, rng.int(2, 3));
+    const volumes = mine.map((space, v) => {
+      const id = add('PhysicalVolume', { name: `VOL-${code}-${String(v + 1).padStart(2, '0')}`, title: `${space.title} Volume (${code})`, systemCode: code });
+      links.push({ from: id, relationship: 'volumeSpace', to: space.id });
+      return { id, space };
+    });
+    const parts = rng.int(14, 22);
+    for (let n = 1; n <= parts; n++) {
+      const cat = rng.pick(catalog);
+      const identifier = `${code}A${String(n).padStart(3, '0')}`;
+      const state = rng.weighted([[PART_STATES[0], 4], [PART_STATES[1], 1], [PART_STATES[2], 2]] as const);
+      const logical = add('LogicalPart', { name: identifier, title: cat.title, kind: cat.kind, state });
+      links.push({ from: logical, relationship: 'inSystem', to: system });
+      if (rng.chance(0.95)) links.push({ from: logical, relationship: 'intendedPart', to: cat.id });
+      const outcome = rng.weighted([['placed', 60], ['wrongSpace', 9], ['noVolume', 3], ['implementMissing', 9], ['notPlaced', 13], ['noIntendedSpace', 6]] as const);
+      const home = rng.pick(volumes);
+      if (outcome !== 'noIntendedSpace') links.push({ from: logical, relationship: 'spaceAssignment', to: home.space.id });
+      const physical = (volume: { id: string } | null, implemented: boolean) => {
+        const id = add('PhysicalPart', { name: identifier, title: cat.title, state });
+        if (volume) links.push({ from: id, relationship: 'inVolume', to: volume.id });
+        if (implemented) links.push({ from: logical, relationship: 'implementRelation', to: id });
+      };
+      if (outcome === 'placed') physical(home, true);
+      else if (outcome === 'wrongSpace') physical(volumes.find((v) => v !== home) ?? home, true);
+      else if (outcome === 'noVolume') physical(null, true);
+      else if (outcome === 'implementMissing') physical(home, false);
+      else if (outcome === 'noIntendedSpace' && rng.chance(0.5)) physical(home, true);
+    }
+  });
+  return { objects, links };
 }
 
 const YIELD: Record<string, number> = { S235: 235, S355: 355, S460: 460, 'AISI 316L': 220 };

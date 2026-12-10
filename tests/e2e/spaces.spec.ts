@@ -53,3 +53,28 @@ test('space relations: statuses, filter by tile and matrix, drag the intended ca
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test('the space demo report opens with every visual working, on every tab, and matches the Spaces tab', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.getByTestId('tab-spaces').click();
+  const notPlaced = Number((await page.getByTestId('space-tile-notPlaced').locator('.n').innerText()).trim());
+  const missing = Number((await page.getByTestId('space-tile-implementMissing').locator('.n').innerText()).trim());
+
+  await page.getByTestId('tab-boards').click();
+  await page.getByTestId('load-space-demo').click();
+  await expect(page.getByTestId('board-title')).toHaveText('Demo: Space relations');
+  for (const [tab, count] of [['tab1', 7], ['tab2', 6], ['tab3', 3]] as const) {
+    await page.getByTestId(`board-tab-${tab}`).click();
+    const grid = page.getByTestId('board-grid');
+    await expect(grid.locator('article.visual')).toHaveCount(count);
+    await expect(grid.getByText('Loading…')).toHaveCount(0);
+    await expect(grid.getByRole('alert')).toHaveCount(0);
+    await expect(grid.getByTestId('visual-hint')).toHaveCount(0);
+  }
+  const kpi = page.getByTestId('board-grid').locator('article.visual', { hasText: 'Without implement relation (to place or to link)' });
+  await expect(kpi).toContainText(String(notPlaced + missing));
+  await expect(page.getByTestId('inspector')).toContainText('0 rejected');
+  expect(errors).toEqual([]);
+});

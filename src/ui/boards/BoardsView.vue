@@ -52,7 +52,7 @@ import type { OptionContext } from './chart-option';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
 import ReportPane from '../report/ReportPane.vue';
-import { demoBoard } from '../demo-board';
+import { demoBoard, spaceDemoBoard } from '../demo-board';
 
 const props = defineProps<{
   /** The gateway, usually behind the request cache (clear() empties it, for Refresh). */
@@ -275,6 +275,11 @@ function open(b: BoardDef, edit = false) {
 function openDemo() {
   open(demoBoard(props.schema));
   notice.value = 'Demo report opened. It is built only from fields (click Edit, then Build on a visual to see how). Save it to keep it.';
+}
+/** Opens the ready-made space relations demo report (not saved until you click Save). */
+function openSpaceDemo() {
+  open(spaceDemoBoard(props.schema));
+  notice.value = 'Space relations demo opened. It is built only from fields (click Edit, then Build on a visual to see how). Save it to keep it. The Spaces tab shows the status per part and lets you drag parts to the native client.';
 }
 /** Opens a team report, read-only. */
 function openTeam(entry: LibraryEntry, b: BoardDef) {
@@ -670,6 +675,15 @@ function openRow(row: Row) {
           @click="openDemo"
         >
           Demo report
+        </button>
+        <button
+          v-if="demo"
+          type="button"
+          class="secondary"
+          data-testid="load-space-demo"
+          @click="openSpaceDemo"
+        >
+          Space demo
         </button>
         <input
           ref="fileInput"

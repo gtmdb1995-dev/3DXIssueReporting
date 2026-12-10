@@ -111,6 +111,8 @@ The **Spaces** tab compares the logical design with the physical design. In the 
 
 Click a tile or a cell of the *Parts per intended space* table to list those parts. **CSV** exports the list.
 
+**Space demo** (on the Reports tab, offline) opens a ready-made report on the same data, built from fields like any other report, so you can change and save it: the logical design, the physical placement (including a table of *intended space × actual space*: the diagonal is placed correctly, the rest is in the wrong space) and the parts still to place.
+
 **Drag to the native client.** For a part that is not placed, drag the intended catalog part (marked ⠿) into the native client and drop it under the volume shown in *Drop under*. The widget only hands over which part it is; the native client inserts it under your own account. The widget itself never changes data.
 
 ## Checks on import

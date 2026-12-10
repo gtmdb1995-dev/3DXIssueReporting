@@ -8,6 +8,8 @@ The Insight Widget **reads** Issues, Change Actions and related items from 3DEXP
 
 **One approved exception:** inside 3DDashboard the widget saves *its own* report definitions (boards and datasets) as its own widget preferences. This is limited to two fixed preference names (`insightBoards`, `insightDatasets`), goes through one file (`src/config-store/widget-preferences.ts`) and is capped in size (`config/platform.json` → `preferences.maxBytes`, default 100,000 bytes). These definitions contain field names, conditions and titles, never fetched platform data.
 
+**Second approved exception (Node.js only):** a Node.js process can log in with a user name and password through 3DPassport (`src/api/transports/passport/`). The only thing it sends besides read-only data calls is the 3DPassport login form and logout. Data calls made with that session go through the same `ReadOnlyGateway` and the same locks (C8). This code is not part of the widget pages (C13).
+
 ## 2. Controls
 
 | # | Control | Where | Evidence (test) |
@@ -24,6 +26,7 @@ The Insight Widget **reads** Issues, Change Actions and related items from 3DEXP
 | C10 | Every request is logged (allowed, rejected, failed) and visible to the user | `request-log.ts`, `src/ui/RequestInspector.vue` | `gateway-rules.test.ts`, e2e `query.spec.ts` |
 | C11 | No network outside the platform: no CDN, fonts, analytics; standalone page has CSP `connect-src 'none'` | `vite.config.ts`, `scripts/check-dist.mjs` | `npm run build` (check-dist); e2e `app.spec.ts` (no non-local requests) |
 | C12 | No real data in the repository; tests use generated synthetic data | `src/api/transports/offline/synthetic/` | `synthetic-data.test.ts`; `.gitignore` (`data-local/`) |
+| C13 | Passport login: credentials only from the environment or a git-ignored `.env`; `https` base URLs without credentials; password, request bodies and cookies redacted from logs; calls only to the configured 3DSpace/3DSearch hosts; transport re-checks method, endpoint and URL like C7; never in `dist/` | `src/api/transports/passport/`, `src/api/gateway/passport.ts`, `scripts/check-dist.mjs` | `passport.test.ts` |
 
 ## 3. Threat model
 
@@ -40,6 +43,8 @@ The Insight Widget **reads** Issues, Change Actions and related items from 3DEXP
 | Spreadsheet formula injection in exports | CSV puts a `'` before text starting with `= + - @`, tab or CR (`src/export/csv.ts`); XLSX writes every value as an inline string or number, never a formula (`src/export/xlsx.ts`); both in `export.test.ts` |
 | Too much data loaded (denial of service on the browser or platform) | `pageSize`, `maxRowsPerRefresh`, `maxExpandDepth`, request timeout (`config/app.json`, `config/platform.json`) |
 | Preferences filled with large data | C9 size cap; error shown, nothing written |
+| Passport password leaks (git, logs, error messages) | C13: `.env` git-ignored, only `.env.example` committed; logger redaction and a test that searches the log output for the password |
+| Passport account sees more than the person reading the report | Open: with a shared (batch) account, reports show what that account may see, not what the viewer may see. Use a dedicated read-only account with the narrowest Security Context, or a personal login |
 
 ## 4. Dependencies
 
@@ -58,4 +63,5 @@ Runtime code bundled into the build (see `../THIRD_PARTY.md`): Vue 3.5 (MIT), EC
 3. WAFData `authenticatedRequest` option names and behaviour (does it add headers of its own?), and the response shapes.
 4. The UWA `widget` object, `getValue`/`setValue`, and the platform's own preference size limit.
 5. The final `Content-Security-Policy` header for `widget.html` in our 3DDashboard.
-6. Pilot test in a non-production tenant with a read-only test user, reviewing the platform's access logs for the widget's calls.
+6. 3DPassport login flow on our release: the CAS paths (`login?action=get_auth_params`, `login`, `logout`), the session cookie name (`CASTGC`) and the exact `SecurityContext` header value. SAML/federated logins need another `AuthenticationProvider`.
+7. Pilot test in a non-production tenant with a read-only test user, reviewing the platform's access logs for the widget's calls.

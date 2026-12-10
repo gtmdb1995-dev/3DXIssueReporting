@@ -9,3 +9,9 @@ playwright-report/
 data-local/
 # Security review package (npm run security-package)
 security-package/
+# Node build of the passport login (npm run passport:check)
+dist-node/
+# Login settings with credentials: never commit
+.env
+.env.*
+!.env.example

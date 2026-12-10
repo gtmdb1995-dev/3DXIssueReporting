@@ -236,6 +236,10 @@ Ideas taken from the TECHNIA Helium / Value Components comparison, without their
 5. *Single-visual mode.* "Show only this visual" pins one visual of a saved report; the widget then shows just that visual (with the report's filters), so a 3DDashboard can be built from several small Insight widgets. The pin is kept in the boards setting (the existing `insightBoards` preference; no new preference).
 *Done when:* each item has unit tests and an e2e test (`tests/e2e/m8.spec.ts`), docs are updated, and build, lint, unit, read-only and e2e tests pass.
 
+**M9 – Login with user name and password (3DPassport, Node.js)**
+From `3DEXPERIENCE_TypeScript_Coding_Agent_Instruction.md`, login part only (the Zone Query part is out of scope). The owner approved the change to the hard rules in CLAUDE.md (rules 1–6) for this.
+*As built:* `src/api/transports/passport/`: `ThreeDXClient` (cookie session, `SecurityContext` header, automatic login, re-login after 401, retry on 502/503, 60 s timeout), pluggable `AuthenticationProvider` with `CasPassportProvider`, config from environment variables, pino logging with redaction. `src/api/gateway/passport.ts`: `createPassportGateway` (same locks as the live widget) and `checkPassportLogin`. `npm run passport:check` tests a real login. Tests in `tests/readonly/passport.test.ts`. To verify on our release: CAS paths, cookie name, `SecurityContext` format.
+
 **Later – Platform spike (on the on-premise test environment)**
 Verify the endpoint templates, enable `wafdata`, compare live responses with offline responses, register as an Additional App for a pilot group.
 

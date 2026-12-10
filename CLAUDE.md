@@ -6,11 +6,12 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against a b
 
 1. **Read-only, always.** Never write code that creates, updates or deletes data on 3DEXPERIENCE. No `PUT`, `PATCH` or `DELETE` requests. `POST` only to endpoints marked `"readOnly": true` in `config/endpoints.json`. Never request a CSRF or security token.
    *One exception, approved by the owner:* inside 3DDashboard the widget may save **its own boards and datasets** as its own widget preferences, only through `src/config-store/widget-preferences.ts` (two fixed preference names, size cap). Nothing else may be written; the static scan fails on `setValue` anywhere else.
-2. **One door to the platform.** Only `src/api/gateway/` may call a transport. No `fetch`, `XMLHttpRequest` or `WAFData` anywhere else.
-3. **No network at runtime.** No CDNs, web fonts, analytics or external URLs. Every dependency is bundled. Use system fonts.
-4. **Must run from `file://`.** The build output is a single self-contained `dist/index.html` (plus `dist/widget.html`, the same app as one file for 3DDashboard). Don't introduce anything that needs a web server: no runtime `fetch` of local files, no lazy-loaded chunks, no service workers.
-5. **No real data in git.** Test data is synthetic, generated in code. `data-local/` (git-ignored) is the only place for anything real. Never paste real object names or values into code, tests or docs.
-6. **Don't invent platform endpoints.** Endpoint paths stay as `TODO_VERIFY` placeholders in `config/endpoints.json` until they are verified against the real platform. Don't hard-code URLs in code.
+   *Second exception, approved by the owner:* a Node.js process may **log in with a user name and password through 3DPassport**, only through `src/api/transports/passport/` (`auth.ts` posts the login form to 3DPassport and calls its logout). Data calls made with that session still go through the read-only gateway.
+2. **One door to the platform.** Only `src/api/gateway/` may call a transport. No `fetch`, `XMLHttpRequest`, `WAFData` or HTTP client (axios) outside `src/api/transports/`.
+3. **No network at runtime in the widget pages.** No CDNs, web fonts, analytics or external URLs. Every dependency is bundled. Use system fonts. The Node.js passport login is not part of the widget pages; it only connects to the configured `PASSPORT_URL`, `SPACE_URL` and `SEARCH_URL`.
+4. **The widget pages must run from `file://`.** The widget build output is a single self-contained `dist/index.html` (plus `dist/widget.html`, the same app as one file for 3DDashboard). Don't introduce anything that needs a web server: no runtime `fetch` of local files, no lazy-loaded chunks, no service workers. The passport login is Node.js only: `src/api/gateway/passport.ts` is never imported by widget code (it is not exported from `src/api/gateway/index.ts`), is built separately to `dist-node/`, and `scripts/check-dist.mjs` fails if it shows up in `dist/`.
+5. **No real data or credentials in git.** Test data is synthetic, generated in code. `data-local/` (git-ignored) is the only place for anything real. Never paste real object names or values into code, tests or docs. Login settings live in environment variables or `.env` (git-ignored); only `.env.example` with placeholders is committed. Never log a password or cookie.
+6. **Don't invent platform endpoints.** Endpoint paths stay as `TODO_VERIFY` placeholders in `config/endpoints.json` until they are verified against the real platform. Don't hard-code URLs in code: host URLs come from `config/platform.json` or the passport environment variables. The 3DPassport CAS paths in `src/api/transports/passport/auth.ts` are standard defaults that can be overridden; verify them on our release.
 
 ## Conventions
 
@@ -28,7 +29,8 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against a b
 - `npm run test:e2e`: Playwright against `file://.../dist/index.html`.
 - `npm run lint`: includes the module boundary rules.
 - `npm run security-package`: assembles the security review package in `security-package/` (git-ignored).
-- The live transport stays off: `"liveTransportEnabled": false` in `config/app.json`. Only switch it on in the platform spike, after every `TODO_VERIFY` is resolved.
+- `npm run passport:check`: builds the Node.js passport login to `dist-node/` and tests a login and logout with the settings from the environment or `.env` (reads no data).
+- The live transport stays off: `"liveTransportEnabled": false` in `config/app.json`. Only switch it on in the platform spike, after every `TODO_VERIFY` is resolved. This lock also applies to data calls over the passport login (`createPassportGateway`); the login itself (`checkPassportLogin`) works without it.
 
 ## Working style
 

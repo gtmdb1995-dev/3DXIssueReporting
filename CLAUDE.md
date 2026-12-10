@@ -33,4 +33,5 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against a b
 ## Working style
 
 - Work one milestone at a time (see `PLAN.md` §9). Before coding, list the files and tests you will add. After finishing, run build, tests and lint, then summarise what works and what is open.
+- **End every change to the functionality with a new HTML file the owner can check.** After the checks pass, run `npm run build`, copy `dist/index.html` to `insight-widget.html` in the repository root, commit it with the change, and send that file to the owner. It is the whole app in one file and opens with a double-click (offline, synthetic data).
 - If a requirement is unclear or a rule above blocks a request, stop and ask instead of working around it.

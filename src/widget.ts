@@ -13,16 +13,36 @@ import { useSettingsStorage } from './ui/stores';
 
 interface DashboardWidget extends WidgetPreferences {
   addEvent?(event: string, handler: () => void): void;
+  /** The widget's own container, when 3DDashboard puts the page body inside its frame. */
+  body?: unknown;
 }
 const host = globalThis as unknown as { widget?: DashboardWidget; require?: AmdRequire };
 
+/** Start-up steps in the browser console (F12), to see how far the widget got inside 3DDashboard. */
+const log = (message: string) => console.info(`[Insight widget] ${message}`);
+
+/** Where the app goes: #app, else the widget's container, else a new element in the body. */
+function mountTarget(): Element {
+  const app = document.getElementById('app');
+  if (app) return app;
+  const el = document.createElement('div');
+  el.id = 'app';
+  const container = host.widget?.body;
+  (container instanceof Element ? container : document.body).appendChild(el);
+  return el;
+}
+
 function mount(gateway: ReadOnlyGateway, mode: 'offline' | 'live', banner?: string) {
-  createApp(App, { gateway, mode, ...(banner ? { banner } : {}) }).mount('#app');
+  createApp(App, { gateway, mode, ...(banner ? { banner } : {}) }).mount(mountTarget());
+  log(`started (${mode})${banner ? `: ${banner}` : ''}`);
 }
 const offline = () => createGateway({ asOf: localToday() });
 
+/** Reads the boards and datasets from the widget preferences (again). */
+const usePreferences = (widget: DashboardWidget) => useSettingsStorage(widgetPreferenceStorage(widget, platformConfig.preferences.maxBytes));
+
 async function start(widget: DashboardWidget) {
-  useSettingsStorage(widgetPreferenceStorage(widget, platformConfig.preferences.maxBytes));
+  usePreferences(widget);
   const problems = liveProblems();
   if (problems.length) {
     const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : '';
@@ -40,12 +60,34 @@ async function start(widget: DashboardWidget) {
   }
 }
 
+/** How long to wait for onLoad before starting anyway (it may have fired before this script ran). */
+const ONLOAD_WAIT_MS = 3000;
+
 const widget = host.widget;
+log(`loaded; widget object: ${widget ? 'yes' : 'no'}; AMD require: ${typeof host.require === 'function' ? 'yes' : 'no'}`);
 if (!widget) {
   // Opened outside 3DDashboard (e.g. from a folder): same as index.html, with a note.
   mount(offline(), 'offline', 'This is the 3DDashboard version, opened outside 3DDashboard. Showing synthetic data; settings stay in this browser.');
-} else if (typeof widget.addEvent === 'function') {
-  widget.addEvent('onLoad', () => void start(widget));
 } else {
-  void start(widget);
+  let started = false;
+  const startOnce = (why: string) => {
+    if (started) return;
+    started = true;
+    log(`starting (${why})`);
+    start(widget).catch((err: unknown) => console.error('[Insight widget] start failed', err));
+  };
+  if (typeof widget.addEvent === 'function') {
+    widget.addEvent('onLoad', () => {
+      if (started) {
+        // Started by the timer below: the preferences may only be ready now, so read them again.
+        log('onLoad after start: reading the preferences again');
+        usePreferences(widget);
+        return;
+      }
+      startOnce('onLoad');
+    });
+    setTimeout(() => startOnce(`no onLoad within ${ONLOAD_WAIT_MS / 1000} s`), ONLOAD_WAIT_MS);
+  } else {
+    startOnce('no addEvent');
+  }
 }

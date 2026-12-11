@@ -45,6 +45,13 @@ for (const page of PAGES) {
   if (attrUrl) errors.push(`External URL in attribute of dist/${page}: ${attrUrl.slice(0, 5).join(' | ')}`);
   // The Node.js passport login must never end up in the widget pages.
   if (/insight-passport|CASTGC|get_auth_params/.test(html)) errors.push(`dist/${page} contains the Node.js passport login code`);
+  // 3DDashboard may not run module scripts: widget.html has exactly one classic script, in the body.
+  if (page === 'widget.html') {
+    const scripts = html.match(/<script\b[^>]*>/gi) ?? [];
+    if (scripts.length !== 1 || scripts[0] !== '<script>' || html.indexOf('<script>') < html.indexOf('<body>')) {
+      errors.push(`dist/widget.html: expected one classic <script> in the body, found ${scripts.join(' ') || 'none'}`);
+    }
+  }
   if (page === 'index.html' && !/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
     errors.push("dist/index.html: missing CSP meta with connect-src 'none'");
   }

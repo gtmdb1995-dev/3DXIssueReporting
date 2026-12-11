@@ -80,3 +80,21 @@ test('inside 3DDashboard with the live connection off: synthetic data, settings 
   await next.goto(url);
   await expect(next.getByTestId('board-list')).toContainText('Issues & Change Actions');
 });
+
+test('inside 3DDashboard: starts even when onLoad never comes, and logs its start-up steps', async ({ page }) => {
+  const { requests, errors } = watch(page);
+  const logs: string[] = [];
+  page.on('console', (m) => {
+    if (m.text().startsWith('[Insight widget]')) logs.push(m.text());
+  });
+  await page.addInitScript(() => {
+    // A dashboard whose onLoad already fired before the widget script ran.
+    Object.assign(window, { widget: { getValue: () => undefined, setValue: () => undefined, addEvent: () => undefined } });
+  });
+  await page.goto(url);
+  await expect(page.getByTestId('banner')).toContainText('Live connection not active', { timeout: 10_000 });
+  expect(logs.join('\n')).toContain('widget object: yes');
+  expect(logs.join('\n')).toContain('no onLoad within 3 s');
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});

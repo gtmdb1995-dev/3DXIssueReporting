@@ -1,0 +1,50 @@
+<!doctype html>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:widget="http://www.netvibes.com/ns/">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Insight hello widget</title>
+    <!--
+      Diagnostic widget: shows how 3DDashboard ("Run Your App") loads a page.
+      It reads nothing from the platform and sends nothing: it only reports what it finds.
+    -->
+    <style>
+      body { font: 14px system-ui, sans-serif; margin: 12px; }
+      li.ok { color: #1a7f37; } li.bad { color: #b42318; }
+    </style>
+  </head>
+  <body>
+    <h3>Insight hello widget</h3>
+    <ul id="steps"></ul>
+    <script>
+      (function () {
+        'use strict';
+        var started = Date.now();
+        function step(text, ok) {
+          var line = '[' + ((Date.now() - started) / 1000).toFixed(1) + ' s] ' + text;
+          console.info('[Hello widget] ' + line);
+          var list = document.getElementById('steps');
+          if (!list) return;
+          var li = document.createElement('li');
+          li.className = ok === false ? 'bad' : 'ok';
+          li.textContent = line;
+          list.appendChild(li);
+        }
+        var w = window.widget;
+        step('script runs', true);
+        step('widget object: ' + (w ? 'yes' : 'no'), !!w);
+        step('AMD require: ' + (typeof window.require === 'function' ? 'yes' : 'no'), typeof window.require === 'function');
+        if (w && typeof w.addEvent === 'function') {
+          w.addEvent('onLoad', function () { step('onLoad fired', true); });
+          setTimeout(function () { step('3 s passed (if "onLoad fired" is missing, it never came)'); }, 3000);
+        } else {
+          step('no widget.addEvent', false);
+        }
+        if (typeof window.require === 'function') {
+          // Only loads the dashboard's own module; makes no request to the platform.
+          window.require(['DS/WAFData/WAFData'], function () { step('WAFData module available', true); },
+            function (err) { step('WAFData module not available: ' + (err && err.message), false); });
+        }
+      })();
+    </script>
+  </body>
+</html>

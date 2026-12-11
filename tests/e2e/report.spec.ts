@@ -63,6 +63,9 @@ test('build a report by clicking and dragging fields; numbers match the example 
   await page.getByTestId('question-blank').click();
   await pane(page).getByTestId('kind-kpi').click();
   await notClosed(page, 0);
+  // Bring the drop box into view first: the quick-filter chips made it taller, and a scroll in
+  // the middle of a drag made the drag pick up the field next to Due Date.
+  await pane(page).getByTestId('well-filters').scrollIntoViewIfNeeded();
   await pane(page).getByTestId('field-dueDate').dragTo(pane(page).getByTestId('well-filters'));
   await expect(pane(page).getByTestId('filter-op-1')).toHaveValue('beforeToday');
   await pane(page).getByTestId('visual-title').fill('Overdue (fields)');

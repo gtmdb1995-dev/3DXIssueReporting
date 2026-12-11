@@ -23,6 +23,18 @@ Apache-2.0 asks that the NOTICE of ECharts travels with the product. Its text is
 >
 > This product includes software developed at The Apache Software Foundation.
 
+## Node.js only: passport login (not in the widget pages)
+
+Used by `src/api/transports/passport/` and the `dist-node/` build. Never bundled into `dist/index.html` or `dist/widget.html` (`scripts/check-dist.mjs`).
+
+| Name | Version | Licence | Purpose |
+| --- | --- | --- | --- |
+| axios | 1.22.0 | MIT | HTTP client for 3DPassport and 3DSpace |
+| axios-cookiejar-support | 7.0.0 | MIT | Connects axios to the cookie jar |
+| http-cookie-agent | 8.0.0 | MIT | Used by axios-cookiejar-support |
+| tough-cookie | 6.1.0 | BSD-3-Clause | Cookie jar for the session cookies |
+| pino | 10.4.0 | MIT | Logging (password and cookies redacted) |
+
 ## Build and test only (not shipped)
 
 | Name | Version | Licence | Purpose |

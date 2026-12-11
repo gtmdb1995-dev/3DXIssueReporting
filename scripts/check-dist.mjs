@@ -43,6 +43,8 @@ for (const page of PAGES) {
   // library code (e.g. XML namespaces, licence comments) are reported for review but tolerated.
   const attrUrl = html.match(/\b(?:src|href|action|poster|data)\s*=\s*["']\s*(?:https?:)?\/\/[^"']*/gi);
   if (attrUrl) errors.push(`External URL in attribute of dist/${page}: ${attrUrl.slice(0, 5).join(' | ')}`);
+  // The Node.js passport login must never end up in the widget pages.
+  if (/insight-passport|CASTGC|get_auth_params/.test(html)) errors.push(`dist/${page} contains the Node.js passport login code`);
   if (page === 'index.html' && !/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
     errors.push("dist/index.html: missing CSP meta with connect-src 'none'");
   }

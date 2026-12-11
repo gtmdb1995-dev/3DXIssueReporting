@@ -61,6 +61,15 @@ See `security-readonly.md` for the full control list. In short:
 - The live transport checks again: the request must match its endpoint and method, and the URL must stay under the service base URL.
 - The live transport is locked by a flag and by any `TODO_VERIFY` placeholder.
 
+### Login with user name and password (Node.js only)
+
+`src/api/transports/passport/` logs in through 3DPassport for Node.js processes:
+
+- `ThreeDXClient` keeps the session (axios with a tough-cookie jar), adds the `SecurityContext` header, logs in on the first call (once, also with parallel calls), logs in again once after a 401, retries 502/503 (twice, 1 s then 2 s), and times out after 60 s. Errors: "3DPassport authentication failed", "Security Context not authorized", "3DSpace proxy timeout".
+- Login is a pluggable `AuthenticationProvider`. The default `CasPassportProvider` gets the login ticket, posts the CAS form with `service` = 3DSpace (the redirect hands the ticket to 3DSpace, which sets its session cookie), and checks the 3DPassport session cookie. Paths and cookie name can be overridden per release.
+- `createPassportTransport` sends gateway-approved requests with this client; `src/api/gateway/passport.ts` builds the gateway (`createPassportGateway`, same locks as the WAFData gateway) and `checkPassportLogin` (login and logout only).
+- Built separately (`vite.node.config.ts` → `dist-node/passport.js`) for `npm run passport:check`; not exported from `src/api/gateway/index.ts`, so the widget pages never contain it.
+
 ## 6. Build
 
 - `npm run build` = type check, `vite build` (→ `dist/index.html`, with a strict CSP meta: `connect-src 'none'`), `vite build --mode widget` (→ `dist/widget.html`, policy set by the web server), then `scripts/check-dist.mjs`: exactly these two files, no external references, no module chunks; the CSP check for `index.html`.

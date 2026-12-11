@@ -63,6 +63,23 @@ To release a draft: change `"status"` to `"active"` and rebuild. To withdraw a r
 
 Inside 3DDashboard the widget keeps **its own boards and datasets** in two widget preferences: `insightBoards` and `insightDatasets`. These are the only things it saves, they never contain 3DEXPERIENCE data (only report definitions, plus which visual is pinned in single-visual mode, kept inside `insightBoards`), and they are limited to `preferences.maxBytes`. This is the one approved exception to the read-only rule (see `security-readonly.md`). Users can always export and import their boards as files.
 
+## Login with user name and password (Node.js, optional)
+
+Besides the widget, a Node.js process (20 or later) can log in to 3DEXPERIENCE with a user name and password through 3DPassport, for example for scheduled reports. This is not part of the widget pages.
+
+1. Copy `.env.example` to `.env` (git-ignored) or set the variables in the shell: `PASSPORT_URL`, `SPACE_URL`, optional `SEARCH_URL`, `THREEDX_USERNAME`, `THREEDX_PASSWORD` and `SECURITY_CONTEXT`. `USERNAME` and `PASSWORD` also work, but Windows always sets `USERNAME` to the Windows user.
+2. Run `npm run passport:check`. It logs in, logs out again and reads no data. "Login OK" means the login works.
+3. Data calls with this login stay locked until `liveTransportEnabled` is on and every endpoint is verified, just like the widget.
+
+Use a dedicated read-only account with the narrowest Security Context: reports show what that account may see.
+
+| Message | Cause | What to do |
+| --- | --- | --- |
+| "Missing environment variables: …" | A setting is not filled in | Fill in `.env` or the shell variables. |
+| "3DPassport authentication failed" (+ detail) | Wrong user name or password, or another login flow on our release | Check the account; check the CAS paths (`security-readonly.md`, open item 6). |
+| "Security Context not authorized" | 3DSpace refused the call (401/403) | Check the `SECURITY_CONTEXT` value and the account's roles. |
+| "3DSpace proxy timeout" | No answer within 60 seconds, or status 504 | Retry later; check the reverse proxy. |
+
 ## Updating and rolling back
 
 - Update: replace `widget.html` on the web server. Saved boards and datasets are versioned JSON (`schemaVersion: 1`); a newer widget reads older files.

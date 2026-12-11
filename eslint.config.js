@@ -44,7 +44,7 @@ const NETWORK_PROPS = ['fetch', 'XMLHttpRequest', 'WAFData', 'WebSocket', 'Event
 );
 
 export default tseslint.config(
-  { ignores: ['dist/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**'] },
+  { ignores: ['dist/**', 'dist-node/**', 'node_modules/**', 'coverage/**', 'test-results/**', 'playwright-report/**'] },
   js.configs.recommended,
   ...tseslint.configs.strict,
   ...pluginVue.configs['flat/recommended'],
@@ -87,12 +87,25 @@ export default tseslint.config(
       ],
       'no-restricted-globals': ['error', ...NETWORK_GLOBALS],
       'no-restricted-properties': ['error', ...NETWORK_PROPS],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: ['axios', 'axios-cookiejar-support', 'tough-cookie', 'pino'].map((name) => ({
+            name,
+            message: 'HTTP client and passport logging only inside src/api/transports/passport (CLAUDE.md rule 2).',
+          })),
+        },
+      ],
     },
   },
   // Transports are the only place that may touch the network.
   {
     files: ['src/api/transports/**/*.ts'],
     rules: { 'no-restricted-globals': 'off', 'no-restricted-properties': 'off' },
+  },
+  {
+    files: ['src/api/transports/passport/**/*.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   // Node-side files (configs, e2e, scripts)
   {

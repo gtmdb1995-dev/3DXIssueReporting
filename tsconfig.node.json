@@ -18,7 +18,8 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "tests/e2e/**/*.ts",
-    "scripts/**/*.mjs"
+    "scripts/**/*.mjs",
+    "scripts/**/*.ts"
   ],
   "exclude": [
     "scripts/passport-check.mjs"

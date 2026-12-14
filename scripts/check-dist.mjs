@@ -1,5 +1,6 @@
 // Fails the build if dist/ is not exactly two self-contained pages (CLAUDE.md rules 3 and 4):
-// index.html (standalone, offline, connect-src 'none') and widget.html (3DDashboard entry).
+// index.html (standalone, offline, connect-src 'none') and widget.html (3DDashboard entry),
+// each with the notes for readers (scripts/output-notes.ts): map, platform API list, SECTION and MODULE comments.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 // fileURLToPath, not URL.pathname: on Windows the pathname is "/C:/...", which is not a path.
 const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const errors = [];
+/** @type {Record<string, unknown>} */
+const ENDPOINTS = JSON.parse(readFileSync(fileURLToPath(new URL('../config/endpoints.json', import.meta.url)), 'utf8')).endpoints;
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((d) => d.isFile())
@@ -52,11 +55,17 @@ for (const page of PAGES) {
       errors.push(`dist/widget.html: expected one classic <script> in the body, found ${scripts.join(' ') || 'none'}`);
     }
   }
-  // The notes for readers (vite.config.ts, outputNotes): the map at the top and four SECTION comments.
+  // The notes for readers (scripts/output-notes.ts): the map at the top and four SECTION comments.
   if (!html.startsWith('<!doctype html>\n<!--\n') || !html.includes('INSIGHT WIDGET · ') || (html.match(/<!-- ===== SECTION \d · /g) ?? []).length !== 4) {
     errors.push(`dist/${page}: missing the module map or the SECTION comments`);
   }
   if (!/\/\*! ===== MODULE src\//.test(html)) errors.push(`dist/${page}: missing the MODULE markers in the app code`);
+  // The list of platform APIs in the map: every endpoint of config/endpoints.json (scripts/output-notes.ts).
+  const notes = html.slice(0, html.indexOf('-->'));
+  const missing = Object.keys(ENDPOINTS).filter((key) => !new RegExp(`\\n {6}${key} `).test(notes));
+  if (!notes.includes('PLATFORM APIS this page may call') || missing.length) {
+    errors.push(`dist/${page}: the map lacks the platform API list${missing.length ? ` (missing ${missing.join(', ')})` : ''}`);
+  }
   if (page === 'index.html' && !/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
     errors.push("dist/index.html: missing CSP meta with connect-src 'none'");
   }

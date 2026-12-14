@@ -1,3 +1,6 @@
+/**
+ * The data model (concepts, attributes, relationships) for the engine and the UI.
+ */
 import { SCHEMA } from '../api/platform-model';
 import type { SchemaResponse } from '../api/types';
 

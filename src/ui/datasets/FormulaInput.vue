@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Formula input with field completion and a help list of the functions.
+ */
 import { computed, ref } from 'vue';
 import type { DataType } from '../../api/types';
 import { compileFormula, FormulaError, type FieldInfo } from '../../engine';

@@ -1,3 +1,6 @@
+/**
+ * Node.js only: the passport session's logger, with passwords, cookies and bodies redacted.
+ */
 import { pino, type DestinationStream, type Logger } from 'pino';
 
 export type { Logger };

@@ -52,6 +52,11 @@ for (const page of PAGES) {
       errors.push(`dist/widget.html: expected one classic <script> in the body, found ${scripts.join(' ') || 'none'}`);
     }
   }
+  // The notes for readers (vite.config.ts, outputNotes): the map at the top and four SECTION comments.
+  if (!html.startsWith('<!doctype html>\n<!--\n') || !html.includes('INSIGHT WIDGET · ') || (html.match(/<!-- ===== SECTION \d · /g) ?? []).length !== 4) {
+    errors.push(`dist/${page}: missing the module map or the SECTION comments`);
+  }
+  if (!/\/\*! ===== MODULE src\//.test(html)) errors.push(`dist/${page}: missing the MODULE markers in the app code`);
   if (page === 'index.html' && !/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
     errors.push("dist/index.html: missing CSP meta with connect-src 'none'");
   }

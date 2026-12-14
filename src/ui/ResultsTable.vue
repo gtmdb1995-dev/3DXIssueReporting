@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Query panel part: the search result as a table (first 500 rows); a click selects a row.
+ */
 import { computed } from 'vue';
 import type { AttributeDef, PlatformObject } from '../api/types';
 import type { SearchResult } from '../engine';

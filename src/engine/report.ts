@@ -10,8 +10,23 @@ import { modelFieldMap, modelGroups, type ModelField, type ModelGroup } from './
 import { filterFormula, type ReportFilter, type ReportFilterOp } from './filters';
 import { CHART_KINDS, type BurndownSpec, type VisualDef } from './visual';
 
+// ==============================================================================================
+// REPORT VISUALS: visuals built Power BI-style from wells (axis, values, legend, columns,
+// filters) on a concept, compiled into a dataset and a visual.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. REPORT SPEC
+//    2. LABELS AND CHOICES
+//    3. COMPILING A REPORT
+//    4. WELL NAMES, BURN DOWN DEFAULTS AND HINTS
+// ==============================================================================================
+
 export { filterFormula, REPORT_FILTER_OPS, type ReportFilter, type ReportFilterOp } from './filters';
 
+// ==============================================================================================
+// MODULE 1 · REPORT SPEC
+// What a report visual holds: the concept and its wells, with their limits.
+// ==============================================================================================
 export interface ReportGroup {
   readonly field: string;
   readonly bucket?: Bucket;
@@ -44,6 +59,11 @@ export const MAX_REPORT_FIELDS = 30;
 
 export const emptyReport = (concept?: string): ReportSpec => ({ ...(concept ? { concept } : {}), axis: [], values: [], filters: [], columns: [] });
 
+// ==============================================================================================
+// MODULE 2 · LABELS AND CHOICES
+// Which filter and value operations fit a field type and their words, the default value for a
+// field, and which well a picked field goes to.
+// ==============================================================================================
 /** Which filter operations suit a field type. */
 export function filterOpsFor(type: DataType): ReportFilterOp[] {
   switch (type) {
@@ -112,6 +132,11 @@ export function smartWell(kind: VisualDef['kind'], spec: ReportSpec, field: Mode
   return spec.legend || kind === 'donut' ? 'axis' : 'legend';
 }
 
+// ==============================================================================================
+// MODULE 3 · COMPILING A REPORT
+// Turns the wells into the dataset to run and the visual to show, with a readable title and the
+// problems that stop it.
+// ==============================================================================================
 export interface CompiledReport {
   /** The dataset to run; undefined when the root cannot be found. */
   readonly dataset?: DatasetDef;
@@ -237,6 +262,11 @@ export function compileReport(v: VisualDef, schema: SchemaResponse, datasetById:
   return { dataset, visual, groups, problems };
 }
 
+// ==============================================================================================
+// MODULE 4 · WELL NAMES, BURN DOWN DEFAULTS AND HINTS
+// The words for each well per visual type, default burn down dates, and the next step to finish
+// an unfinished visual.
+// ==============================================================================================
 /**
  * The names of the boxes (wells) in plain words, for people who do not build reports every day.
  * The report editor and the hints use the same names.

@@ -10,6 +10,21 @@
  */
 import type { AttributeValue, DataType } from '../api/types';
 
+// ==============================================================================================
+// FORMULA LANGUAGE: tokens, parser and evaluation of calculated fields and conditions.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. VALUES, ERRORS AND LIMITS
+//    2. TOKENS
+//    3. PARSER AND FUNCTIONS
+//    4. EVALUATION
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · VALUES, ERRORS AND LIMITS
+// The value types a formula works with (numbers, text, true/false, empty, dates), the compiled
+// formula, FormulaError, and length and depth limits.
+// ==============================================================================================
 export interface DateV {
   readonly d: number;
 }
@@ -46,8 +61,10 @@ export const isDate = (v: FValue): v is DateV => typeof v === 'object' && v !== 
 export const isoToDate = (s: string): DateV | null => (ISO_RE.test(s) ? { d: Math.floor(Date.parse(`${s}T00:00:00Z`) / DAY) } : null);
 export const dateToIso = (v: DateV): string => new Date(v.d * DAY).toISOString().slice(0, 10);
 
-// ---------------------------------------------------------------------------
-// Tokens
+// ==============================================================================================
+// MODULE 2 · TOKENS
+// Splits formula text into numbers, text, names, operators and brackets.
+// ==============================================================================================
 
 type Tok =
   | { t: 'num'; v: number; p: number }
@@ -104,8 +121,11 @@ function tokenize(src: string): Tok[] {
   return out;
 }
 
-// ---------------------------------------------------------------------------
-// Parser
+// ==============================================================================================
+// MODULE 3 · PARSER AND FUNCTIONS
+// The built-in functions (today, coalesce, …) and a recursive-descent parser that builds the
+// expression tree, with the limits above.
+// ==============================================================================================
 
 type Node =
   | { k: 'lit'; v: FValue }
@@ -301,8 +321,11 @@ class Parser {
   }
 }
 
-// ---------------------------------------------------------------------------
-// Evaluation
+// ==============================================================================================
+// MODULE 4 · EVALUATION
+// Computes a formula on a row: comparisons, arithmetic on numbers and dates, true/false.
+// compileFormula checks names and types once, then evaluates per row.
+// ==============================================================================================
 
 export function truthy(v: FValue): boolean {
   return v !== null && v !== false && v !== 0 && v !== '';

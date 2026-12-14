@@ -1,3 +1,7 @@
+/**
+ * Relationships of an object: which ones a concept has (both directions), and following one
+ * from one object through the read-only gateway.
+ */
 import type { ReadOnlyGateway } from '../api/gateway';
 import type { Direction, PlatformObject, RelationshipDef, SchemaResponse } from '../api/types';
 import { project } from './query';

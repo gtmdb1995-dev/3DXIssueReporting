@@ -8,6 +8,22 @@ import PreviewTable from '../datasets/PreviewTable.vue';
 import ChartView from './ChartView.vue';
 import type { OptionContext } from './chart-option';
 
+// ==============================================================================================
+// VISUAL CARD: one visual on a board: KPI tile, chart, table or pivot, with its tools.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. INPUTS AND EVENTS
+//    2. WHAT THE CARD SHOWS
+//    3. ACTIONS
+//
+// The template is marked with REGION comments that name each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · INPUTS AND EVENTS
+// The visual, its computed data or error, edit mode, and the events the board handles (edit,
+// move, remove, select, pin, row clicks).
+// ==============================================================================================
 const props = defineProps<{
   visual: VisualDef;
   data: VisualData | null;
@@ -35,6 +51,11 @@ const emit = defineEmits<{
   move: [step: -1 | 1];
   pin: [];
 }>();
+
+// ==============================================================================================
+// MODULE 2 · WHAT THE CARD SHOWS
+// Status words and icons, the note under the visual, and which kind of data is shown.
+// ==============================================================================================
 const STATUS: Record<'good' | 'warning' | 'critical', { icon: string; word: string }> = {
   good: { icon: '✓', word: 'On target' },
   warning: { icon: '⚠', word: 'Warning' },
@@ -58,6 +79,10 @@ const pivot = computed(() => (props.data?.kind === 'pivot' ? props.data : null))
 const kpi = computed(() => (props.data?.kind === 'kpi' ? props.data : null));
 const columnTypes = computed(() => tableLines.value?.table.columns.map((c) => c.dataType) ?? []);
 
+// ==============================================================================================
+// MODULE 3 · ACTIONS
+// Export as CSV, XLSX or PNG, and a click on a chart series.
+// ==============================================================================================
 function exportAs(format: 'csv' | 'xlsx' | 'png') {
   const d = props.data;
   if (!d) return;
@@ -87,6 +112,7 @@ function pickSeries(category: string, seriesId: string | undefined) {
     :data-testid="`visual-${visual.id}`"
     :aria-label="visual.title"
   >
+    <!-- ===== REGION · CARD HEADER: title and tools (edit tools, or export and pin) ===== -->
     <header>
       <h3>{{ visual.title || 'New visual' }}</h3>
       <div
@@ -170,6 +196,7 @@ function pickSeries(category: string, seriesId: string | undefined) {
       </div>
     </header>
 
+    <!-- ===== REGION · MESSAGES: error, next-step hint, no data ===== -->
     <p
       v-if="error"
       class="warn small"
@@ -194,6 +221,7 @@ function pickSeries(category: string, seriesId: string | undefined) {
     </p>
 
     <template v-else>
+      <!-- ===== REGION · KPI TILE ===== -->
       <button
         v-if="kpi"
         type="button"
@@ -215,6 +243,7 @@ function pickSeries(category: string, seriesId: string | undefined) {
         >{{ STATUS[kpi.status].icon }} {{ STATUS[kpi.status].word }}</span>
       </button>
 
+      <!-- ===== REGION · CHART ===== -->
       <template v-else-if="chart">
         <ChartView
           ref="chartView"
@@ -275,6 +304,7 @@ function pickSeries(category: string, seriesId: string | undefined) {
         </details>
       </template>
 
+      <!-- ===== REGION · TABLE ===== -->
       <div
         v-else-if="tableLines"
         class="scroll lines"
@@ -333,11 +363,13 @@ function pickSeries(category: string, seriesId: string | undefined) {
         </p>
       </div>
 
+      <!-- ===== REGION · PIVOT ===== -->
       <PreviewTable
         v-else-if="pivot"
         :table="pivot.table"
       />
 
+      <!-- ===== REGION · NOTES: limits and drill-through ===== -->
       <p
         v-if="note"
         class="small muted note"

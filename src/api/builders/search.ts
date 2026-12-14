@@ -1,3 +1,6 @@
+/**
+ * Builds the search request of a concept (one page of ids).
+ */
 import { conceptOf } from '../platform-model';
 import type { ApiRequest } from '../types';
 import { endpoint, limits } from './endpoints';

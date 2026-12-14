@@ -1,3 +1,7 @@
+/**
+ * Writable copies of the read-only settings types for v-model editing in the dataset editor,
+ * and the conversion of a dataset's base filter to and from one editable group.
+ */
 import type { AttributeDef, FilterGroup, FilterNode, Predicate } from '../../api/types';
 import type { DatasetDef } from '../../engine';
 

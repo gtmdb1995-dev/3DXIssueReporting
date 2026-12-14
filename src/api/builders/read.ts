@@ -1,3 +1,6 @@
+/**
+ * Builds the read request of one object, with the relationship blocks asked for.
+ */
 import { conceptOf } from '../platform-model';
 import type { ApiRequest } from '../types';
 import { endpoint } from './endpoints';

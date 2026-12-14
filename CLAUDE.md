@@ -20,6 +20,7 @@ Read-only reporting widget for 3DEXPERIENCE. It is developed offline against a b
 - Every gateway rule has a test in `tests/readonly/`. Every request builder has a test that checks the exact `ApiRequest` produced.
 - Offline transport responses mimic the platform response shape; keep that shape defined in `src/api/types.ts`.
 - User settings (boards, datasets) are plain versioned JSON (`"schemaVersion": 1`).
+- Every source file starts with a header note that says what it does. A file over about 250 lines is organised in modules within the file: a map after the imports, a `MODULE n · NAME` banner per part (what it does, what it uses, what uses it), and `REGION` comments in a Vue template. The build adds a map, `SECTION` comments and `MODULE src/…` markers to the output HTML (`vite.config.ts`, checked by `scripts/check-dist.mjs`).
 
 ## Commands
 

@@ -2,6 +2,22 @@
 import { computed, ref, watch } from 'vue';
 import type { AttributeDef, FilterNode, FilterOp, Predicate, QuerySpec, SchemaResponse } from '../api/types';
 
+// ==============================================================================================
+// QUERY PANEL: the Explore form: concept, fields, filters and sort, turned into a query.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. INPUTS AND FORM STATE
+//    2. ATTRIBUTES AND OPERATIONS
+//    3. FILTER ROWS
+//    4. RUN
+//
+// The template is marked with REGION comments that name each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · INPUTS AND FORM STATE
+// The data model, the busy flag, the run event and what is filled in.
+// ==============================================================================================
 const props = defineProps<{ schema: SchemaResponse; busy: boolean }>();
 const emit = defineEmits<{ run: [spec: QuerySpec] }>();
 
@@ -33,6 +49,10 @@ const orderAttr = ref('');
 const orderDir = ref<'asc' | 'desc'>('asc');
 let nextKey = 1;
 
+// ==============================================================================================
+// MODULE 2 · ATTRIBUTES AND OPERATIONS
+// The attributes of the chosen concept and the filter operations that fit each one.
+// ==============================================================================================
 const def = computed(() => props.schema.concepts.find((c) => c.name === concept.value));
 const attributes = computed<readonly AttributeDef[]>(() => def.value?.attributes ?? []);
 
@@ -57,6 +77,10 @@ function opsFor(name: string): FilterOp[] {
   return ['eq', 'neq', 'contains', 'isEmpty', 'notEmpty'];
 }
 
+// ==============================================================================================
+// MODULE 3 · FILTER ROWS
+// Adding a filter and keeping it valid when its attribute changes.
+// ==============================================================================================
 function addFilter() {
   const first = attributes.value.find((a) => a.dataType === 'enum') ?? attributes.value[0];
   if (!first) return;
@@ -71,6 +95,10 @@ function onAttributeChange(row: FilterRow) {
 
 const needsValue = (op: FilterOp) => op !== 'isEmpty' && op !== 'notEmpty';
 
+// ==============================================================================================
+// MODULE 4 · RUN
+// Turns the form into a QuerySpec and asks the app to run it.
+// ==============================================================================================
 function toPredicate(row: FilterRow): Predicate {
   if (!needsValue(row.op)) return { attribute: row.attribute, op: row.op };
   const t = attrDef(row.attribute)?.dataType;
@@ -99,6 +127,7 @@ defineExpose({ run });
     aria-label="Query"
     @submit.prevent="run"
   >
+    <!-- ===== REGION · CONCEPT ===== -->
     <label class="field">
       <span>Concept</span>
       <select
@@ -116,6 +145,7 @@ defineExpose({ run });
       </select>
     </label>
 
+    <!-- ===== REGION · FIELDS ===== -->
     <fieldset class="field">
       <legend>Fields</legend>
       <label
@@ -132,6 +162,7 @@ defineExpose({ run });
       </label>
     </fieldset>
 
+    <!-- ===== REGION · FILTERS ===== -->
     <fieldset class="field">
       <legend>Filters</legend>
       <div
@@ -222,6 +253,7 @@ defineExpose({ run });
       </button>
     </fieldset>
 
+    <!-- ===== REGION · SORT ===== -->
     <fieldset class="field">
       <legend>Sort</legend>
       <div class="filter">
@@ -255,6 +287,7 @@ defineExpose({ run });
       </div>
     </fieldset>
 
+    <!-- ===== REGION · RUN BUTTON ===== -->
     <button
       type="submit"
       class="primary"

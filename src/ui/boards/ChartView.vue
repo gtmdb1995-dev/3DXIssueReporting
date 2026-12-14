@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * A chart on a visual card (ECharts, canvas): draws, resizes, reports clicks, gives a PNG.
+ */
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ChartData } from '../../engine';
 import { chartOption, type OptionContext } from './chart-option';

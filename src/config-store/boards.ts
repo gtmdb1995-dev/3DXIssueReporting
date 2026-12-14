@@ -45,6 +45,21 @@ import {
   type Obj,
 } from './datasets';
 
+// ==============================================================================================
+// BOARD FILES: reading, writing and storing boards as versioned JSON.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. PARSING A BOARD
+//    2. BOARD FILES: EXPORT AND IMPORT
+//    3. BROWSER STORAGE
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · PARSING A BOARD
+// Field-by-field checks of a board: filters, report wells, visuals, KPI targets, burn down,
+// highlights, board filters and PowerPoint settings. Anything unexpected is refused with where
+// it is; nothing is executed.
+// ==============================================================================================
 export const BOARD_FILE_KIND = 'insight-widget/boards';
 export const BOARDS_STORAGE_KEY = 'insight-widget.boards.v1';
 const MAX_BOARDS = 100;
@@ -242,6 +257,11 @@ export function parseBoard(raw: unknown, where = 'board'): BoardDef {
   };
 }
 
+// ==============================================================================================
+// MODULE 2 · BOARD FILES: EXPORT AND IMPORT
+// A file with boards and copies of their datasets, reading one back, and merging an import into
+// the saved boards (a dataset with a taken name gets a new one).
+// ==============================================================================================
 export interface BoardsFile {
   readonly boards: BoardDef[];
   readonly datasets: DatasetDef[];
@@ -329,6 +349,10 @@ export function mergeImport(saved: { boards: readonly BoardDef[]; datasets: read
   return { boards, datasets, importedBoards: imported, addedDatasets: added, renamedDatasets: renamed };
 }
 
+// ==============================================================================================
+// MODULE 3 · BROWSER STORAGE
+// Loading and saving the user's boards and the pinned view in the browser's own storage.
+// ==============================================================================================
 export function loadSavedBoards(storage: Pick<Storage, 'getItem'> | undefined = safeStorage()): BoardDef[] {
   try {
     const text = storage?.getItem(BOARDS_STORAGE_KEY);

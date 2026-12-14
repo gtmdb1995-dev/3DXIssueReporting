@@ -1,3 +1,6 @@
+/**
+ * CSV export of a result table, safe against formula injection.
+ */
 import type { AttributeValue } from '../api/types';
 import type { ResultTable } from '../engine';
 

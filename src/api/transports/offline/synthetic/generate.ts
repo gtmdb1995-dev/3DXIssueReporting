@@ -9,6 +9,23 @@ import {
   type Schema,
 } from './schema';
 
+// ==============================================================================================
+// SYNTHETIC DATA: the built-in, invented data set the widget runs on offline (Issues, Change
+// Actions, Engineering Items, contexts). Generated in code from a seed; nothing real (CLAUDE.md
+// rule 5).
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. DATA SET TYPES
+//    2. CALENDAR AND WORD LISTS
+//    3. ESCALATIONS
+//    4. CONTEXTS AND MILESTONES
+//    5. THE GENERATOR
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · DATA SET TYPES
+// Objects, links and the generated data set; the options (seed, as-of date, counts).
+// ==============================================================================================
 export interface DataObject {
   readonly id: string;
   readonly concept: string;
@@ -41,6 +58,11 @@ export interface GenerateOptions {
   readonly spanDays?: number;
 }
 
+// ==============================================================================================
+// MODULE 2 · CALENDAR AND WORD LISTS
+// Day arithmetic and the invented names used for parts, documents, problems, changes and
+// contexts.
+// ==============================================================================================
 const DAY = 86_400_000;
 const toDay = (iso: string): number => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(iso)) throw new Error(`asOf must be YYYY-MM-DD, got "${iso}"`);
@@ -69,6 +91,12 @@ const CONTEXTS: readonly { name: string; title: string; contextType: string; wei
  * Action shares its context), and the Issues' Milestone Review. Uses its own random sequence, so
  * everything generated before it stays exactly as it was.
  */
+
+// ==============================================================================================
+// MODULE 3 · ESCALATIONS
+// The Escalation switch on Issues, on its own random stream, so no other generated value
+// changes.
+// ==============================================================================================
 /**
  * The escalation switch on Issues. Its own random stream, so adding it changed no other value.
  * Switched on more often for open Issues that are late or high priority; some closed Issues keep it on.
@@ -85,6 +113,10 @@ function addEscalations(seed: number, today: number, objects: DataObject[]): voi
   });
 }
 
+// ==============================================================================================
+// MODULE 4 · CONTEXTS AND MILESTONES
+// Contexts (projects) and their milestones, linked to the objects.
+// ==============================================================================================
 function addContextsAndMilestones(seed: number, today: number, span: number, usedIds: Set<string>, objects: DataObject[], links: Link[]): void {
   const rng = new Random(seed * 7919 + 17);
   const newId = (): string => {
@@ -116,6 +148,11 @@ function addContextsAndMilestones(seed: number, today: number, span: number, use
   });
 }
 
+// ==============================================================================================
+// MODULE 5 · THE GENERATOR
+// Builds the whole data set from a seed in four steps (marked STEP below). The same seed and
+// date always give the same data.
+// ==============================================================================================
 /** Generates the synthetic Issue / Change Action / Item data set. Pure and deterministic. */
 export function generateDataSet(options: GenerateOptions): DataSet {
   const seed = options.seed ?? 1;
@@ -135,7 +172,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
   const objects: DataObject[] = [];
   const links: Link[] = [];
 
-  // Items (revision A or B).
+  // STEP 1 · Items (revision A or B).
   interface ItemRec { id: string; name: string; title: string; revision: string; itemType: string; mass: number | null }
   const baseItems: ItemRec[] = [];
   for (let i = 1; i <= (options.items ?? 200); i++) {
@@ -164,7 +201,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     });
   }
 
-  // Change Actions, in date order, so revisions follow each other in time.
+  // STEP 2 · Change Actions, in date order, so revisions follow each other in time.
   interface CaRec { id: string; created: number; firstAffected: ItemRec | undefined }
   /**
    * Open work that is past due usually gets a new due date (as in practice); only some stays overdue.
@@ -242,7 +279,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     cas.push({ id, created, firstAffected: affected[0] });
   }
 
-  // Issues, in date order (numbers follow creation).
+  // STEP 3 · Issues, in date order (numbers follow creation).
   const issueCount = options.issues ?? 300;
   const issueCreated = Array.from({ length: issueCount }, createdDay).sort((x, y) => x - y);
   for (let i = 1; i <= issueCount; i++) {
@@ -289,6 +326,7 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     if (resolver) links.push({ from: id, relationship: 'resolvedBy', to: resolver.id });
   }
 
+  // STEP 4 · Contexts with their milestones, and the Escalation switch (own random streams).
   addContextsAndMilestones(seed, today, span, usedIds, objects, links);
   addEscalations(seed, today, objects);
   return { seed, asOf: options.asOf, schema: SCHEMA, objects, links };

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Dataset editor part: the first rows of a dataset's result.
+ */
 import { computed } from 'vue';
 import type { ResultTable } from '../../engine';
 import { formatValue } from '../format';

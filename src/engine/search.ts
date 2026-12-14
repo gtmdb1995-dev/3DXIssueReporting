@@ -1,3 +1,7 @@
+/**
+ * The Query panel's search: runs a QuerySpec (search ids, read each object, then filter, sort
+ * and select here) through the read-only gateway.
+ */
 import type { ReadOnlyGateway } from '../api/gateway';
 import { conceptOf } from '../api/platform-model';
 import type { PlatformObject, QuerySpec } from '../api/types';

@@ -2,10 +2,26 @@
 import { computed } from 'vue';
 import { BUCKETS, MEASURE_OPS, type FieldInfo, type MeasureOp } from '../../engine';
 import type { EditableDataset } from './editable';
+import FormulaInput from './FormulaInput.vue';
 
+// ==============================================================================================
+// SUMMARY EDITOR: the result of a dataset or visual: rows with chosen columns, or a summary
+// (group by, values, pivot).
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. MODEL AND INPUTS
+//    2. CHOICES
+//    3. EDITS
+//
+// The template is marked with REGION comments that name each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · MODEL AND INPUTS
+// The parts of a dataset or visual this editor changes, and its inputs.
+// ==============================================================================================
 /** The parts of a dataset (or a visual) this editor changes. */
 export type SummaryModel = Pick<EditableDataset, 'groupBy' | 'measures' | 'pivot' | 'columns'>;
-import FormulaInput from './FormulaInput.vue';
 
 const props = withDefaults(
   defineProps<{
@@ -21,6 +37,10 @@ const props = withDefaults(
 );
 const ds = defineModel<SummaryModel>('dataset', { required: true });
 
+// ==============================================================================================
+// MODULE 2 · CHOICES
+// Words for the value operations, and whether rows or a summary are shown.
+// ==============================================================================================
 const OP_LABELS: Record<MeasureOp, string> = {
   count: 'Count rows',
   countDistinct: 'Count different values of',
@@ -36,6 +56,10 @@ const isDate = (id: string) => props.fields.find((f) => f.id === id)?.dataType =
 const numericOrDate = (op: MeasureOp) =>
   props.fields.filter((f) => (op === 'sum' || op === 'avg' ? f.dataType === 'number' : true));
 
+// ==============================================================================================
+// MODULE 3 · EDITS
+// Switching between rows and summary, adding groups and values, the pivot and the columns.
+// ==============================================================================================
 function setMode(on: boolean) {
   if (on) {
     if (ds.value.measures.length === 0) ds.value.measures.push({ id: 'count', label: 'Count', op: 'count' });
@@ -78,6 +102,7 @@ const shown = (id: string) => ds.value.columns.length === 0 || ds.value.columns.
 
 <template>
   <div class="editor-list">
+    <!-- ===== REGION · ROWS OR SUMMARY switch ===== -->
     <div
       v-if="!mode"
       class="seg"
@@ -99,6 +124,7 @@ const shown = (id: string) => ds.value.columns.length === 0 || ds.value.columns.
       > Summary (group and count)</label>
     </div>
 
+    <!-- ===== REGION · ROWS: the columns to show ===== -->
     <fieldset
       v-if="!summarise"
       class="cols"
@@ -118,6 +144,7 @@ const shown = (id: string) => ds.value.columns.length === 0 || ds.value.columns.
       </label>
     </fieldset>
 
+    <!-- ===== REGION · SUMMARY: group by, values and pivot ===== -->
     <template v-else>
       <template v-if="showGroups">
         <h4>{{ groupLabel }}</h4>

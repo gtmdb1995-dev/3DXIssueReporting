@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Dataset editor part: calculated fields (a name and a formula).
+ */
 import { toFieldId, type FieldInfo } from '../../engine';
 import type { EditableDataset } from './editable';
 import FormulaInput from './FormulaInput.vue';

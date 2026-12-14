@@ -1,3 +1,6 @@
+/**
+ * Entry point of the standalone page (dist/index.html): mounts the app offline.
+ */
 import { createApp } from 'vue';
 import { createGateway } from './api/gateway';
 import App from './ui/App.vue';

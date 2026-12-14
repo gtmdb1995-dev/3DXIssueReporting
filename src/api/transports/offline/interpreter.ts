@@ -1,3 +1,6 @@
+/**
+ * Offline transport: turns a request into the response the platform would give, from the store.
+ */
 import { makeRef, memberList, relationshipField, toPlatformValue } from '../../platform-mapping';
 import { CONCEPTS, RELATIONSHIPS, type MappedConcept } from '../../platform-model';
 import type { ApiResponse, ApprovedRequest, ErrorResponse, PlatformRecord, PlatformRef } from '../../types';

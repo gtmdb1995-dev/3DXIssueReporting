@@ -6,6 +6,22 @@
 import { xmlEscape } from './xml';
 import { zip, type ZipEntry } from './zip';
 
+// ==============================================================================================
+// PPTX WRITER: a PowerPoint file from a list of slides, with no library and nothing loaded at
+// runtime.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. SLIDE MODEL
+//    2. XML PIECES
+//    3. FIXED PARTS
+//    4. THE PACKAGE
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · SLIDE MODEL
+// The shapes a deck is made of (text boxes, tables, pictures) on a 960 × 540 pt slide. Board
+// decks are built from these types in board-deck.ts.
+// ==============================================================================================
 export const SLIDE_W = 960;
 export const SLIDE_H = 540;
 const EMU = 12700; // per point
@@ -77,7 +93,11 @@ export interface Deck {
   readonly slides: readonly Slide[];
 }
 
-// ---- XML pieces ---------------------------------------------------------------------------------
+// ==============================================================================================
+// MODULE 2 · XML PIECES
+// Namespaces and the XML of one text run, paragraph, text box, table and picture. All text goes
+// through xmlEscape.
+// ==============================================================================================
 
 const NS_A = 'http://schemas.openxmlformats.org/drawingml/2006/main';
 const NS_R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
@@ -146,6 +166,11 @@ function imageShape(s: ImageShape, id: number, rid: string): string {
   );
 }
 
+// ==============================================================================================
+// MODULE 3 · FIXED PARTS
+// What every deck shares: relationship lists, the theme (Calibri, accent colours), the slide
+// master and the blank layout.
+// ==============================================================================================
 const GROUP =
   '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>' +
   '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>';
@@ -186,6 +211,11 @@ const LAYOUT =
   `${HEAD}<p:sldLayout ${NS} type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>${GROUP}</p:spTree></p:cSld>` +
   '<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>';
 
+// ==============================================================================================
+// MODULE 4 · THE PACKAGE
+// pptxParts lists every file of the .pptx (content types, presentation, slides, pictures);
+// toPptx zips them. The same input always gives the same bytes.
+// ==============================================================================================
 /** The files of the presentation (before zipping); exported for tests. */
 export function pptxParts(deck: Deck): ZipEntry[] {
   const enc = new TextEncoder();

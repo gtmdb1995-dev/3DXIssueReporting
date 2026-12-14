@@ -1,3 +1,7 @@
+/**
+ * Node.js only: the passport login settings from environment variables, checked, and shown
+ * without the password.
+ */
 import { baseUrlProblem } from '../wafdata/platform-config';
 
 /**

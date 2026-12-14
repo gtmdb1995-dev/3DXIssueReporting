@@ -1,3 +1,7 @@
+/**
+ * Builds the gateway: offline on the synthetic data, or live inside 3DDashboard behind three
+ * locks (config flag, verified endpoints, security context). The only place transports are created.
+ */
 import app from '../../../config/app.json';
 import rawPlatform from '../../../config/platform.json';
 import { createOfflineTransport } from '../transports/offline';

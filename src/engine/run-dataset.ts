@@ -1,3 +1,7 @@
+/**
+ * Runs a dataset: search, related fields, calculated fields, row filter, and the result table
+ * with its fields. Every platform call goes through the read-only gateway.
+ */
 import { limits } from '../api/builders';
 import type { ReadOnlyGateway } from '../api/gateway';
 import { RELATIONSHIPS } from '../api/platform-model';

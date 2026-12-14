@@ -1,3 +1,6 @@
+/**
+ * Endpoint templates and paging limits for the builders, from config/endpoints.json.
+ */
 import raw from '../../../config/endpoints.json';
 import app from '../../../config/app.json';
 

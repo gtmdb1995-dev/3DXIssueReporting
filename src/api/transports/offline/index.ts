@@ -1,3 +1,6 @@
+/**
+ * Offline transport: answers gateway-approved requests from the synthetic data set, no network.
+ */
 import type { ApiResponse, ApprovedRequest, Transport } from '../../types';
 import { interpret } from './interpreter';
 import { DataStore } from './store';

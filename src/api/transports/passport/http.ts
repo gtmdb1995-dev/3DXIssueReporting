@@ -1,3 +1,6 @@
+/**
+ * Node.js only: the HTTP session (axios with a cookie jar), GET and POST only.
+ */
 import axios, { isAxiosError } from 'axios';
 import { wrapper } from 'axios-cookiejar-support';
 import { CookieJar } from 'tough-cookie';

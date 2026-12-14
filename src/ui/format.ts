@@ -1,3 +1,6 @@
+/**
+ * Display helpers for the UI: today's local date, a value as text, a byte count as text.
+ */
 import type { AttributeValue } from '../api/types';
 
 /** Today's local date as YYYY-MM-DD (not UTC). */

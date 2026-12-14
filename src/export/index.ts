@@ -1,3 +1,6 @@
+/**
+ * Public face of the exports: CSV, XLSX, PPTX (board decks), ZIP, and file names.
+ */
 export { toCsv, safeText } from './csv';
 export { toXlsx, sheetName, type Sheet } from './xlsx';
 export { zip, crc32, type ZipEntry } from './zip';

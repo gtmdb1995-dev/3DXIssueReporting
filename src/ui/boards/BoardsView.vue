@@ -57,6 +57,34 @@ import VisualEditor from './VisualEditor.vue';
 import DeckSettingsEditor from './DeckSettingsEditor.vue';
 import ReportPane from '../report/ReportPane.vue';
 
+// ==============================================================================================
+// BOARDS VIEW: one board (tabs of visuals) with filters, editing and export.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. PROPS AND BOARD STATE
+//    2. TEAM REPORTS (BUNDLED, READ-ONLY)
+//    3. DATASETS AND THEIR ROWS
+//    4. BOARD LIFECYCLE: NEW, OPEN, SAVE, DELETE, IMPORT, EXPORT
+//    5. TABS
+//    6. VISUALS: ADD, EDIT, MOVE, REMOVE
+//    7. POWERPOINT SETTINGS OF THE BOARD
+//    8. BOARD FILTERS
+//    9. WHAT EACH VISUAL SHOWS
+//   10. CLICKS: CHART SELECTION, DRILL-DOWN, DRILL-THROUGH, ROW PANEL
+//   11. POWERPOINT EXPORT
+//   12. SINGLE-VISUAL MODE (PIN) AND START-UP
+//
+// The template is marked with REGION comments that name the modules behind each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · PROPS AND BOARD STATE
+// The inputs from the app (gateway, schema, today, pinned visual) and every piece of state the
+// board view keeps: the open board (draft), edit mode, active tab, dataset runs, notices, the
+// chart selection, drill-down, drill-through, the row panel and the visual being edited.
+// Only state lives here; the modules below change it.
+// Used by: all modules
+// ==============================================================================================
 const props = defineProps<{
   gateway: ReadOnlyGateway;
   schema: SchemaResponse;
@@ -86,9 +114,16 @@ const related = shallowRef<PlatformObject | null>(null);
 const editor = ref<{ tabId: string; index: number; model: Editable<VisualDef> } | null>(null);
 /** The report visual being built in the side pane. */
 const selectedId = ref<string | null>(null);
+/** Drill-through: the tab opened from a chart click, filtered to the objects behind the point. */
+const through = ref<{ tab: string; from: string; ids: string[]; concept: string; text: string } | null>(null);
 
-// ---- datasets and their rows -------------------------------------------------------------
-// ---- team reports (bundled, read-only) -------------------------------------------------------
+// ==============================================================================================
+// MODULE 2 · TEAM REPORTS (BUNDLED, READ-ONLY)
+// The standard reports shipped in config/reports/: the list in the side bar (with drafts on
+// request), opening one read-only, and "Copy to my reports" so it can be changed.
+// Uses: module 4 (open, persist)
+// Used by: the side bar, module 3 (datasets of a team report)
+// ==============================================================================================
 const showDrafts = ref(false);
 const hasDrafts = teamReports.some((e) => e.status === 'draft');
 /** The team report file the open board comes from (null: the user's own board). */
@@ -101,6 +136,33 @@ const teamList = computed(() =>
 );
 const importProblems = ref<string[]>([]);
 
+/** Opens a team report, read-only. */
+function openTeam(entry: LibraryEntry, b: BoardDef) {
+  open(b);
+  libraryFile.value = entry.file;
+  notice.value = `"${b.name}" is a team report (read-only). Use “Copy to my reports” to change it.`;
+}
+function copyTeam() {
+  const entry = libraryEntry.value;
+  const b = draft.value;
+  if (!entry || !b) return;
+  const r = copyFromLibrary({ boards: saved.value, datasets: savedDatasets.value }, entry, b.id);
+  savedDatasets.value = r.datasets;
+  saved.value = r.boards;
+  persistDatasets();
+  const copy = r.boards.find((x) => x.id === r.importedBoards[0]);
+  if (copy) open(copy);
+  persist(`Copied "${b.name}" to your reports. You can change it now.`);
+}
+
+// ==============================================================================================
+// MODULE 3 · DATASETS AND THEIR ROWS
+// Finds the dataset behind each visual (a saved dataset, or the query a report visual's wells
+// make), runs it through the read-only gateway once per distinct source, keeps the results in
+// `runs`, and forgets results no visual needs any more. Reruns when a visual's source changes.
+// Uses: the read-only gateway (runDataset)
+// Used by: modules 6, 8, 9, 10
+// ==============================================================================================
 const datasetById = (id: string) => libraryEntry.value?.datasets.find((d) => d.id === id) ?? savedDatasets.value.find((d) => d.id === id);
 function fieldsOf(id: string): readonly FieldInfo[] {
   const run = runs.value.get(id)?.result;
@@ -178,7 +240,14 @@ watch(
   () => void runDatasets(),
 );
 
-// ---- open, save, import, export ----------------------------------------------------------
+// ==============================================================================================
+// MODULE 4 · BOARD LIFECYCLE: NEW, OPEN, SAVE, DELETE, IMPORT, EXPORT
+// Everything that loads or stores whole boards: a new board, opening a saved one, saving
+// (only when the board has no problems), deleting, and the board JSON import and export.
+// Boards are kept in the widget's own storage (persistBoards); nothing goes to the platform.
+// Uses: module 3 (runDatasets)
+// Used by: the side bar and the board header
+// ==============================================================================================
 const saved = savedBoards;
 const current = computed(() => (draft.value ? (JSON.parse(JSON.stringify(draft.value)) as BoardDef) : null));
 const problems = computed(() => (current.value ? describeBoard(current.value, fieldsOrNone) : []));
@@ -201,24 +270,6 @@ function open(b: BoardDef, edit = false) {
   editor.value = null;
   selectedId.value = null;
   void runDatasets();
-}
-/** Opens a team report, read-only. */
-function openTeam(entry: LibraryEntry, b: BoardDef) {
-  open(b);
-  libraryFile.value = entry.file;
-  notice.value = `"${b.name}" is a team report (read-only). Use “Copy to my reports” to change it.`;
-}
-function copyTeam() {
-  const entry = libraryEntry.value;
-  const b = draft.value;
-  if (!entry || !b) return;
-  const r = copyFromLibrary({ boards: saved.value, datasets: savedDatasets.value }, entry, b.id);
-  savedDatasets.value = r.datasets;
-  saved.value = r.boards;
-  persistDatasets();
-  const copy = r.boards.find((x) => x.id === r.importedBoards[0]);
-  if (copy) open(copy);
-  persist(`Copied "${b.name}" to your reports. You can change it now.`);
 }
 function newBoard() {
   open(emptyBoard(nextId('board', saved.value.map((b) => b.id))), true);
@@ -269,7 +320,11 @@ async function importFile(event: Event) {
   }
 }
 
-// ---- tabs -----------------------------------------------------------------------------------
+// ==============================================================================================
+// MODULE 5 · TABS
+// The tab being shown, adding a tab and removing one (a board keeps at least one).
+// Used by: the tab bar
+// ==============================================================================================
 const tab = computed(() => draft.value?.tabs.find((t) => t.id === activeTab.value) ?? draft.value?.tabs[0]);
 function addTab() {
   const b = draft.value;
@@ -285,26 +340,13 @@ function removeTab(id: string) {
   activeTab.value = b.tabs[0]?.id ?? '';
 }
 
-// ---- PowerPoint settings --------------------------------------------------------------------------
-function setDeck(deck: DeckSettings | undefined) {
-  const b = draft.value;
-  if (!b) return;
-  if (deck) b.deck = clone(deck);
-  else delete b.deck;
-}
-// Visuals change in the visual editor, the report pane and on removal. After each change, drop
-// PowerPoint settings that no longer fit (see pruneDeck), so the board can always be saved.
-watch(
-  () => draft.value?.tabs.map((t) => t.visuals.map((v) => `${v.id}:${v.kind}`).join(',')).join('|'),
-  () => {
-    const b = draft.value;
-    if (!b?.deck) return;
-    const next = pruneDeck(b.deck, b.tabs.flatMap((t) => t.visuals));
-    if (next !== b.deck) setDeck(next);
-  },
-);
-
-// ---- visuals --------------------------------------------------------------------------------
+// ==============================================================================================
+// MODULE 6 · VISUALS: ADD, EDIT, MOVE, REMOVE
+// Adding a visual (from a question, as a blank report visual, or the classic editor on a saved
+// dataset), editing it in the report pane or the visual editor, moving and removing it.
+// Uses: module 3 (fields, runs)
+// Used by: the visual grid, ReportPane, VisualEditor
+// ==============================================================================================
 /** "Add visual" first asks what the user wants to know; building one yourself is one of the choices. */
 const asking = ref(false);
 const questions = computed(() => questionsFor(props.schema));
@@ -424,7 +466,38 @@ watch(
   },
 );
 
-// ---- board filters and cross-filter -------------------------------------------------------
+// ==============================================================================================
+// MODULE 7 · POWERPOINT SETTINGS OF THE BOARD
+// Stores the deck settings the PowerPoint panel emits, and after every visual change drops
+// settings that no longer fit (the rules are in engine/deck.ts), so the board can always be saved.
+// Uses: engine/deck.ts (pruneDeck)
+// Used by: DeckSettingsEditor, module 11
+// ==============================================================================================
+function setDeck(deck: DeckSettings | undefined) {
+  const b = draft.value;
+  if (!b) return;
+  if (deck) b.deck = clone(deck);
+  else delete b.deck;
+}
+// Visuals change in the visual editor, the report pane and on removal. After each change, drop
+// PowerPoint settings that no longer fit (see pruneDeck), so the board can always be saved.
+watch(
+  () => draft.value?.tabs.map((t) => t.visuals.map((v) => `${v.id}:${v.kind}`).join(',')).join('|'),
+  () => {
+    const b = draft.value;
+    if (!b?.deck) return;
+    const next = pruneDeck(b.deck, b.tabs.flatMap((t) => t.visuals));
+    if (next !== b.deck) setDeck(next);
+  },
+);
+
+// ==============================================================================================
+// MODULE 8 · BOARD FILTERS
+// The filter bar: adding a board filter, the values to choose from, ticking values, and the
+// filters that apply to one visual (board filters + chart selection + drill-through).
+// Uses: module 3 (results), module 10 (cross, through)
+// Used by: module 9
+// ==============================================================================================
 const allFields = computed(() => {
   const out = new Map<string, FieldInfo>();
   for (const v of allVisuals.value) for (const f of fieldsFor(v)) if (!out.has(f.id)) out.set(f.id, f);
@@ -464,42 +537,14 @@ function filtersFor(v: VisualDef): ActiveFilter[] {
   ];
 }
 
-// ---- drill-through: a click opens another tab, filtered to the objects behind the point ----------
-const through = ref<{ tab: string; from: string; ids: string[]; concept: string; text: string } | null>(null);
-function goBack() {
-  const t = through.value;
-  through.value = null;
-  if (t) activeTab.value = t.from;
-}
-const tabName = (id: string | undefined) => (id ? draft.value?.tabs.find((t) => t.id === id)?.name : undefined);
-
-// ---- single-visual mode (Pin) -------------------------------------------------------------------
-function pin(v: VisualDef) {
-  if (!draft.value) return;
-  pinnedView.value = { board: draft.value.id, visual: v.id };
-  if (!persistBoards()) notice.value = 'Pinned, but it could not be kept here (no storage).';
-}
-function unpin() {
-  pinnedView.value = null;
-  persistBoards();
-}
-/** The visuals shown: all of the tab, or only the pinned one. */
-const shown = computed(() => {
-  const all = ((tab.value?.visuals ?? []) as VisualDef[]).map((v, i) => ({ v, i }));
-  return props.single ? all.filter((x) => x.v.id === props.single?.visual) : all;
-});
-watch(
-  () => props.single,
-  (s) => {
-    const b = s && saved.value.find((x) => x.id === s.board);
-    if (!b) return;
-    open(b);
-    activeTab.value = b.tabs.find((t) => t.visuals.some((v) => v.id === s.visual))?.id ?? activeTab.value;
-  },
-  { immediate: true },
-);
-
-// ---- what each visual shows ----------------------------------------------------------------
+// ==============================================================================================
+// MODULE 9 · WHAT EACH VISUAL SHOWS
+// Computes a visual's data from its dataset rows with the given filters, or says why it
+// cannot (report not finished, dataset error, invalid visual). Also the labels a chart needs.
+// The board uses it with all filters; the PowerPoint export with the board filters only.
+// Uses: modules 3 and 8
+// Used by: the visual cards, modules 10 and 11
+// ==============================================================================================
 type Computed = { data: VisualData | null; error: string; hint?: string };
 /** One visual's data with the given filters (the board shows it; the PowerPoint export uses it too). */
 function computeOne(stored: VisualDef, filters: readonly ActiveFilter[]): Computed {
@@ -526,18 +571,6 @@ const computed_ = computed(() => {
   return out;
 });
 
-// ---- PowerPoint export: every tab, board filters only (no cross-filter or drill-through) -----------
-const exporting = ref(false);
-async function exportPptx() {
-  const b = current.value;
-  if (!b || exporting.value) return;
-  exporting.value = true;
-  try {
-    await downloadBoardPptx(b, props.today, { compute: (stored) => computeOne(stored, b.filters), view: viewOf, context: contextOf });
-  } finally {
-    exporting.value = false;
-  }
-}
 function contextOf(stored: VisualDef): OptionContext {
   const v = viewOf(stored);
   const f = fieldsFor(stored);
@@ -547,6 +580,13 @@ function contextOf(stored: VisualDef): OptionContext {
   return { ...(cat ? { categoryValues: cat } : {}), ...(ser ? { seriesValues: ser } : {}) };
 }
 
+// ==============================================================================================
+// MODULE 10 · CLICKS: CHART SELECTION, DRILL-DOWN, DRILL-THROUGH, ROW PANEL
+// A click on a chart point filters the other visuals (cross-filter) and lists the rows behind
+// it, or opens the drill-through tab. A click on a table row opens it with its related objects.
+// Uses: module 9 (computed data)
+// Used by: the visual cards, the drill list, RelatedPanel
+// ==============================================================================================
 /** Click on a chart point: filter the other visuals by that category and show the rows behind it. */
 function select(stored: VisualDef, point: DrillPoint) {
   const v = viewOf(stored);
@@ -597,6 +637,63 @@ function openRow(row: Row) {
   for (const [k, val] of Object.entries(row)) if (!k.startsWith('$')) attributes[k] = val;
   related.value = { id, type, attributes };
 }
+function goBack() {
+  const t = through.value;
+  through.value = null;
+  if (t) activeTab.value = t.from;
+}
+const tabName = (id: string | undefined) => (id ? draft.value?.tabs.find((t) => t.id === id)?.name : undefined);
+
+// ==============================================================================================
+// MODULE 11 · POWERPOINT EXPORT
+// The PowerPoint button: hands the board and module 9's computing to ui/boards/pptx-export.ts,
+// which draws the charts, lays out the slides and downloads the deck. Every tab, board filters
+// only (no chart selection or drill-through).
+// Uses: modules 7 and 9, pptx-export.ts
+// Used by: the board header
+// ==============================================================================================
+const exporting = ref(false);
+async function exportPptx() {
+  const b = current.value;
+  if (!b || exporting.value) return;
+  exporting.value = true;
+  try {
+    await downloadBoardPptx(b, props.today, { compute: (stored) => computeOne(stored, b.filters), view: viewOf, context: contextOf });
+  } finally {
+    exporting.value = false;
+  }
+}
+
+// ==============================================================================================
+// MODULE 12 · SINGLE-VISUAL MODE (PIN) AND START-UP
+// Pinning one visual so the widget shows only that visual, and the visuals shown on a tab.
+// Kept last: its start-up watch opens the pinned board at once and needs every module above.
+// Used by: the visual cards, the app's pinned view
+// ==============================================================================================
+function pin(v: VisualDef) {
+  if (!draft.value) return;
+  pinnedView.value = { board: draft.value.id, visual: v.id };
+  if (!persistBoards()) notice.value = 'Pinned, but it could not be kept here (no storage).';
+}
+function unpin() {
+  pinnedView.value = null;
+  persistBoards();
+}
+/** The visuals shown: all of the tab, or only the pinned one. */
+const shown = computed(() => {
+  const all = ((tab.value?.visuals ?? []) as VisualDef[]).map((v, i) => ({ v, i }));
+  return props.single ? all.filter((x) => x.v.id === props.single?.visual) : all;
+});
+watch(
+  () => props.single,
+  (s) => {
+    const b = s && saved.value.find((x) => x.id === s.board);
+    if (!b) return;
+    open(b);
+    activeTab.value = b.tabs.find((t) => t.visuals.some((v) => v.id === s.visual))?.id ?? activeTab.value;
+  },
+  { immediate: true },
+);
 </script>
 
 <template>
@@ -604,6 +701,7 @@ function openRow(row: Row) {
     class="boards"
     :class="{ single: !!single }"
   >
+    <!-- ===== REGION · SIDE BAR: new / import, my boards (module 4) and team reports (module 2) ===== -->
     <aside
       v-if="!single"
       class="panel list"
@@ -712,6 +810,7 @@ function openRow(row: Row) {
         </li>
       </ul>
 
+      <!-- ===== REGION · Team reports list (module 2) ===== -->
       <section
         v-if="teamReports.length"
         class="team"
@@ -776,6 +875,7 @@ function openRow(row: Row) {
       </section>
     </aside>
 
+    <!-- ===== REGION · EMPTY STATE: no board open ===== -->
     <section
       v-if="!draft && !single"
       class="hint"
@@ -783,11 +883,13 @@ function openRow(row: Row) {
       Open a report on the left, or click <b>New board</b>, then <b>Add visual</b> and pick a question, e.g. "Which Issues are overdue?".
     </section>
 
+    <!-- ===== REGION · THE OPEN BOARD ===== -->
     <section
       v-else-if="draft"
       class="board"
       aria-label="Board"
     >
+      <!-- ===== REGION · Board header, pinned mode (module 12) ===== -->
       <header
         v-if="single"
         class="single-head"
@@ -802,6 +904,7 @@ function openRow(row: Row) {
           Show the full report
         </button>
       </header>
+      <!-- ===== REGION · Board header: name, status, Edit, Save, Export, PowerPoint (modules 4, 11) ===== -->
       <header
         v-else
         class="board-head"
@@ -888,6 +991,7 @@ function openRow(row: Row) {
         </div>
       </header>
 
+      <!-- ===== REGION · Problems that block Save (module 4) ===== -->
       <ul
         v-if="editing && problems.length"
         class="problems"
@@ -901,6 +1005,7 @@ function openRow(row: Row) {
         </li>
       </ul>
 
+      <!-- ===== REGION · FILTER BAR: board filters (module 8), chart selection and drill-through chips (module 10) ===== -->
       <div
         class="filter-bar"
         aria-label="Board filters"
@@ -999,12 +1104,14 @@ function openRow(row: Row) {
         </span>
       </div>
 
+      <!-- ===== REGION · PowerPoint settings panel, edit mode (module 7) ===== -->
       <DeckSettingsEditor
         v-if="editing && current"
         :board="current"
         @change="setDeck"
       />
 
+      <!-- ===== REGION · TAB BAR (module 5) ===== -->
       <nav
         v-if="!single"
         class="tabs board-tabs"
@@ -1036,6 +1143,7 @@ function openRow(row: Row) {
         </button>
       </nav>
 
+      <!-- ===== REGION · Tab tools, edit mode: rename, remove, add visual (modules 5, 6) ===== -->
       <div
         v-if="editing && tab"
         class="row tab-tools"
@@ -1074,6 +1182,7 @@ function openRow(row: Row) {
         </button>
       </div>
 
+      <!-- ===== REGION · ADD VISUAL: pick a question (module 6) ===== -->
       <section
         v-if="editing && asking"
         class="panel questions"
@@ -1125,6 +1234,7 @@ function openRow(row: Row) {
         </button>
       </section>
 
+      <!-- ===== REGION · Classic visual editor (module 6) ===== -->
       <VisualEditor
         v-if="editor"
         v-model:visual="editor.model"
@@ -1135,6 +1245,7 @@ function openRow(row: Row) {
         @cancel="editor = null"
       />
 
+      <!-- ===== REGION · VISUAL GRID: the cards of the tab (modules 9, 10, 12) ===== -->
       <div
         v-if="tab"
         class="board-body"
@@ -1174,6 +1285,7 @@ function openRow(row: Row) {
             {{ editing ? 'This tab is empty. Click “Add visual” and pick a question.' : 'This tab is empty. Click Edit to add visuals.' }}
           </p>
         </div>
+        <!-- ===== REGION · Report pane: build the selected report visual (module 6) ===== -->
         <ReportPane
           v-if="selectedIndex >= 0"
           v-model:visual="tab.visuals[selectedIndex]!"
@@ -1185,6 +1297,7 @@ function openRow(row: Row) {
         />
       </div>
 
+      <!-- ===== REGION · DRILL-DOWN LIST AND ROW PANEL (module 10) ===== -->
       <section
         v-if="drill && drillTable"
         class="drill panel"

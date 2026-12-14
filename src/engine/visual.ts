@@ -62,7 +62,7 @@ export interface BurndownSpec {
   readonly from?: string;
 }
 export const BURNDOWN_BUCKETS: readonly Bucket[] = ['day', 'week', 'month'];
-export const MAX_BURNDOWN_POINTS = 400;
+const MAX_BURNDOWN_POINTS = 400;
 
 /** Table rule: cells of `field` (or the row's first cell when the field is not shown) where the filter holds get a level. */
 export interface Highlight extends ReportFilter {
@@ -131,7 +131,7 @@ export interface ActiveFilter {
   readonly sourceVisual?: string;
 }
 
-export interface ChartSeries {
+interface ChartSeries {
   readonly id: string;
   readonly label: string;
   readonly measureId: string;
@@ -188,7 +188,7 @@ export interface DrillPoint {
 // MODULE 3 · CHECKS
 // Table row limits and describeVisual: readable problems before a visual is computed.
 // ==============================================================================================
-export const DEFAULT_TABLE_LIMIT = 200;
+const DEFAULT_TABLE_LIMIT = 200;
 export const MAX_TABLE_LIMIT = 5000;
 
 /** Checks a visual against its dataset's fields. Returns readable problems (empty = fine). */

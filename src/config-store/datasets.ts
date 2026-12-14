@@ -5,7 +5,7 @@
 import { FILTER_OPS, type FilterNode, type OrderBy } from '../api/types';
 import { BUCKETS, MEASURE_OPS, RELATED_OUTPUTS, type DatasetDef, type GroupField, type Measure } from '../engine';
 
-export const FILE_KIND = 'insight-widget/datasets';
+const FILE_KIND = 'insight-widget/datasets';
 export const STORAGE_KEY = 'insight-widget.datasets.v1';
 const MAX_DATASETS = 200;
 

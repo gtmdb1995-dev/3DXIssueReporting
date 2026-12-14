@@ -9,8 +9,8 @@ import { dataUrlBytes } from '../download';
 import { chartOption, type OptionContext } from './chart-option';
 import { echarts } from './echarts';
 
-export const PICTURE_W = 960;
-export const PICTURE_H = 440;
+const PICTURE_W = 960;
+const PICTURE_H = 440;
 /** Half-width box on the tab overview slide. */
 export const SMALL_W = 440;
 export const SMALL_H = 270;

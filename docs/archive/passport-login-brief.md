@@ -1,3 +1,5 @@
+> **Archived.** The original brief for milestone M9 (PLAN.md §9). Only the login part was built (`src/api/transports/passport/`); the Zone Query part is out of scope. Kept for reference.
+
 # 3DEXPERIENCE TypeScript Integration Instruction for Coding Agent
 
 ## Objective

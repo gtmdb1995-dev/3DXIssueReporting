@@ -18,8 +18,8 @@ export interface QuickFilter {
 }
 
 /** Maturity states that mean "done" (Issue: Closed, Change Action: Complete). */
-export const DONE_STATES: readonly string[] = ['Closed', 'Complete'];
-export const RECENT_DAYS = 30;
+const DONE_STATES: readonly string[] = ['Closed', 'Complete'];
+const RECENT_DAYS = 30;
 
 /** The chips that make sense for the root object's own fields (the field list's root group). */
 export function quickFiltersFor(fields: ReadonlyMap<string, ModelField>): QuickFilter[] {

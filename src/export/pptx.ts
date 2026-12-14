@@ -43,7 +43,7 @@ interface Box {
   readonly h: number;
 }
 
-export interface TextShape extends Box {
+interface TextShape extends Box {
   readonly kind: 'text';
   readonly paras: readonly Para[];
   /** Background fill (hex) and border (hex); none when left out. */
@@ -59,7 +59,7 @@ export interface TableCell {
   readonly align?: 'l' | 'r';
 }
 
-export interface TableShape {
+interface TableShape {
   readonly kind: 'table';
   readonly x: number;
   readonly y: number;
@@ -71,7 +71,7 @@ export interface TableShape {
   readonly rowHeight?: number;
 }
 
-export interface ImageShape extends Box {
+interface ImageShape extends Box {
   readonly kind: 'image';
   readonly png: Uint8Array;
   /** Alternative text (accessibility). */

@@ -18,7 +18,7 @@ export interface AllowlistMatch {
 const PARAM_VALUE_RE = /^(?:[A-Za-z0-9_.~-]|%[0-9A-Fa-f]{2})+$/;
 const FORBIDDEN_ENCODINGS_RE = /%(?:2f|5c|2e|00|25)/i;
 
-export function isSafeSegmentValue(value: string): boolean {
+function isSafeSegmentValue(value: string): boolean {
   return (
     PARAM_VALUE_RE.test(value) && !FORBIDDEN_ENCODINGS_RE.test(value) && value !== '.' && value !== '..'
   );

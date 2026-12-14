@@ -29,7 +29,7 @@ export interface RelatedField {
   readonly attribute?: string;
 }
 
-export interface CalculatedField {
+interface CalculatedField {
   readonly id: string;
   readonly label: string;
   readonly formula: string;

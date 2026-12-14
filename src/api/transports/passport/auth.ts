@@ -32,7 +32,7 @@ export interface CasPaths {
   readonly sessionCookie: string;
 }
 
-export const DEFAULT_CAS_PATHS: CasPaths = {
+const DEFAULT_CAS_PATHS: CasPaths = {
   authParamsPath: 'login?action=get_auth_params',
   loginPath: 'login',
   logoutPath: 'logout',
@@ -51,7 +51,7 @@ function asJson(data: unknown): unknown {
 }
 
 /** Value of a hidden form field (`<input name="lt" value="...">`) in an HTML login page. */
-export function formField(html: string, name: string): string | undefined {
+function formField(html: string, name: string): string | undefined {
   for (const tag of html.match(/<input\b[^>]*>/gi) ?? []) {
     const nameAttr = /\bname\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1];
     if (nameAttr !== name) continue;
@@ -61,12 +61,12 @@ export function formField(html: string, name: string): string | undefined {
 }
 
 /** The login ticket and, for newer CAS versions, the "execution" key of the login form. */
-export interface LoginParams {
+interface LoginParams {
   readonly lt?: string;
   readonly execution?: string;
 }
 
-export function loginParamsOf(response: HttpResponse): LoginParams {
+function loginParamsOf(response: HttpResponse): LoginParams {
   const body = asJson(response.data);
   if (isRecord(body)) {
     const lt = typeof body.lt === 'string' ? body.lt : undefined;

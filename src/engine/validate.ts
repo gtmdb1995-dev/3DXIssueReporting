@@ -13,7 +13,7 @@ import { compileReport, reportBase, reportFields, reportHint } from './report';
 import { describeVisual, type VisualDef } from './visual';
 
 /** Edit distance (small strings only). */
-export function distance(a: string, b: string): number {
+function distance(a: string, b: string): number {
   const prev = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
     let diag = prev[0] as number;

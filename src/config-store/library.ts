@@ -11,8 +11,8 @@ import { nextId, type BoardDef, type DatasetDef } from '../engine';
 import { mergeImport, parseBoardsFile, type ImportResult } from './boards';
 import { DatasetFileError, isObj } from './datasets';
 
-export type LibraryStatus = 'active' | 'draft';
-export const LIBRARY_STATUSES: readonly LibraryStatus[] = ['active', 'draft'];
+type LibraryStatus = 'active' | 'draft';
+const LIBRARY_STATUSES: readonly LibraryStatus[] = ['active', 'draft'];
 
 export interface LibraryEntry {
   /** File name, e.g. "issue-health.json": the entry's id. */

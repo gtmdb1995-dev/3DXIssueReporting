@@ -194,7 +194,8 @@ insight-widget/
    ├─ admin-install.md
    ├─ technical-design.md
    ├─ platform-api-findings.md
-   └─ security-readonly.md
+   ├─ security-readonly.md
+   └─ archive/              # superseded briefs, kept for reference
 ```
 
 ---
@@ -251,7 +252,7 @@ Ideas taken from the TECHNIA Helium / Value Components comparison, without their
 *Done when:* each item has unit tests and an e2e test (`tests/e2e/m8.spec.ts`), docs are updated, and build, lint, unit, read-only and e2e tests pass.
 
 **M9 – Login with user name and password (3DPassport, Node.js)**
-From `3DEXPERIENCE_TypeScript_Coding_Agent_Instruction.md`, login part only (the Zone Query part is out of scope). The owner approved the change to the hard rules in CLAUDE.md (rules 1–6) for this.
+From the original brief (`docs/archive/passport-login-brief.md`), login part only (the Zone Query part is out of scope). The owner approved the change to the hard rules in CLAUDE.md (rules 1–6) for this.
 *As built:* `src/api/transports/passport/`: `ThreeDXClient` (cookie session, `SecurityContext` header, automatic login, re-login after 401, retry on 502/503, 60 s timeout), pluggable `AuthenticationProvider` with `CasPassportProvider`, config from environment variables, pino logging with redaction. `src/api/gateway/passport.ts`: `createPassportGateway` (same locks as the live widget) and `checkPassportLogin`. `npm run passport:check` tests a real login. Tests in `tests/readonly/passport.test.ts`. To verify on our release: CAS paths, cookie name, `SecurityContext` format.
 
 **M10 – PowerPoint export for meetings (escalation, Change Control Board)**
@@ -275,9 +276,3 @@ Verify the endpoint templates, enable `wafdata`, compare live responses with off
 - Platform **release/FD level**, to verify the endpoint templates later.
 - The first **5–10 reports** users will build themselves, to check the low-code builders cover them.
 - Approval to use the listed **libraries** (licences) and any internal coding standards.
-
----
-
-## 11. Kick-off prompt for Claude Code
-
-> Read `PLAN.md` and `CLAUDE.md`. Start with milestone M0, then M1. Before writing code for a milestone, list the files you will create and the tests that prove it is done. Stop after each milestone and summarise what works and what is open.

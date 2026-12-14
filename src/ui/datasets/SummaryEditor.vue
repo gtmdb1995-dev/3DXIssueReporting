@@ -21,7 +21,7 @@ import FormulaInput from './FormulaInput.vue';
 // The parts of a dataset or visual this editor changes, and its inputs.
 // ==============================================================================================
 /** The parts of a dataset (or a visual) this editor changes. */
-export type SummaryModel = Pick<EditableDataset, 'groupBy' | 'measures' | 'pivot' | 'columns'>;
+type SummaryModel = Pick<EditableDataset, 'groupBy' | 'measures' | 'pivot' | 'columns'>;
 
 const props = withDefaults(
   defineProps<{

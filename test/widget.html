@@ -8313,7 +8313,7 @@ async function runDataset(gateway, schema, input, options) {
 					next.push(copy);
 					origin.set(copy, origin.get(r));
 				}
-				if (next.length > 5e4) throw new DatasetError([`Splitting by ${group[0]?.label ?? via} gives more than ${MAX_SPLIT_ROWS.toLocaleString("en")} rows; add a filter first`]);
+				if (next.length > MAX_SPLIT_ROWS) throw new DatasetError([`Splitting by ${group[0]?.label ?? via} gives more than ${MAX_SPLIT_ROWS.toLocaleString("en")} rows; add a filter first`]);
 			}
 			all = next;
 		}
@@ -8455,6 +8455,7 @@ var TOP_KINDS = [
 	"donut"
 ];
 var OTHER_KEY = "(other)";
+var DEFAULT_TABLE_LIMIT = 200;
 var MAX_TABLE_LIMIT = 5e3;
 function describeVisual(v, fields) {
 	const what = `"${v.title || v.id}"`;
@@ -8605,7 +8606,7 @@ function computeVisual(v, input, opts) {
 				return sign * compare$1(av, bv);
 			});
 		}
-		const limit = v.limit ?? 200;
+		const limit = v.limit ?? DEFAULT_TABLE_LIMIT;
 		const truncated = lineRows.length > limit;
 		lineRows = lineRows.slice(0, limit);
 		const table = rowTable(lineRows, input.fields, v.columns);
@@ -9394,6 +9395,7 @@ function reportHint(v) {
 // src/engine/quick-filters.ts
 /*! ===== MODULE src/engine/quick-filters.ts ===== */
 var DONE_STATES = ["Closed", "Complete"];
+var RECENT_DAYS = 30;
 function quickFiltersFor(fields) {
 	const own = (id) => {
 		const f = fields.get(id);
@@ -9433,12 +9435,12 @@ function quickFiltersFor(fields) {
 	});
 	if (own("created")?.dataType === "date") out.push({
 		id: "recent",
-		label: `Created in the last 30 days`,
-		hint: `Created from 30 days ago up to today`,
+		label: `Created in the last ${RECENT_DAYS} days`,
+		hint: `Created from ${RECENT_DAYS} days ago up to today`,
 		filters: [{
 			field: "created",
 			op: "lastDays",
-			value: String(30)
+			value: String(RECENT_DAYS)
 		}]
 	});
 	return out;
@@ -9880,7 +9882,7 @@ function parseDatasetsFile(text) {
 		throw new DatasetFileError("File is not valid JSON");
 	}
 	if (isObj(raw) && raw.kind === void 0 && "concept" in raw) return [parseDataset(raw)];
-	if (!isObj(raw) || raw.kind !== "insight-widget/datasets") throw new DatasetFileError("This is not an Insight Widget datasets file");
+	if (!isObj(raw) || raw.kind !== FILE_KIND) throw new DatasetFileError("This is not an Insight Widget datasets file");
 	if (raw.schemaVersion !== 1) throw new DatasetFileError(`Unsupported file version ${String(raw.schemaVersion)}`);
 	if (!Array.isArray(raw.datasets) || raw.datasets.length > MAX_DATASETS) throw new DatasetFileError("\"datasets\" must be a list");
 	return raw.datasets.map((d, i) => parseDataset(d, `dataset ${i + 1}`));
@@ -49797,8 +49799,11 @@ use([
 	install$4,
 	install
 ]);
+// src/ui/boards/chart-image.ts
 /*! ===== MODULE src/ui/boards/chart-image.ts ===== */
-function chartPicture(data, context, width = 960, height = 440) {
+var PICTURE_W = 960;
+var PICTURE_H = 440;
+function chartPicture(data, context, width = PICTURE_W, height = PICTURE_H) {
 	const el = document.createElement("div");
 	el.style.cssText = `position:fixed;left:-10000px;top:0;width:${width}px;height:${height}px;`;
 	document.body.append(el);

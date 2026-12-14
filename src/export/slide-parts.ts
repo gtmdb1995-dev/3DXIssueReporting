@@ -71,7 +71,7 @@ export function frame(title: string, subtitle: string, footer: string, page: num
 }
 
 /** The picture fitted in a box, centred, keeping its aspect ratio. */
-export function fitted(p: ChartPicture, x: number, y: number, w: number, h: number, alt: string): Shape {
+function fitted(p: ChartPicture, x: number, y: number, w: number, h: number, alt: string): Shape {
   const r = Math.min(w / p.width, h / p.height);
   const pw = p.width * r;
   const ph = p.height * r;

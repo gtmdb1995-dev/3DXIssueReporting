@@ -13,7 +13,7 @@ const TEXT_2 = '#666666';
 const GRID = '#ececec';
 const AXIS = '#c4c4c4';
 const SURFACE = '#ffffff';
-export const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+const FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 export const escapeHtml = (s: string): string =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] as string);

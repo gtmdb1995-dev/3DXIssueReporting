@@ -7,7 +7,7 @@ import { SCHEMA as MODEL_SCHEMA } from '../../../platform-model';
 import type { SchemaResponse } from '../../../types';
 
 export type { AttributeValue } from '../../../types';
-export { CA_SEVERITIES, CA_STATES, ISSUE_PRIORITIES, ISSUE_STATES, ITEM_STATES, ITEM_TYPES } from '../../../platform-model';
+export { CA_SEVERITIES, CA_STATES, ISSUE_PRIORITIES, ISSUE_STATES, ITEM_TYPES } from '../../../platform-model';
 export type Schema = SchemaResponse;
 
 /** Fictional people only (CLAUDE.md rule 5). */

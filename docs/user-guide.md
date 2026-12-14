@@ -92,6 +92,13 @@ Open **Boards**, click **New board** (you need at least one dataset), give it a 
 
 - Each visual: **CSV**, **XLSX** (Excel) and, for charts, **PNG**. Text that a spreadsheet would read as a formula is saved as plain text.
 - **Export** on a board saves one file with the board and the datasets it uses. **Import…** loads it again, also on another computer. If a dataset in the file has the same name as a different one you already have, the imported one is added under a new name; yours is never overwritten.
+- **PowerPoint** on a board downloads the whole board as a 16:9 deck (`board-name-YYYY-MM-DD.pptx`), for meetings such as the Change Control Board. It is a snapshot: the numbers as of today, with the board filters that are set (cross-filters and drill-throughs are left out). The deck has:
+  - a cover with the board name, the date and the filters;
+  - per tab, an overview slide with the KPI tiles (with their status word, e.g. "⚠ Warning") and the tab's first one or two charts;
+  - every other chart on its own slide, as a picture;
+  - every table on its own slides, at most 14 rows per slide and 10 slides per table. Highlighted cells keep their icon. When rows are left out, the last slide says how many: use XLSX for every row.
+
+  Text, tables and KPI tiles can be edited in PowerPoint; charts are pictures.
 
 ## Standard reports
 

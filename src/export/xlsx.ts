@@ -11,7 +11,7 @@ export interface Sheet {
   readonly table: ResultTable;
 }
 
-const esc = (s: string) =>
+export const xmlEscape = (s: string): string =>
   s
     // Characters XML 1.0 does not allow.
     // eslint-disable-next-line no-control-regex
@@ -41,7 +41,7 @@ function cell(v: AttributeValue, ref: string, bold: boolean): string {
   if (v === null || (typeof v === 'number' && !Number.isFinite(v))) return '';
   if (typeof v === 'number') return `<c r="${ref}"${style}><v>${v}</v></c>`;
   if (typeof v === 'boolean') return `<c r="${ref}"${style} t="b"><v>${v ? 1 : 0}</v></c>`;
-  return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${esc(v)}</t></is></c>`;
+  return `<c r="${ref}"${style} t="inlineStr"><is><t xml:space="preserve">${xmlEscape(v)}</t></is></c>`;
 }
 
 function sheetXml(t: ResultTable): string {
@@ -85,7 +85,7 @@ export function toXlsx(sheets: readonly Sheet[]): Uint8Array<ArrayBuffer> {
     file(
       'xl/workbook.xml',
       `${head}<workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets>` +
-        names.map((n, i) => `<sheet name="${esc(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
+        names.map((n, i) => `<sheet name="${xmlEscape(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') +
         '</sheets></workbook>',
     ),
     file(

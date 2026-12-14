@@ -239,6 +239,14 @@ Ideas taken from the TECHNIA Helium / Value Components comparison, without their
 From `3DEXPERIENCE_TypeScript_Coding_Agent_Instruction.md`, login part only (the Zone Query part is out of scope). The owner approved the change to the hard rules in CLAUDE.md (rules 1–6) for this.
 *As built:* `src/api/transports/passport/`: `ThreeDXClient` (cookie session, `SecurityContext` header, automatic login, re-login after 401, retry on 502/503, 60 s timeout), pluggable `AuthenticationProvider` with `CasPassportProvider`, config from environment variables, pino logging with redaction. `src/api/gateway/passport.ts`: `createPassportGateway` (same locks as the live widget) and `checkPassportLogin`. `npm run passport:check` tests a real login. Tests in `tests/readonly/passport.test.ts`. To verify on our release: CAS paths, cookie name, `SecurityContext` format.
 
+**M10 – PowerPoint export for meetings (escalation, Change Control Board)**
+Decision: no hard-coded meeting exports (goal 7, low-code). A deck is made from a board; the standard meetings are team reports in `config/reports/` with deck settings, so users copy and adapt them like any other report.
+1. *Board → deck (done, step 1).* `src/export/pptx.ts`: own PPTX writer on the existing ZIP writer (no library, no network, deterministic; no `docProps/core.xml`, whose Dublin Core namespace URLs the static scan forbids). `src/export/board-deck.ts`: pure layout: cover (board, date, filters), per tab an overview slide (KPI tiles + first two charts), other charts one per slide as PNG (drawn off-screen by `src/ui/boards/chart-image.ts`), tables paginated (14 rows, 10 slides max, highlights keep their icon). "PowerPoint" button on the board. Tests: `tests/unit/pptx.test.ts`, `tests/e2e/pptx.spec.ts`.
+2. *Deck settings on a board (next).* Optional `deck` block in the board JSON (`schemaVersion` 1, checked in `validate.ts`): leave visuals or tabs out, rows per table slide and max slides, and **one slide per row** of a table visual (agenda item / escalation item: the row's fields as a fact sheet, optionally with a related list such as affected items).
+3. *Standard meeting decks as team reports (next).* Add deck settings to `std-1-change-control-board.json` (agenda table → one slide per Change Action waiting for approval) and add an Escalation team report (escalated or overdue critical Issues → one slide per Issue with owner, days open, due date, linked Change Action).
+4. *Later, if wanted:* native (editable) PowerPoint charts instead of pictures; a company slide template (colours, logo) configured in `config/`.
+*Done when:* both meeting decks come out of team reports with no code specific to a meeting, and every step has unit and e2e tests.
+
 **Later – Platform spike (on the on-premise test environment)**
 Verify the endpoint templates, enable `wafdata`, compare live responses with offline responses, register as an Additional App for a pilot group.
 

@@ -42,13 +42,14 @@ import {
   type VisualData,
   type VisualDef,
 } from '../../engine';
-import { fileSlug } from '../../export';
+import { boardSlides, fileSlug, toPptx, type DeckVisual } from '../../export';
 import { downloadFile } from '../download';
 import { clone, type Editable } from '../datasets/editable';
 import RelatedPanel from '../RelatedPanel.vue';
 import { persistBoards, persistDatasets, pinnedView, savedBoards, savedDatasets } from '../stores';
 import { teamReports } from '../library';
 import type { OptionContext } from './chart-option';
+import { chartPicture, SMALL_H, SMALL_W } from './chart-image';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
 import ReportPane from '../report/ReportPane.vue';
@@ -477,45 +478,60 @@ watch(
 );
 
 // ---- what each visual shows ----------------------------------------------------------------
-const computed_ = computed(() => {
-  const out = new Map<string, { data: VisualData | null; error: string; hint?: string }>();
-  const t = tab.value;
-  if (!t) return out;
-  for (const stored of t.visuals as VisualDef[]) {
-    const v = viewOf(stored);
-    const problems = stored.report ? (compiledReports.value.get(stored.id)?.problems ?? []) : [];
-    if (problems.length) {
-      out.set(v.id, { data: null, error: problems.join(' · ') });
-      continue;
-    }
-    const hint = reportHint(stored);
-    if (hint) {
-      out.set(v.id, { data: null, error: '', hint });
-      continue;
-    }
-    const run = runs.value.get(sourceOf(stored).key);
-    if (!run) {
-      out.set(v.id, { data: null, error: '' });
-      continue;
-    }
-    if (run.error) {
-      out.set(v.id, { data: null, error: run.error });
-      continue;
-    }
-    const result = run.result as DatasetResult;
-    const p = describeVisual(v, result.fields);
-    if (p.length) {
-      out.set(v.id, { data: null, error: p.join(' · ') });
-      continue;
-    }
-    try {
-      out.set(v.id, { data: computeVisual(v, result, { today: props.today, filters: filtersFor(v) }), error: '' });
-    } catch (err) {
-      out.set(v.id, { data: null, error: String(err) });
-    }
+type Computed = { data: VisualData | null; error: string; hint?: string };
+/** One visual's data with the given filters (the board shows it; the PowerPoint export uses it too). */
+function computeOne(stored: VisualDef, filters: readonly ActiveFilter[]): Computed {
+  const v = viewOf(stored);
+  const problems = stored.report ? (compiledReports.value.get(stored.id)?.problems ?? []) : [];
+  if (problems.length) return { data: null, error: problems.join(' · ') };
+  const hint = reportHint(stored);
+  if (hint) return { data: null, error: '', hint };
+  const run = runs.value.get(sourceOf(stored).key);
+  if (!run) return { data: null, error: '' };
+  if (run.error) return { data: null, error: run.error };
+  const result = run.result as DatasetResult;
+  const p = describeVisual(v, result.fields);
+  if (p.length) return { data: null, error: p.join(' · ') };
+  try {
+    return { data: computeVisual(v, result, { today: props.today, filters: [...filters] }), error: '' };
+  } catch (err) {
+    return { data: null, error: String(err) };
   }
+}
+const computed_ = computed(() => {
+  const out = new Map<string, Computed>();
+  for (const stored of (tab.value?.visuals ?? []) as VisualDef[]) out.set(viewOf(stored).id, computeOne(stored, filtersFor(viewOf(stored))));
   return out;
 });
+
+// ---- PowerPoint export: every tab, board filters only (no cross-filter or drill-through) -----------
+const exporting = ref(false);
+function exportPptx() {
+  const b = current.value;
+  if (!b || !draft.value) return;
+  exporting.value = true;
+  try {
+    const tabs = (draft.value.tabs as { name: string; visuals: VisualDef[] }[]).map((t) => ({
+      name: t.name,
+      visuals: t.visuals.map((stored): DeckVisual => {
+        const c = computeOne(stored, b.filters);
+        const picture = c.data?.kind === 'chart' ? chartPicture(c.data, contextOf(stored)) : null;
+        const smallPicture = c.data?.kind === 'chart' ? chartPicture(c.data, contextOf(stored), SMALL_W, SMALL_H) : null;
+        return {
+          def: viewOf(stored),
+          data: c.data,
+          ...(c.error || c.hint ? { error: c.error || c.hint } : {}),
+          ...(picture ? { picture } : {}),
+          ...(smallPicture ? { smallPicture } : {}),
+        };
+      }),
+    }));
+    const slides = boardSlides({ name: b.name, asOf: props.today, filters: b.filters, tabs });
+    downloadFile(toPptx({ title: b.name, slides }), 'application/vnd.openxmlformats-officedocument.presentationml.presentation', `${fileSlug(b.name, 'board')}-${props.today}.pptx`);
+  } finally {
+    exporting.value = false;
+  }
+}
 function contextOf(stored: VisualDef): OptionContext {
   const v = viewOf(stored);
   const f = fieldsFor(stored);
@@ -843,6 +859,16 @@ function openRow(row: Row) {
             @click="current && exportBoards([current], current.name)"
           >
             Export
+          </button>
+          <button
+            type="button"
+            class="secondary"
+            data-testid="export-pptx"
+            title="Download the board as a PowerPoint deck (every tab, with the board filters)"
+            :disabled="running || exporting"
+            @click="exportPptx"
+          >
+            PowerPoint
           </button>
           <button
             type="button"

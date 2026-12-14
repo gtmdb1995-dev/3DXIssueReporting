@@ -75,6 +75,7 @@ describe.each(SEEDS)('synthetic data set (seed %i)', (seed) => {
             case 'date': expect(value).toMatch(/^\d{4}-\d{2}-\d{2}$/); break;
             case 'enum': expect(def.values).toContain(value); break;
             case 'person': expect(PEOPLE).toContain(value); break;
+            case 'bool': expect(typeof value).toBe('boolean'); break;
             default: throw new Error(`unexpected attribute ${name}`);
           }
         }

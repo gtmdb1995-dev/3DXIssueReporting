@@ -35,6 +35,7 @@ import {
   type CompiledReport,
   type DatasetDef,
   type DatasetResult,
+  type DeckSettings,
   type DrillPoint,
   type FieldInfo,
   type Question,
@@ -52,6 +53,7 @@ import type { OptionContext } from './chart-option';
 import { chartPicture, SMALL_H, SMALL_W } from './chart-image';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
+import DeckSettingsEditor from './DeckSettingsEditor.vue';
 import ReportPane from '../report/ReportPane.vue';
 
 const props = defineProps<{
@@ -280,6 +282,30 @@ function removeTab(id: string) {
   if (!b || b.tabs.length < 2) return;
   b.tabs = b.tabs.filter((t) => t.id !== id);
   activeTab.value = b.tabs[0]?.id ?? '';
+  pruneDeck();
+}
+
+// ---- PowerPoint settings --------------------------------------------------------------------------
+function setDeck(deck: DeckSettings | undefined) {
+  const b = draft.value;
+  if (!b) return;
+  if (deck) b.deck = clone(deck);
+  else delete b.deck;
+}
+/** Drops PowerPoint settings of visuals that are gone, so the board stays valid. */
+function pruneDeck() {
+  const d = draft.value?.deck;
+  if (!d || !draft.value) return;
+  const ids = new Set(allVisualIds(draft.value as unknown as BoardDef));
+  const skip = (d.skip ?? []).filter((id) => ids.has(id));
+  const rowSlides = (d.rowSlides ?? []).filter((r) => ids.has(r.visual));
+  const next: DeckSettings = {
+    ...(skip.length ? { skip } : {}),
+    ...(d.tableRows !== undefined ? { tableRows: d.tableRows } : {}),
+    ...(d.maxTableSlides !== undefined ? { maxTableSlides: d.maxTableSlides } : {}),
+    ...(rowSlides.length ? { rowSlides } : {}),
+  };
+  setDeck(Object.keys(next).length ? next : undefined);
 }
 
 // ---- visuals --------------------------------------------------------------------------------
@@ -347,6 +373,7 @@ function removeAt(index: number) {
   if (!list || !v) return;
   if (v.id === selectedId.value) selectedId.value = null;
   list.splice(index, 1);
+  pruneDeck();
 }
 /** Classic visual on a saved dataset (the M5 editor). */
 function addClassicVisual() {
@@ -511,9 +538,10 @@ function exportPptx() {
   if (!b || !draft.value) return;
   exporting.value = true;
   try {
+    const skip = new Set(b.deck?.skip ?? []);
     const tabs = (draft.value.tabs as { name: string; visuals: VisualDef[] }[]).map((t) => ({
       name: t.name,
-      visuals: t.visuals.map((stored): DeckVisual => {
+      visuals: t.visuals.filter((stored) => !skip.has(stored.id)).map((stored): DeckVisual => {
         const c = computeOne(stored, b.filters);
         const picture = c.data?.kind === 'chart' ? chartPicture(c.data, contextOf(stored)) : null;
         const smallPicture = c.data?.kind === 'chart' ? chartPicture(c.data, contextOf(stored), SMALL_W, SMALL_H) : null;
@@ -526,7 +554,7 @@ function exportPptx() {
         };
       }),
     }));
-    const slides = boardSlides({ name: b.name, asOf: props.today, filters: b.filters, tabs });
+    const slides = boardSlides({ name: b.name, asOf: props.today, filters: b.filters, tabs, ...(b.deck ? { deck: b.deck } : {}) });
     downloadFile(toPptx({ title: b.name, slides }), 'application/vnd.openxmlformats-officedocument.presentationml.presentation', `${fileSlug(b.name, 'board')}-${props.today}.pptx`);
   } finally {
     exporting.value = false;
@@ -992,6 +1020,12 @@ function openRow(row: Row) {
           >← Back</button>
         </span>
       </div>
+
+      <DeckSettingsEditor
+        v-if="editing && current"
+        :board="current"
+        @change="setDeck"
+      />
 
       <nav
         v-if="!single"

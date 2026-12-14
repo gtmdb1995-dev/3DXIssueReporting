@@ -47,7 +47,7 @@ While locked, `widget.html` shows the synthetic data with a banner that says why
 
 ## Team reports (`config/reports/`)
 
-Team reports are report files that every user sees under **Team reports**, read-only, with **Copy to my reports**. There is no XML and no server part. The six standard reports (`config/reports/std-*.json`: Change Control Board, Project Management, Teamleaders, Engineers, Burn down per context, Milestone reviews) are team reports too; change or remove them like any other.
+Team reports are report files that every user sees under **Team reports**, read-only, with **Copy to my reports**. There is no XML and no server part. The seven standard reports (`config/reports/std-*.json`: Change Control Board, Project Management, Teamleaders, Engineers, Burn down per context, Milestone reviews, Escalations) are team reports too; change or remove them like any other.
 
 1. Build the report in the widget and click **Export**. That file is a team report as it is.
 2. Optionally add three fields at the top level of the file:

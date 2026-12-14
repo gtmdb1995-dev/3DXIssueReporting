@@ -1,0 +1,303 @@
+{
+  "schemaVersion": 1,
+  "kind": "insight-widget/boards",
+  "status": "active",
+  "owner": "Standard report",
+  "description": "For the escalation meeting: open Issues with the Escalation switch on that are past their due date, per owner and context. PowerPoint: one slide per escalated Issue.",
+  "boards": [
+    {
+      "schemaVersion": 1,
+      "id": "stdEscalations",
+      "name": "Escalations",
+      "filters": [
+        {
+          "field": "priority",
+          "label": "Priority",
+          "values": []
+        },
+        {
+          "field": "owner",
+          "label": "Owner",
+          "values": []
+        }
+      ],
+      "tabs": [
+        {
+          "id": "tab1",
+          "name": "Escalated and overdue",
+          "visuals": [
+            {
+              "id": "escalatedLate",
+              "title": "Escalated and overdue",
+              "kind": "kpi",
+              "dataset": "escalatedOverdueIssues",
+              "groupBy": [],
+              "measures": [
+                {
+                  "id": "n",
+                  "label": "Issues",
+                  "op": "count"
+                }
+              ],
+              "columns": [],
+              "size": "s",
+              "target": {
+                "better": "lower",
+                "warning": 1,
+                "critical": 10
+              }
+            },
+            {
+              "id": "avgOverdue",
+              "title": "Average days overdue",
+              "kind": "kpi",
+              "dataset": "escalatedOverdueIssues",
+              "groupBy": [],
+              "measures": [
+                {
+                  "id": "avg",
+                  "label": "Avg days overdue",
+                  "op": "avg",
+                  "field": "daysOverdue"
+                }
+              ],
+              "columns": [],
+              "size": "s",
+              "target": {
+                "better": "lower",
+                "warning": 14,
+                "critical": 30
+              }
+            },
+            {
+              "id": "watch",
+              "title": "Escalated, not due yet",
+              "kind": "kpi",
+              "dataset": "",
+              "groupBy": [],
+              "measures": [],
+              "columns": [],
+              "size": "s",
+              "report": {
+                "concept": "Issue",
+                "axis": [],
+                "values": [
+                  {
+                    "id": "m1",
+                    "op": "count"
+                  }
+                ],
+                "filters": [
+                  {
+                    "field": "escalated",
+                    "op": "in",
+                    "values": [
+                      "true"
+                    ]
+                  },
+                  {
+                    "field": "state",
+                    "op": "notIn",
+                    "values": [
+                      "Closed"
+                    ]
+                  },
+                  {
+                    "field": "dueDate",
+                    "op": "afterToday"
+                  }
+                ],
+                "columns": []
+              }
+            },
+            {
+              "id": "byOwner",
+              "title": "Escalated and overdue per owner",
+              "kind": "stackedBar",
+              "dataset": "escalatedOverdueIssues",
+              "groupBy": [
+                {
+                  "field": "owner"
+                }
+              ],
+              "measures": [
+                {
+                  "id": "n",
+                  "label": "Issues",
+                  "op": "count"
+                }
+              ],
+              "columns": [],
+              "size": "l",
+              "pivot": {
+                "field": "priority"
+              }
+            },
+            {
+              "id": "byContext",
+              "title": "Escalated and overdue per context",
+              "kind": "bar",
+              "dataset": "escalatedOverdueIssues",
+              "groupBy": [
+                {
+                  "field": "context"
+                }
+              ],
+              "measures": [
+                {
+                  "id": "n",
+                  "label": "Issues",
+                  "op": "count"
+                }
+              ],
+              "columns": [],
+              "size": "l"
+            },
+            {
+              "id": "list",
+              "title": "Escalated and overdue Issues",
+              "kind": "table",
+              "dataset": "escalatedOverdueIssues",
+              "groupBy": [],
+              "measures": [],
+              "columns": [
+                "name",
+                "title",
+                "priority",
+                "owner",
+                "dueDate",
+                "daysOverdue",
+                "context",
+                "items",
+                "caName",
+                "caState"
+              ],
+              "size": "xl",
+              "sort": {
+                "field": "daysOverdue",
+                "direction": "desc"
+              },
+              "limit": 200,
+              "highlights": [
+                {
+                  "field": "daysOverdue",
+                  "op": "gt",
+                  "value": "30",
+                  "level": "critical"
+                },
+                {
+                  "field": "daysOverdue",
+                  "op": "gt",
+                  "value": "14",
+                  "level": "warning"
+                },
+                {
+                  "field": "caName",
+                  "op": "empty",
+                  "level": "warning"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "deck": {
+        "rowSlides": [
+          {
+            "visual": "list",
+            "title": [
+              "name",
+              "title"
+            ],
+            "max": 40
+          }
+        ]
+      }
+    }
+  ],
+  "datasets": [
+    {
+      "schemaVersion": 1,
+      "id": "escalatedOverdueIssues",
+      "name": "Escalated and overdue Issues",
+      "concept": "Issue",
+      "filter": {
+        "attribute": "state",
+        "op": "neq",
+        "value": "Closed"
+      },
+      "related": [
+        {
+          "id": "context",
+          "label": "Context",
+          "path": [
+            {
+              "relationship": "issueContext",
+              "direction": "out"
+            }
+          ],
+          "output": "first",
+          "attribute": "name"
+        },
+        {
+          "id": "caName",
+          "label": "Change Action",
+          "path": [
+            {
+              "relationship": "resolvedBy",
+              "direction": "out"
+            }
+          ],
+          "output": "first",
+          "attribute": "name"
+        },
+        {
+          "id": "caState",
+          "label": "Change Action state",
+          "path": [
+            {
+              "relationship": "resolvedBy",
+              "direction": "out"
+            }
+          ],
+          "output": "first",
+          "attribute": "state"
+        },
+        {
+          "id": "items",
+          "label": "Reported against",
+          "path": [
+            {
+              "relationship": "reportedAgainst",
+              "direction": "out"
+            }
+          ],
+          "output": "list",
+          "attribute": "name"
+        }
+      ],
+      "calculated": [
+        {
+          "id": "daysOverdue",
+          "label": "Days overdue",
+          "formula": "today() - dueDate"
+        }
+      ],
+      "rowFilter": "escalated and dueDate < today()",
+      "columns": [
+        "name",
+        "title",
+        "priority",
+        "owner",
+        "dueDate",
+        "daysOverdue",
+        "context",
+        "items",
+        "caName",
+        "caState"
+      ],
+      "groupBy": [],
+      "measures": []
+    }
+  ]
+}

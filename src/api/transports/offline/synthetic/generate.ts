@@ -69,6 +69,22 @@ const CONTEXTS: readonly { name: string; title: string; contextType: string; wei
  * Action shares its context), and the Issues' Milestone Review. Uses its own random sequence, so
  * everything generated before it stays exactly as it was.
  */
+/**
+ * The escalation switch on Issues. Its own random stream, so adding it changed no other value.
+ * Switched on more often for open Issues that are late or high priority; some closed Issues keep it on.
+ */
+function addEscalations(seed: number, today: number, objects: DataObject[]): void {
+  const rng = new Random(seed * 104729 + 31);
+  objects.forEach((o, i) => {
+    if (o.concept !== 'Issue') return;
+    const a = o.attributes;
+    const open = a.state !== 'Closed';
+    const late = open && toDay(String(a.dueDate)) < today;
+    const chance = open ? 0.05 + (late ? 0.3 : 0) + (a.priority === 'High' ? 0.12 : 0) : 0.06;
+    objects[i] = { ...o, attributes: { ...a, escalated: rng.chance(chance) } };
+  });
+}
+
 function addContextsAndMilestones(seed: number, today: number, span: number, usedIds: Set<string>, objects: DataObject[], links: Link[]): void {
   const rng = new Random(seed * 7919 + 17);
   const newId = (): string => {
@@ -274,5 +290,6 @@ export function generateDataSet(options: GenerateOptions): DataSet {
   }
 
   addContextsAndMilestones(seed, today, span, usedIds, objects, links);
+  addEscalations(seed, today, objects);
   return { seed, asOf: options.asOf, schema: SCHEMA, objects, links };
 }

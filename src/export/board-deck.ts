@@ -6,11 +6,13 @@
  * Layout per tab:
  * - an overview slide with the tab's KPI tiles and, below them, its first one or two charts;
  * - every other chart on a slide of its own;
- * - every table or pivot on slides of its own, at most TABLE_ROWS rows per slide.
+ * - every table or pivot on slides of its own, at most TABLE_ROWS rows per slide;
+ * - with deck settings (board.deck): visuals left out, other table paging, and one slide per row
+ *   of a table (a fact sheet per agenda item or escalated object) right after that table.
  * A chart without a picture (no canvas) is shown as the table of its numbers.
  */
 import type { AttributeValue } from '../api/types';
-import type { BoardFilterDef, Level, ResultTable, VisualData, VisualDef } from '../engine';
+import { DEFAULT_ROW_SLIDES, DEFAULT_TABLE_ROWS, DEFAULT_TABLE_SLIDES, type BoardFilterDef, type DeckSettings, type Level, type ResultTable, type VisualData, type VisualDef } from '../engine';
 import { SLIDE_H, SLIDE_W, type Para, type Shape, type Slide, type TableCell } from './pptx';
 
 export interface ChartPicture {
@@ -36,11 +38,12 @@ export interface DeckInput {
   readonly asOf: string;
   readonly filters: readonly BoardFilterDef[];
   readonly tabs: readonly { readonly name: string; readonly visuals: readonly DeckVisual[] }[];
+  readonly deck?: DeckSettings;
 }
 
-export const TABLE_ROWS = 14;
+export const TABLE_ROWS = DEFAULT_TABLE_ROWS;
 /** Slides per table at most; the rest is noted (the XLSX export has every row). */
-export const MAX_TABLE_SLIDES = 10;
+export const MAX_TABLE_SLIDES = DEFAULT_TABLE_SLIDES;
 const MAX_CELL = 80;
 const MAX_KPI_PER_ROW = 5;
 
@@ -138,7 +141,7 @@ function linesOf(t: ResultTable, levels?: readonly (readonly (Level | null)[])[]
         const level = levels?.[i]?.[j] ?? null;
         const value = formatCell(r[j]);
         return {
-          text: level ? `${LEVEL_ICON[level]} ${value}` : value,
+          text: level ? `${LEVEL_ICON[level]} ${value || 'none'}` : value,
           align: numeric[j] ? 'r' : 'l',
           ...(level ? { fill: LEVEL_FILL[level], bold: level === 'critical' } : {}),
         };
@@ -147,11 +150,17 @@ function linesOf(t: ResultTable, levels?: readonly (readonly (Level | null)[])[]
   };
 }
 
-function tableSlides(v: DeckVisual, lines: Lines, note: string): { title: string; subtitle: string; body: Shape[] }[] {
+interface Planned {
+  title: string;
+  subtitle: string;
+  body: Shape[];
+}
+
+function tableSlides(v: DeckVisual, lines: Lines, note: string, perSlide = TABLE_ROWS, maxSlides = MAX_TABLE_SLIDES): Planned[] {
   const title = v.def.title || v.def.id;
   if (!lines.rows.length) return [{ title, subtitle: note, body: [text(M, TOP, WIDTH, 30, [{ text: 'No rows.', size: 14, color: MUTED }])] }];
   const pages: TableCell[][][] = [];
-  for (let i = 0; i < lines.rows.length && pages.length < MAX_TABLE_SLIDES; i += TABLE_ROWS) pages.push(lines.rows.slice(i, i + TABLE_ROWS));
+  for (let i = 0; i < lines.rows.length && pages.length < maxSlides; i += perSlide) pages.push(lines.rows.slice(i, i + perSlide));
   const shownRows = pages.reduce((s, p) => s + p.length, 0);
   const rest = lines.rows.length - shownRows;
   const widths = columnWidths(lines.header, lines.rows.map((r) => r.map((c) => c.text)), WIDTH);
@@ -163,6 +172,42 @@ function tableSlides(v: DeckVisual, lines: Lines, note: string): { title: string
       title: pages.length > 1 ? `${title} (${p + 1}/${pages.length})` : title,
       subtitle: notes,
       body: [{ kind: 'table', x: M, y: TOP + 4, widths, header: lines.header, rows, size, rowHeight: 24 }],
+    };
+  });
+}
+
+/**
+ * One slide per table row: the title columns as the slide title, every other column as a
+ * "Field | Value" list. Highlighted values keep their icon and fill.
+ */
+function rowSlides(v: DeckVisual, d: Extract<VisualData, { kind: 'table' | 'pivot' }>, titleIds: readonly string[] | undefined, max = DEFAULT_ROW_SLIDES): Planned[] {
+  const lines = linesOf(d.table, d.kind === 'table' ? d.levels : undefined);
+  const ids = d.table.columns.map((c) => c.id);
+  const wanted = (titleIds ?? []).map((id) => ids.indexOf(id)).filter((j) => j >= 0);
+  const titleCols = wanted.length ? wanted : ids.slice(0, 2).map((_, j) => j);
+  const what = v.def.title || v.def.id;
+  const shown = lines.rows.slice(0, max);
+  return shown.map((row, i) => {
+    const title = titleCols.map((j) => row[j]?.text.replace(/^(⚠|⛔) /, '') ?? '').filter(Boolean).join(' – ') || `${what} ${i + 1}`;
+    const facts = row.map((c, j) => ({ label: lines.header[j] ?? '', cell: c, j })).filter((f) => !titleCols.includes(f.j));
+    const more = i === shown.length - 1 && lines.rows.length > max ? ` · ${lines.rows.length - max} more not shown` : '';
+    return {
+      title,
+      subtitle: `${what} · ${i + 1} of ${shown.length}${more}`,
+      body: facts.length
+        ? [
+            {
+              kind: 'table',
+              x: M,
+              y: TOP + 4,
+              widths: [Math.round(WIDTH * 0.3), WIDTH - Math.round(WIDTH * 0.3)],
+              header: ['Field', 'Value'],
+              rows: facts.map((f) => [{ text: f.label, bold: true }, { ...f.cell, align: 'l' as const }]),
+              size: facts.length > 12 ? 11 : 13,
+              rowHeight: facts.length > 12 ? 24 : 28,
+            },
+          ]
+        : [],
     };
   });
 }
@@ -193,9 +238,13 @@ export function filterLine(filters: readonly BoardFilterDef[]): string {
 export function boardSlides(input: DeckInput): Slide[] {
   const filters = filterLine(input.filters);
   const footer = `${input.name} · data as of ${input.asOf}${filters ? ` · ${filters}` : ''}`;
-  const planned: { title: string; subtitle: string; body: Shape[] }[] = [];
+  const planned: Planned[] = [];
+  const deck = input.deck ?? {};
+  const skip = new Set(deck.skip ?? []);
+  const rowSettings = new Map((deck.rowSlides ?? []).map((r) => [r.visual, r]));
 
-  for (const tab of input.tabs) {
+  for (const tab_ of input.tabs) {
+    const tab = { ...tab_, visuals: tab_.visuals.filter((v) => !skip.has(v.def.id)) };
     const kpis = tab.visuals.filter((v) => v.def.kind === 'kpi');
     const charts = tab.visuals.filter((v) => v.def.kind !== 'kpi' && isChart(v));
     const overviewCharts = kpis.length ? charts.slice(0, Math.min(2, charts.length)) : [];
@@ -228,7 +277,9 @@ export function boardSlides(input: DeckInput): Slide[] {
       const d = v.data;
       if (d && (d.kind === 'table' || d.kind === 'pivot')) {
         const note = d.truncated ? `First ${d.table.rows.length} rows (the visual's limit)` : '';
-        planned.push(...tableSlides(v, linesOf(d.table, d.kind === 'table' ? d.levels : undefined), note));
+        planned.push(...tableSlides(v, linesOf(d.table, d.kind === 'table' ? d.levels : undefined), note, deck.tableRows, deck.maxTableSlides));
+        const r = rowSettings.get(v.def.id);
+        if (r && d.kind === 'table') planned.push(...rowSlides(v, d, r.title, r.max));
       } else {
         planned.push({ title: v.def.title || v.def.id, subtitle: tab.name, body: chartBody(v, M, TOP, WIDTH, BOTTOM - TOP - 8) });
       }

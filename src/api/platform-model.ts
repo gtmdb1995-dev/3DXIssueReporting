@@ -84,6 +84,9 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('closedDate', 'Closed Date', 'date', 'Actual End Date'),
       // Classification attribute; where the read service returns it is not documented: VERIFY.
       attr('milestoneReview', 'Milestone Review', 'enum', 'TODO_VERIFY:Milestone Review', MILESTONE_REVIEWS),
+      // Our switch that puts an Issue on the escalation list (a custom attribute): its real name
+      // and where the read service returns it are not known yet: VERIFY in the spike.
+      attr('escalated', 'Escalation', 'bool', 'TODO_VERIFY:Escalation'),
     ],
   },
   {

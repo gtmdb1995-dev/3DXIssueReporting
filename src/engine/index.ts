@@ -1,3 +1,7 @@
+/**
+ * Public face of the engine: everything the UI, exports and config store may use. Modules
+ * outside src/engine/ import from here, never from the files directly.
+ */
 export { ApiError } from './api-error';
 export { loadSchema } from './schema';
 export { runSearch, type SearchResult, type SearchOptions } from './search';

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Request inspector: every request the gateway saw, allowed or rejected, with its details.
+ */
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { RequestLog, RequestLogEntry } from '../api/gateway';
 import { formatBytes } from './format';

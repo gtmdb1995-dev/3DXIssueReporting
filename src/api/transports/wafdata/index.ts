@@ -1,3 +1,7 @@
+/**
+ * Live transport inside 3DDashboard: sends gateway-approved requests with the platform's
+ * WAFData module. Locked until every TODO_VERIFY is resolved (config/app.json flag stays off).
+ */
 import type { ApiResponse, ApprovedRequest, EndpointConfig, QueryValue, Transport } from '../../types';
 import { baseUrlProblem, UNVERIFIED, type PlatformConfig } from './platform-config';
 

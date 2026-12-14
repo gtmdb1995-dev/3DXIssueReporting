@@ -1,3 +1,7 @@
+/**
+ * Path matching for the gateway: which endpoint template a request path fills, and whether a
+ * value filled into a {param} is safe (cannot change the path).
+ */
 import type { EndpointConfig, EndpointTemplate } from '../types';
 
 export interface AllowlistMatch {

@@ -14,6 +14,22 @@ import PreviewTable from './PreviewTable.vue';
 import RelatedEditor from './RelatedEditor.vue';
 import SummaryEditor from './SummaryEditor.vue';
 
+// ==============================================================================================
+// DATASETS VIEW: saved datasets, the dataset editor (five steps) and the preview of its rows.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. STATE
+//    2. THE DATASET BEING EDITED
+//    3. OPEN, NEW, RUN
+//    4. SAVE, DELETE, IMPORT, EXPORT
+//
+// The template is marked with REGION comments that name each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · STATE
+// The saved datasets, the dataset being edited, its base filter, the last run and messages.
+// ==============================================================================================
 const props = defineProps<{ gateway: ReadOnlyGateway; schema: SchemaResponse; today: string }>();
 
 const saved = savedDatasets;
@@ -35,6 +51,11 @@ function nextId(): string {
   return `dataset${n}`;
 }
 
+// ==============================================================================================
+// MODULE 2 · THE DATASET BEING EDITED
+// The dataset as it would be saved, its fields and problems, and whether it has unsaved
+// changes.
+// ==============================================================================================
 /** The dataset as it would be saved (base filter folded back in). */
 const current = computed<DatasetDef>(() => {
   const f = fromGroup(filter.value);
@@ -60,6 +81,10 @@ watch(
   },
 );
 
+// ==============================================================================================
+// MODULE 3 · OPEN, NEW, RUN
+// Opening a saved dataset, starting a new one, and running it through the read-only gateway.
+// ==============================================================================================
 function open(def: DatasetDef) {
   draft.value = clone(def);
   filter.value = toGroup(def.filter);
@@ -89,6 +114,10 @@ async function run() {
   }
 }
 
+// ==============================================================================================
+// MODULE 4 · SAVE, DELETE, IMPORT, EXPORT
+// Storing datasets in the widget's own storage and as JSON files.
+// ==============================================================================================
 function persist(message: string) {
   notice.value = persistDatasets() ? message : `${message} It could not be kept here (no storage, or too large), so use Export to keep it.`;
 }
@@ -133,6 +162,7 @@ async function importFile(event: Event) {
 
 <template>
   <div class="datasets">
+    <!-- ===== REGION · SAVED DATASETS (side list) ===== -->
     <aside
       class="list"
       aria-label="Saved datasets"
@@ -228,6 +258,7 @@ async function importFile(event: Event) {
       </p>
     </aside>
 
+    <!-- ===== REGION · DATASET EDITOR ===== -->
     <section
       class="editor"
       aria-label="Dataset editor"
@@ -259,6 +290,7 @@ async function importFile(event: Event) {
         </button>
       </div>
 
+      <!-- ===== REGION · Step 1 · Source ===== -->
       <details open>
         <summary>1 · Source</summary>
         <label class="inline">Concept
@@ -284,6 +316,7 @@ async function importFile(event: Event) {
         />
       </details>
 
+      <!-- ===== REGION · Step 2 · Related fields ===== -->
       <details :open="draft.related.length > 0">
         <summary>2 · Related fields <span class="count">{{ draft.related.length }}</span></summary>
         <RelatedEditor
@@ -292,6 +325,7 @@ async function importFile(event: Event) {
         />
       </details>
 
+      <!-- ===== REGION · Step 3 · Calculated fields ===== -->
       <details :open="draft.calculated.length > 0">
         <summary>3 · Calculated fields <span class="count">{{ draft.calculated.length }}</span></summary>
         <CalculatedEditor
@@ -300,6 +334,7 @@ async function importFile(event: Event) {
         />
       </details>
 
+      <!-- ===== REGION · Step 4 · Keep rows where ===== -->
       <details :open="!!draft.rowFilter">
         <summary>4 · Keep rows where</summary>
         <p class="small muted">
@@ -316,6 +351,7 @@ async function importFile(event: Event) {
         />
       </details>
 
+      <!-- ===== REGION · Step 5 · Result ===== -->
       <details open>
         <summary>5 · Result</summary>
         <SummaryEditor
@@ -325,6 +361,7 @@ async function importFile(event: Event) {
       </details>
     </section>
 
+    <!-- ===== REGION · PREVIEW: problems, progress and the first rows ===== -->
     <section
       class="result"
       aria-label="Preview"

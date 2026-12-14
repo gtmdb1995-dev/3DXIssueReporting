@@ -1,3 +1,7 @@
+/**
+ * Validation of config/endpoints.json: methods, readOnly POSTs and safe path templates. Fails
+ * closed, so a bad config stops the gateway from being built.
+ */
 import { ALLOWED_METHODS, type AllowedMethod, type EndpointConfig, type EndpointTemplate } from '../types';
 
 export class EndpointConfigError extends Error {

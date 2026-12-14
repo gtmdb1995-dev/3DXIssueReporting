@@ -1,3 +1,7 @@
+/**
+ * Node.js only: logging in and out through 3DPassport (CAS form flow). The only code that may
+ * post a login form (CLAUDE.md rule 1, second exception).
+ */
 import { baseOf, type IXConfig } from './config';
 import { PassportAuthError } from './errors';
 import type { HttpResponse, HttpSession } from './http';

@@ -1,3 +1,7 @@
+/**
+ * Node.js only (never in the widget pages): transport over a 3DPassport login, and the public
+ * face of the passport session parts (client, login, config, HTTP, logger).
+ */
 import type { ApiResponse, ApprovedRequest, EndpointConfig, QueryValue, Transport } from '../../types';
 import { UNVERIFIED } from '../wafdata/platform-config';
 import { baseOf } from './config';

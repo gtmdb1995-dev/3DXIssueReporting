@@ -1,3 +1,6 @@
+/**
+ * Loads the platform's WAFData module through the 3DDashboard AMD loader, with a timeout.
+ */
 import type { WafData } from './index';
 
 /** The AMD loader 3DDashboard provides to widgets (VERIFY in the platform spike). */

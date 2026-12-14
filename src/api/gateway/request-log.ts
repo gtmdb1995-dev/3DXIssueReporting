@@ -1,3 +1,7 @@
+/**
+ * The request log: every request the gateway saw (allowed or rejected), bounded, in memory,
+ * shown in the Request inspector.
+ */
 export type LogOutcome = 'rejected' | 'ok' | 'error';
 
 export interface RequestLogEntry {

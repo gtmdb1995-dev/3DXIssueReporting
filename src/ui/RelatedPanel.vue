@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Row panel: one object with its related objects, read on demand through the gateway.
+ */
 import { ref, watch } from 'vue';
 import type { ReadOnlyGateway } from '../api/gateway';
 import type { PlatformObject, SchemaResponse } from '../api/types';

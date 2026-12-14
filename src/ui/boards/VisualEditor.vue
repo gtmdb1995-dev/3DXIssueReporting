@@ -5,6 +5,21 @@ import { clone, type Editable } from '../datasets/editable';
 import FormulaInput from '../datasets/FormulaInput.vue';
 import SummaryEditor from '../datasets/SummaryEditor.vue';
 
+// ==============================================================================================
+// VISUAL EDITOR: the classic editor for a visual on a saved dataset.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. INPUTS AND CHOICES
+//    2. DERIVED
+//    3. EDITS
+//
+// The template is marked with REGION comments that name each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · INPUTS AND CHOICES
+// The visual being edited, the datasets, and the words for types, sizes and pivots.
+// ==============================================================================================
 const props = defineProps<{
   datasets: readonly DatasetDef[];
   fieldsOf: (datasetId: string) => readonly FieldInfo[];
@@ -29,11 +44,22 @@ const PIVOT_LABEL: Partial<Record<VisualKind, string>> = {
   line: 'One line per (optional)',
   pivot: 'Columns per',
 };
+
+// ==============================================================================================
+// MODULE 2 · DERIVED
+// The dataset's fields, whether the visual is a chart, and whether the dataset's summary can be
+// copied.
+// ==============================================================================================
 const fields = computed(() => props.fieldsOf(v.value.dataset));
 const isChart = computed(() => ['bar', 'stackedBar', 'line', 'donut'].includes(v.value.kind));
 const dataset = computed(() => props.datasets.find((d) => d.id === v.value.dataset));
 const canCopy = computed(() => !!dataset.value && (dataset.value.groupBy.length > 0 || dataset.value.measures.length > 0));
 
+// ==============================================================================================
+// MODULE 3 · EDITS
+// Changing the type (keeping what fits), copying the summary, changing the dataset and the
+// sort.
+// ==============================================================================================
 /** Keeps what fits the new type and fills in what it needs. */
 function setKind(kind: VisualKind) {
   if (kind !== v.value.kind) v.value.size = defaultSize(kind);
@@ -98,6 +124,7 @@ function setSort(field: string) {
     data-testid="visual-editor"
   >
     <h3>Visual</h3>
+    <!-- ===== REGION · TITLE, DATASET AND TYPE ===== -->
     <label class="field"><span>Title</span>
       <input
         v-model="v.title"
@@ -132,6 +159,7 @@ function setSort(field: string) {
       </select>
     </label>
 
+    <!-- ===== REGION · SUMMARY: copy from the dataset, group by and values ===== -->
     <button
       v-if="v.kind !== 'table' && canCopy"
       type="button"
@@ -152,6 +180,7 @@ function setSort(field: string) {
       :group-label="isChart ? 'Categories' : 'Rows'"
     />
 
+    <!-- ===== REGION · ONLY ROWS WHERE ===== -->
     <label class="field"><span>Only rows where (optional)</span>
       <FormulaInput
         :model-value="v.where ?? ''"
@@ -164,6 +193,7 @@ function setSort(field: string) {
       />
     </label>
 
+    <!-- ===== REGION · TABLE: sort and row limit ===== -->
     <template v-if="v.kind === 'table'">
       <div class="cond">
         <label class="field"><span>Sort by</span>
@@ -205,6 +235,7 @@ function setSort(field: string) {
       </div>
     </template>
 
+    <!-- ===== REGION · SIZE ===== -->
     <label class="field"><span>Size</span>
       <select
         v-model="v.size"
@@ -218,6 +249,7 @@ function setSort(field: string) {
       </select>
     </label>
 
+    <!-- ===== REGION · PROBLEMS AND BUTTONS ===== -->
     <ul
       v-if="problems.length"
       class="problems"

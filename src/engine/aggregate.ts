@@ -2,6 +2,22 @@ import type { AttributeValue, DataType } from '../api/types';
 import type { Bucket, FieldInfo, GroupField, Measure } from './dataset';
 import { isoToDate, truthy } from './formula';
 
+// ==============================================================================================
+// AGGREGATE: grouping and measuring rows into result tables, used by datasets and visuals
+// alike.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. RESULT TABLES
+//    2. TIME BUCKETS
+//    3. MEASURES
+//    4. AGGREGATE AND ROW TABLE
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · RESULT TABLES
+// The row and table types every result uses, the key of an empty value, and the hidden row id
+// and type columns.
+// ==============================================================================================
 export type Row = Readonly<Record<string, AttributeValue>>;
 
 export interface ResultColumn {
@@ -25,6 +41,11 @@ export const ROW_TYPE = '$type';
 /** Key of the related object a row was split by, for a path (see RelatedField output "each"). */
 export const eachKey = (via: string) => `$each:${via}`;
 
+// ==============================================================================================
+// MODULE 2 · TIME BUCKETS
+// A date as its day, week, month, quarter or year key, the last day of a bucket, and every
+// bucket between two dates (timelines, burn down).
+// ==============================================================================================
 /** Time bucket label of a YYYY-MM-DD date: 2026-W05, 2026-02, 2026-Q1, 2026. */
 export function bucketOf(value: AttributeValue, bucket: Bucket | undefined): string {
   if (value === null || value === '') return EMPTY_KEY;
@@ -91,6 +112,11 @@ export function timeline(from: string, to: string, bucket: Bucket): string[] {
   return keys;
 }
 
+// ==============================================================================================
+// MODULE 3 · MEASURES
+// Accumulators for count, sum, average, min, max and distinct counts; how group keys sort and
+// turn back into values.
+// ==============================================================================================
 type Acc = { n: number; sum: number; min: AttributeValue; max: AttributeValue; distinct: Set<string>; seen: Set<string> };
 const newAcc = (): Acc => ({ n: 0, sum: 0, min: null, max: null, distinct: new Set(), seen: new Set() });
 
@@ -172,6 +198,11 @@ function keyValue(key: string, field: FieldInfo | undefined, bucket: Bucket | un
   return key;
 }
 
+// ==============================================================================================
+// MODULE 4 · AGGREGATE AND ROW TABLE
+// aggregate() groups rows and computes the measures, optionally pivoted into columns;
+// rowTable() lists rows with the chosen columns.
+// ==============================================================================================
 export interface AggregateOptions {
   readonly groupBy: readonly GroupField[];
   readonly measures: readonly Measure[];

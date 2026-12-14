@@ -10,6 +10,23 @@ import {
 import { findPathMatches } from './allowlist';
 import { RequestLog } from './request-log';
 
+// ==============================================================================================
+// READ-ONLY GATEWAY: the one door to the platform (CLAUDE.md rules 1 and 2). Every request is
+// checked against the endpoint allowlist and the read-only rules before a transport may send
+// it; refused requests are logged and never sent.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. DECISIONS AND REJECTIONS
+//    2. FIXED LISTS AND SMALL HELPERS
+//    3. THE GATEWAY
+//    4. PATH AND SIZE HELPERS
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · DECISIONS AND REJECTIONS
+// What the gateway answers for a request: allowed (with the approved request) or refused with a
+// code and a message. send() throws GatewayRejection for a refused request.
+// ==============================================================================================
 export type RejectionCode =
   | 'MALFORMED_REQUEST'
   | 'METHOD_NOT_ALLOWED'
@@ -37,6 +54,11 @@ export type GatewayDecision =
   | { readonly allowed: true; readonly request: ApprovedRequest }
   | { readonly allowed: false; readonly code: RejectionCode; readonly message: string };
 
+// ==============================================================================================
+// MODULE 2 · FIXED LISTS AND SMALL HELPERS
+// Token header names (never sent), the only headers allowed, safe query keys, the body size
+// cap, and helpers to freeze a request and to find token keys in a body.
+// ==============================================================================================
 /** Header names that carry anti-CSRF or security tokens. The widget never sends one. */
 const TOKEN_NAME_RE = /csrf|xsrf|token/i;
 /**
@@ -65,6 +87,11 @@ function bodyHasTokenKey(value: unknown): boolean {
 
 const reject = (code: RejectionCode, message: string): GatewayDecision => ({ allowed: false, code, message });
 
+// ==============================================================================================
+// MODULE 3 · THE GATEWAY
+// check() applies every rule without sending anything; send() checks, logs, and only then hands
+// an allowed request to the transport. No other code calls a transport.
+// ==============================================================================================
 /**
  * The one door to the platform (CLAUDE.md rules 1 and 2). Every request is snapshotted,
  * checked against the allowlist from config/endpoints.json, logged, and only then handed to
@@ -244,6 +271,10 @@ export class ReadOnlyGateway {
   }
 }
 
+// ==============================================================================================
+// MODULE 4 · PATH AND SIZE HELPERS
+// Safe decoding of a path segment and the size of a body, for the checks above.
+// ==============================================================================================
 function safeDecode(segment: string): string {
   try {
     return decodeURIComponent(segment);

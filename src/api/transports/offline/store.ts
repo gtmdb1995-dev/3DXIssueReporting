@@ -1,3 +1,6 @@
+/**
+ * Offline transport: in-memory index of the synthetic data set (by id, concept, relationship).
+ */
 import type { DataObject, DataSet, Link } from './synthetic/generate';
 
 export type Direction = 'out' | 'in';

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Dataset editor part: the base filter as nested and/or groups of conditions.
+ */
 import type { AttributeDef, FilterOp } from '../../api/types';
 import { defaultPredicate, isGroup, type EditableGroup, type EditablePredicate } from './editable';
 

@@ -46,6 +46,31 @@ import {
 } from '../../engine';
 import { clone, type Editable } from '../datasets/editable';
 
+// ==============================================================================================
+// REPORT PANE: builds a report visual Power BI-style: pick a type, drop fields into wells, set
+// the format. Left column: the visual; right column: the fields.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. INPUTS AND CONSTANTS
+//    2. WELLS PER VISUAL TYPE
+//    3. STATE OF THE PANE
+//    4. ONE-CLICK FILTERS
+//    5. KEEP THE VISUAL IN STEP WITH ITS WELLS
+//    6. ROOT, TYPE AND SIZE
+//    7. ADDING FIELDS TO WELLS
+//    8. EDITING WHAT IS IN A WELL
+//    9. BURN DOWN
+//   10. FORMAT
+//   11. THE FIELD LIST
+//
+// The template is marked with REGION comments that name each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · INPUTS AND CONSTANTS
+// The visual being built, the data model and datasets; the visual types, sizes and the drag-
+// and-drop type.
+// ==============================================================================================
 const props = defineProps<{
   schema: SchemaResponse;
   datasets: readonly DatasetDef[];
@@ -82,6 +107,10 @@ const SIZES: Record<VisualSize, string> = { s: 'Quarter width', m: 'Third width'
 const FIELD_TYPE = 'text/x-insight-field';
 const byId = (id: string) => props.datasets.find((d) => d.id === id);
 
+// ==============================================================================================
+// MODULE 2 · WELLS PER VISUAL TYPE
+// Which wells a visual type has (axis, values, legend, columns, filters) and their words.
+// ==============================================================================================
 function wellsFor(kind: VisualKind): Well[] {
   const filters: Well = { id: 'filters', label: WELL_NAMES.filters, max: MAX_REPORT_FILTERS, hint: 'Optional: which objects to count or list' };
   const show = (max: number): Well => ({ id: 'values', label: WELL_NAMES.values, max, hint: '"Count" counts the objects; a number field is added up' });
@@ -116,6 +145,11 @@ function wellsFor(kind: VisualKind): Well[] {
   }
 }
 
+// ==============================================================================================
+// MODULE 3 · STATE OF THE PANE
+// The compiled report, its fields, the open well, the field search, and the next step to finish
+// the visual.
+// ==============================================================================================
 const spec = computed(() => v.value.report ?? emptyReport(props.schema.concepts[0]?.name));
 const compiled = computed(() => compileReport(clone(v.value) as VisualDef, props.schema, byId));
 const fields = computed(() => modelFieldMap(compiled.value.groups));
@@ -131,7 +165,10 @@ const label = (id: string) => fields.value.get(id)?.fullLabel ?? id;
 /** The next thing to do while the visual is unfinished, in plain words. */
 const nextStep = computed(() => reportHint(clone(v.value) as VisualDef));
 
-// ---- one-click filters ("Only open", …) --------------------------------------------------------
+// ==============================================================================================
+// MODULE 4 · ONE-CLICK FILTERS
+// Chips such as "Only open" that add or remove a common filter.
+// ==============================================================================================
 const chips = computed(() => quickFiltersFor(fields.value));
 const chipOn = (q: QuickFilter) => isQuickFilterOn(spec.value, q);
 function toggleChip(q: QuickFilter) {
@@ -140,7 +177,11 @@ function toggleChip(q: QuickFilter) {
   sync();
 }
 
-// ---- keep the visual in step with its wells ---------------------------------------------------
+// ==============================================================================================
+// MODULE 5 · KEEP THE VISUAL IN STEP WITH ITS WELLS
+// After every change: recompile, copy grouping, values and filter into the visual, and keep an
+// automatic title up to date.
+// ==============================================================================================
 let lastAuto = autoTitle(clone(v.value) as VisualDef, props.schema, byId);
 function sync() {
   const c = compileReport(clone(v.value) as VisualDef, props.schema, byId);
@@ -169,7 +210,11 @@ watch(
   },
 );
 
-// ---- root, type and size ----------------------------------------------------------------------
+// ==============================================================================================
+// MODULE 6 · ROOT, TYPE AND SIZE
+// What the visual is about (a concept or a saved dataset), its type (keeping what fits), and
+// its size.
+// ==============================================================================================
 const rootValue = computed(() => (spec.value.concept ? `c:${spec.value.concept}` : `d:${v.value.dataset}`));
 function setRoot(value: string) {
   // Fields belong to the old object type, so the wells start again, with a count.
@@ -227,7 +272,10 @@ function setKind(kind: VisualKind) {
   sync();
 }
 
-// ---- adding fields to wells -------------------------------------------------------------------
+// ==============================================================================================
+// MODULE 7 · ADDING FIELDS TO WELLS
+// Click or drag a field into a well; the smart well for a click; adding a count.
+// ==============================================================================================
 function add(well: WellId, f: ModelField) {
   const s = r();
   const w = wells.value.find((x) => x.id === well);
@@ -274,7 +322,11 @@ const dragOver = (e: DragEvent) => {
   if (e.dataTransfer?.types.includes(FIELD_TYPE)) e.preventDefault();
 };
 
-// ---- editing what is in a well ----------------------------------------------------------------
+// ==============================================================================================
+// MODULE 8 · EDITING WHAT IS IN A WELL
+// Removing a field, the time bucket of a date, the value operation, and filter operations and
+// values.
+// ==============================================================================================
 function removeFrom(well: WellId, index: number) {
   const s = r();
   if (well === 'axis') s.axis.splice(index, 1);
@@ -311,10 +363,11 @@ function toggleFilterValue(index: number, value: string, on: boolean) {
   f.values = on ? [...now, value] : now.filter((x) => x !== value);
   sync();
 }
-// ---- format: Top N, drill-through, KPI target, table highlights --------------------------------
-const canTop = computed(() => TOP_KINDS.includes(v.value.kind));
 
-// ---- burn down: when work starts and when it is done -------------------------------------------
+// ==============================================================================================
+// MODULE 9 · BURN DOWN
+// When work starts and when it is done, the period, and the first period shown.
+// ==============================================================================================
 const dateFields = computed(() => [...fields.value.values()].filter((f) => f.path.length === 0 && f.dataType === 'date'));
 function setBurndown(key: 'start' | 'end' | 'bucket' | 'from', value: string) {
   const b = { ...(v.value.burndown ?? defaultBurndown(fields.value) ?? { start: '', end: '' }) };
@@ -326,6 +379,13 @@ function setBurndown(key: 'start' | 'end' | 'bucket' | 'from', value: string) {
   v.value.burndown = b;
   sync();
 }
+
+// ==============================================================================================
+// MODULE 10 · FORMAT
+// Top N, drill-through to another tab, KPI target, and table highlights.
+// ==============================================================================================
+const canTop = computed(() => TOP_KINDS.includes(v.value.kind));
+
 function setTop(text: string) {
   const n = Math.round(Number(text));
   if (!text.trim() || !Number.isFinite(n) || n < 1) delete v.value.top;
@@ -393,7 +453,11 @@ function filterChoices(field: string): string[] {
   return known.slice(0, 200);
 }
 
-// ---- the field list ---------------------------------------------------------------------------
+// ==============================================================================================
+// MODULE 11 · THE FIELD LIST
+// The fields of the root and related objects, grouped, searchable; far relationships on
+// request.
+// ==============================================================================================
 const rootOptions = computed(() => [
   ...props.schema.concepts.map((c) => ({ value: `c:${c.name}`, label: c.displayName })),
   ...props.datasets.map((d) => ({ value: `d:${d.id}`, label: `Dataset: ${d.name}` })),
@@ -423,7 +487,9 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
     aria-label="Build this visual"
     data-testid="report-pane"
   >
+    <!-- ===== REGION · LEFT COLUMN: THE VISUAL ===== -->
     <div class="pane-col">
+      <!-- ===== REGION · Header: done ===== -->
       <header class="row">
         <h2>Visual</h2>
         <button
@@ -435,6 +501,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
           Done
         </button>
       </header>
+      <!-- ===== REGION · Title ===== -->
       <label class="pane-label">Title
         <input
           v-model="v.title"
@@ -442,6 +509,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
           data-testid="visual-title"
         >
       </label>
+      <!-- ===== REGION · Visual type ===== -->
       <div
         class="kinds"
         role="group"
@@ -459,6 +527,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
           {{ k.label }}
         </button>
       </div>
+      <!-- ===== REGION · Next step ===== -->
       <p
         v-if="nextStep"
         class="next-step"
@@ -468,6 +537,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         {{ nextStep }}
       </p>
 
+      <!-- ===== REGION · Burn down settings ===== -->
       <section
         v-if="v.kind === 'burndown'"
         class="well"
@@ -528,6 +598,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         </label>
       </section>
 
+      <!-- ===== REGION · Wells: axis, values, legend, columns, filters ===== -->
       <section
         v-for="w in wells"
         :key="w.id"
@@ -828,6 +899,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         </p>
       </section>
 
+      <!-- ===== REGION · Format: Top N, drill-through, KPI target, highlights ===== -->
       <details
         class="well format"
         data-testid="format"
@@ -989,6 +1061,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
         </label>
       </details>
 
+      <!-- ===== REGION · Size ===== -->
       <label class="pane-label">Size
         <select
           v-model="v.size"
@@ -1001,6 +1074,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
           >{{ SIZES[s] }}</option>
         </select>
       </label>
+      <!-- ===== REGION · Problems ===== -->
       <ul
         v-if="compiled.problems.length"
         class="problems"
@@ -1014,6 +1088,7 @@ const tableColumns = computed(() => spec.value.columns.filter((c) => fields.valu
       </ul>
     </div>
 
+    <!-- ===== REGION · RIGHT COLUMN: THE FIELDS (root, search, field list) ===== -->
     <div class="pane-col data-col">
       <h2>Data</h2>
       <label class="pane-label">What do you want to report on?

@@ -1,4 +1,7 @@
 <script setup lang="ts">
+/**
+ * Dataset editor part: related fields (count, list or attribute of related objects).
+ */
 import type { Direction, SchemaResponse } from '../../api/types';
 import { relationshipsOf, targetOf, toFieldId, type RelatedOutput } from '../../engine';
 import type { EditableDataset } from './editable';

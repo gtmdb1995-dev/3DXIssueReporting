@@ -12,6 +12,22 @@ import BoardsView from './boards/BoardsView.vue';
 import DatasetsView from './datasets/DatasetsView.vue';
 import { pinnedView, savedBoards, setTechnical, technical } from './stores';
 
+// ==============================================================================================
+// APP: the widget's frame: header, view tabs, and the Boards, Datasets and Explore views.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. STATE
+//    2. DERIVED VIEWS
+//    3. QUERY
+//
+// The template is marked with REGION comments that name each part of the screen.
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · STATE
+// Inputs (gateway, mode), the data model, the search result, the selected row, the active view
+// and errors.
+// ==============================================================================================
 const props = defineProps<{
   gateway: ReadOnlyGateway;
   /** Offline: synthetic data. Live: the 3DEXPERIENCE platform, read-only. */
@@ -30,6 +46,10 @@ const busy = ref(false);
 const tab = ref<'boards' | 'datasets' | 'explore'>('boards');
 const error = ref('');
 
+// ==============================================================================================
+// MODULE 2 · DERIVED VIEWS
+// The pinned single visual (if it still exists) and the columns of the Explore result table.
+// ==============================================================================================
 /** Single-visual mode: a pinned visual that still exists in a saved report. */
 const single = computed(() => {
   const p = pinnedView.value;
@@ -51,6 +71,10 @@ onMounted(async () => {
   }
 });
 
+// ==============================================================================================
+// MODULE 3 · QUERY
+// Runs a search from the Query panel through the engine and the read-only gateway.
+// ==============================================================================================
 async function run(spec: QuerySpec) {
   busy.value = true;
   error.value = '';
@@ -68,6 +92,7 @@ async function run(spec: QuerySpec) {
 
 <template>
   <div class="app">
+    <!-- ===== REGION · HEADER: title, technical switch, data status ===== -->
     <header class="top">
       <h1 data-testid="title">
         Insight Widget
@@ -98,6 +123,7 @@ async function run(spec: QuerySpec) {
       </p>
     </header>
 
+    <!-- ===== REGION · BANNER AND ERRORS ===== -->
     <p
       v-if="banner"
       class="banner"
@@ -115,6 +141,7 @@ async function run(spec: QuerySpec) {
       {{ error }}
     </p>
 
+    <!-- ===== REGION · VIEW TABS (technical mode) ===== -->
     <nav
       v-if="schema && !single && technical"
       class="tabs"
@@ -150,6 +177,7 @@ async function run(spec: QuerySpec) {
       </button>
     </nav>
 
+    <!-- ===== REGION · BOARDS VIEW ===== -->
     <BoardsView
       v-if="schema && (tab === 'boards' || single)"
       :single="single"
@@ -158,6 +186,7 @@ async function run(spec: QuerySpec) {
       :today="asOf"
     />
 
+    <!-- ===== REGION · DATASETS VIEW ===== -->
     <DatasetsView
       v-if="schema && !single && tab === 'datasets'"
       :gateway="gateway"
@@ -165,6 +194,7 @@ async function run(spec: QuerySpec) {
       :today="asOf"
     />
 
+    <!-- ===== REGION · EXPLORE: query panel, results and the row panel ===== -->
     <main
       v-if="schema && !single && tab === 'explore'"
       class="layout"
@@ -198,6 +228,7 @@ async function run(spec: QuerySpec) {
         />
       </div>
     </main>
+    <!-- ===== REGION · LOADING HINT ===== -->
     <p
       v-if="!schema && !error"
       class="hint"
@@ -205,6 +236,7 @@ async function run(spec: QuerySpec) {
       Loading…
     </p>
 
+    <!-- ===== REGION · REQUEST INSPECTOR (technical mode) ===== -->
     <RequestInspector
       v-if="technical"
       :log="gateway.log"

@@ -1,3 +1,7 @@
+/**
+ * Node.js only: ThreeDXClient, a logged-in 3DPassport/3DSpace session that adds the Security
+ * Context, logs in again once on 401 and retries 502/503.
+ */
 import { CasPassportProvider, type AuthenticationProvider } from './auth';
 import { baseOf, describeConfig, validateConfig, type IXConfig } from './config';
 import { HttpStatusError, ProxyTimeoutError, SecurityContextError } from './errors';

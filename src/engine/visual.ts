@@ -10,6 +10,25 @@ import { compileFormula, FormulaError, truthy } from './formula';
 import { filterFormula, REPORT_FILTER_OPS, type ReportFilter } from './filters';
 import type { ReportSpec } from './report';
 
+// ==============================================================================================
+// VISUALS: definition, checks and computation of what a board shows.
+// This file is organised in modules; each starts with a MODULE banner that says what it does.
+//
+//    1. VISUAL DEFINITION
+//    2. COMPUTED DATA
+//    3. CHECKS
+//    4. COMPUTING A VISUAL
+//    5. STATUS AND HIGHLIGHTS
+//    6. DRILL-DOWN
+//    7. BURN DOWN
+//    8. FILTER VALUES AND NEW VISUALS
+// ==============================================================================================
+
+// ==============================================================================================
+// MODULE 1 · VISUAL DEFINITION
+// What a visual is: kind, size, KPI target, burn down, highlights, Top N, sort, and the
+// VisualDef saved in a board.
+// ==============================================================================================
 export type VisualKind = 'kpi' | 'bar' | 'stackedBar' | 'line' | 'donut' | 'table' | 'pivot' | 'burndown';
 export const VISUAL_KINDS: readonly VisualKind[] = ['kpi', 'bar', 'stackedBar', 'line', 'donut', 'table', 'pivot', 'burndown'];
 export const CHART_KINDS: readonly VisualKind[] = ['bar', 'stackedBar', 'line', 'donut'];
@@ -98,6 +117,11 @@ export interface VisualDef {
   readonly burndown?: BurndownSpec;
 }
 
+// ==============================================================================================
+// MODULE 2 · COMPUTED DATA
+// What a computed visual gives the UI: a KPI value, chart series, a table or pivot, the filters
+// applied, and a clicked point.
+// ==============================================================================================
 /** A board filter or cross-filter: keep rows whose (bucketed) value is one of these keys. */
 export interface ActiveFilter {
   readonly field: string;
@@ -160,6 +184,10 @@ export interface DrillPoint {
   readonly pivotKey?: string;
 }
 
+// ==============================================================================================
+// MODULE 3 · CHECKS
+// Table row limits and describeVisual: readable problems before a visual is computed.
+// ==============================================================================================
 export const DEFAULT_TABLE_LIMIT = 200;
 export const MAX_TABLE_LIMIT = 5000;
 
@@ -269,6 +297,11 @@ export function describeVisual(v: VisualDef, fields: readonly FieldInfo[] | unde
   return errors;
 }
 
+// ==============================================================================================
+// MODULE 4 · COMPUTING A VISUAL
+// Applies board filters and the chart selection, then groups and measures the rows into KPI,
+// chart, table or pivot data; Top N.
+// ==============================================================================================
 type Cond = (row: Row) => boolean;
 function compileCond(src: string | undefined, known: Map<string, DataType>, today: string): Cond | undefined {
   if (src === undefined || !src.trim()) return undefined;
@@ -424,6 +457,10 @@ export function topN(data: ChartData, n: number, additive = true): ChartData {
   };
 }
 
+// ==============================================================================================
+// MODULE 5 · STATUS AND HIGHLIGHTS
+// The KPI status against its target, and the warning or critical level of table cells.
+// ==============================================================================================
 /** The KPI status for a value and a target (none without a number or a level). */
 export function kpiStatus(value: AttributeValue, t: KpiTarget | undefined): Level | 'good' | undefined {
   if (!t || typeof value !== 'number' || (t.warning === undefined && t.critical === undefined)) return undefined;
@@ -461,6 +498,10 @@ function highlightLevels(
   });
 }
 
+// ==============================================================================================
+// MODULE 6 · DRILL-DOWN
+// The rows behind a clicked chart point or table cell.
+// ==============================================================================================
 /** The group key of a value as it appears in a result table (null → "(empty)"). */
 function keyOf(v: AttributeValue): string {
   return v === null ? EMPTY_KEY : String(v);
@@ -512,6 +553,10 @@ export function drillRows(v: VisualDef, data: VisualData, fields: readonly Field
   }
 }
 
+// ==============================================================================================
+// MODULE 7 · BURN DOWN
+// How many objects are still open, period by period, up to today.
+// ==============================================================================================
 const minIso = (a: string, b: string) => (a < b ? a : b);
 const isoOf = (v: AttributeValue) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined);
 
@@ -569,6 +614,11 @@ function burndownData(v: VisualDef, rows: readonly Row[], fieldList: readonly Fi
   return { kind: 'chart', chart: 'line', ...base, table, categories, categoryLabel: periodLabel, series };
 }
 
+// ==============================================================================================
+// MODULE 8 · FILTER VALUES AND NEW VISUALS
+// The values a filter can choose from, the default size per kind, and a new visual with
+// sensible defaults.
+// ==============================================================================================
 /** Distinct (bucketed) values of a field over several row sets, for a board filter's choices. */
 export function valuesOf(field: string, sets: readonly { rows: readonly Row[]; fields: readonly FieldInfo[] }[], bucket?: Bucket): string[] {
   const seen = new Set<string>();

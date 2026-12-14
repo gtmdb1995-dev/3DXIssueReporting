@@ -29,7 +29,7 @@ export interface ClientResponse<T = unknown> {
   readonly data: T;
 }
 
-export const DEFAULT_TIMEOUT_MS = 60_000;
+const DEFAULT_TIMEOUT_MS = 60_000;
 const TRANSIENT = new Set([502, 503]);
 const sleepFor = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 

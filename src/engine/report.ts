@@ -27,7 +27,7 @@ export { filterFormula, REPORT_FILTER_OPS, type ReportFilter, type ReportFilterO
 // MODULE 1 · REPORT SPEC
 // What a report visual holds: the concept and its wells, with their limits.
 // ==============================================================================================
-export interface ReportGroup {
+interface ReportGroup {
   readonly field: string;
   readonly bucket?: Bucket;
 }

@@ -23,27 +23,27 @@ export const ISSUE_PRIORITIES = ['Low', 'Medium', 'High'] as const;
 export const CA_STATES = ['Prepare', 'In Work', 'In Approval', 'Approved', 'Complete'] as const;
 export const CA_SEVERITIES = ['Low', 'Medium', 'High'] as const;
 /** Not enumerated in the Engineering service docs; VERIFY on our platform. */
-export const ITEM_STATES = ['In Work', 'Frozen', 'Released', 'Obsolete'] as const;
+const ITEM_STATES = ['In Work', 'Frozen', 'Released', 'Obsolete'] as const;
 /** The platform `type` of an item; VERIFY the real type names on our platform. */
 export const ITEM_TYPES = ['Engineering Item', 'Document'] as const;
 /** The object types an Issue or Change Action is worked on in context of (our data model). */
-export const CONTEXT_TYPES = ['DSKSystem', 'Design Space Reference', 'Manufacturing Space Reference'] as const;
+const CONTEXT_TYPES = ['DSKSystem', 'Design Space Reference', 'Manufacturing Space Reference'] as const;
 /**
  * Known values of the classification attribute "Milestone Review", in review order. Only an
  * order hint: any other value the platform returns is shown and can be filtered on as well.
  */
-export const MILESTONE_REVIEWS = ['PDR', 'CDR'] as const;
+const MILESTONE_REVIEWS = ['PDR', 'CDR'] as const;
 
 // ---------------------------------------------------------------------------
 // Concepts
 
 /** An attribute and the platform response field it is read from (null: not available live). */
-export interface MappedAttribute extends AttributeDef {
+interface MappedAttribute extends AttributeDef {
   readonly field: string | null;
 }
 
 /** How the search service of a concept answers. */
-export type SearchShape =
+type SearchShape =
   /** `{ "<listKey>": [PlatformRef, ...] }`: ids only, every object is read afterwards. */
   | { readonly kind: 'refs'; readonly listKey: string }
   /** `{ totalItems, member: [record, ...] }`: the objects themselves (Engineering service). */
@@ -155,7 +155,7 @@ export const CONCEPTS: readonly MappedConcept[] = [
  * - `elements`: `field: [{ elements: [ref, ...] }, ...]` (Issue affectedItems)
  * - `where`:    `field: [{ where: ref }, ...]`           (Change Action proposedChanges, realizedChanges)
  */
-export type RefShape = 'list' | 'elements' | 'where';
+type RefShape = 'list' | 'elements' | 'where';
 
 export interface MappedRelationship extends RelationshipDef {
   /** The `$fields` value that makes the read service return this relationship. */

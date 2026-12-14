@@ -36,7 +36,7 @@ function deckVisual(stored: VisualDef, visuals: BoardVisuals): DeckVisual {
 }
 
 /** The deck input for a board: computes every visual in the deck and draws its charts. */
-export function boardDeckInput(board: BoardDef, today: string, visuals: BoardVisuals): DeckInput {
+function boardDeckInput(board: BoardDef, today: string, visuals: BoardVisuals): DeckInput {
   const skip = new Set(board.deck?.skip ?? []);
   return {
     name: board.name,

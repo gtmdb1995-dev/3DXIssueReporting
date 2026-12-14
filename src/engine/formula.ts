@@ -30,12 +30,12 @@ export interface DateV {
 }
 export type FValue = number | string | boolean | null | DateV;
 
-export interface FormulaContext {
+interface FormulaContext {
   /** YYYY-MM-DD used by today(). */
   readonly today: string;
 }
 
-export type Getter = (field: string) => AttributeValue | undefined;
+type Getter = (field: string) => AttributeValue | undefined;
 
 export interface CompiledFormula {
   readonly refs: readonly string[];
@@ -57,9 +57,9 @@ const MAX_DEPTH = 40;
 const DAY = 86_400_000;
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-export const isDate = (v: FValue): v is DateV => typeof v === 'object' && v !== null;
+const isDate = (v: FValue): v is DateV => typeof v === 'object' && v !== null;
 export const isoToDate = (s: string): DateV | null => (ISO_RE.test(s) ? { d: Math.floor(Date.parse(`${s}T00:00:00Z`) / DAY) } : null);
-export const dateToIso = (v: DateV): string => new Date(v.d * DAY).toISOString().slice(0, 10);
+const dateToIso = (v: DateV): string => new Date(v.d * DAY).toISOString().slice(0, 10);
 
 // ==============================================================================================
 // MODULE 2 · TOKENS
@@ -183,7 +183,7 @@ const FUNCTIONS: Record<string, FnDef> = {
   },
 };
 
-export const FUNCTION_NAMES = Object.keys(FUNCTIONS);
+const FUNCTION_NAMES = Object.keys(FUNCTIONS);
 export const RESERVED_NAMES = new Set([...KEYWORDS, ...FUNCTION_NAMES]);
 
 class Parser {

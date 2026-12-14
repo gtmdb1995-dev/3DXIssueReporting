@@ -7,12 +7,12 @@ import { UNVERIFIED } from '../wafdata/platform-config';
 import { baseOf } from './config';
 import type { ThreeDXClient } from './client';
 
-export { ThreeDXClient, DEFAULT_TIMEOUT_MS, type ThreeDXClientOptions, type ClientResponse } from './client';
-export { CasPassportProvider, DEFAULT_CAS_PATHS, type AuthenticationProvider, type CasPaths } from './auth';
-export { loadConfigFromEnv, validateConfig, describeConfig, PassportConfigError, type IXConfig } from './config';
+export { ThreeDXClient, type ThreeDXClientOptions } from './client';
+export { CasPassportProvider } from './auth';
+export { loadConfigFromEnv, describeConfig, PassportConfigError, type IXConfig } from './config';
 export { PassportAuthError, SecurityContextError, ProxyTimeoutError, HttpStatusError } from './errors';
 export { createAxiosSession, type HttpSession, type HttpRequest, type HttpResponse } from './http';
-export { createLogger, type Logger } from './logger';
+export { createLogger } from './logger';
 
 export class PassportTransportError extends Error {
   override readonly name = 'PassportTransportError';

@@ -54,7 +54,7 @@ export { ROW_ID, ROW_TYPE };
 const fieldOf = (relationship: string): string | undefined => RELATIONSHIPS.find((r) => r.name === relationship)?.field;
 
 /** Splitting rows by related objects stops here, so a board cannot run the browser out of memory. */
-export const MAX_SPLIT_ROWS = 50_000;
+const MAX_SPLIT_ROWS = 50_000;
 
 const IMPLICIT_COUNT: Measure = { id: 'count', label: 'Count', op: 'count' };
 

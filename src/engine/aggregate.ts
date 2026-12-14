@@ -20,7 +20,7 @@ import { isoToDate, truthy } from './formula';
 // ==============================================================================================
 export type Row = Readonly<Record<string, AttributeValue>>;
 
-export interface ResultColumn {
+interface ResultColumn {
   readonly id: string;
   readonly label: string;
   readonly dataType: DataType;

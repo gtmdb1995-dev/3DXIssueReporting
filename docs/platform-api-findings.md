@@ -95,3 +95,8 @@ Saved boards that filter on the old names need the same change.
     Where the Issue read returns it is not documented: probably in `$fields=customerAttributes` or a
     classification service. Until verified the model reads field `TODO_VERIFY:Milestone Review`, which
     stays empty live; the reports on it then show "(empty)".
+12. **Escalation switch.** Our custom yes/no attribute on Issues that puts an Issue on the escalation
+    list (the *Escalations* team report: switch on, not Closed, due date passed). Its real attribute
+    name and where the Issue read returns it are not known: probably `$fields=customerAttributes`.
+    Until verified the model reads field `TODO_VERIFY:Escalation`, which stays empty live, so the
+    Escalations report then shows no Issues.

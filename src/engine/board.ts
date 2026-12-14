@@ -1,5 +1,6 @@
 /** Boards: tabs of visuals, plus board filters. Plain versioned JSON (schemaVersion 1). */
 import { ID_RE, type Bucket, type FieldInfo } from './dataset';
+import { deckProblems, type DeckSettings } from './deck';
 import { describeVisual, type VisualDef } from './visual';
 
 export interface BoardFilterDef {
@@ -23,6 +24,7 @@ export interface BoardDef {
   readonly name: string;
   readonly filters: readonly BoardFilterDef[];
   readonly tabs: readonly BoardTab[];
+  readonly deck?: DeckSettings;
 }
 
 export const MAX_TABS = 20;
@@ -77,10 +79,16 @@ export function describeBoard(board: BoardDef, fieldsOf: (datasetId: string) => 
       errors.push(...describeVisual(v, fieldsOf(v.dataset)).map((e) => `Tab "${t.name}", ${e}`));
     }
   }
+  errors.push(...describeDeck(board));
   const filterFields = new Set<string>();
   for (const f of board.filters) {
     if (filterFields.has(f.field)) errors.push(`Board filter "${f.label}" is there twice`);
     filterFields.add(f.field);
   }
   return errors;
+}
+
+/** Checks the PowerPoint settings against the board's visuals (see deck.ts). */
+export function describeDeck(board: BoardDef): string[] {
+  return deckProblems(board.deck, board.tabs.flatMap((t) => t.visuals));
 }

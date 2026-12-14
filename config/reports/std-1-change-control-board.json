@@ -3,7 +3,7 @@
   "kind": "insight-widget/boards",
   "status": "active",
   "owner": "Standard report",
-  "description": "For the CCB meeting: Change Actions waiting for a decision, their severity, impact per context and on items, and what is late.",
+  "description": "For the CCB meeting: Change Actions waiting for a decision, their severity, impact per context and on items, and what is late. PowerPoint: one slide per Change Action on the agenda.",
   "boards": [
     {
       "schemaVersion": 1,
@@ -437,7 +437,22 @@
             }
           ]
         }
-      ]
+      ],
+      "deck": {
+        "skip": [
+          "items"
+        ],
+        "rowSlides": [
+          {
+            "visual": "agenda",
+            "title": [
+              "name",
+              "title"
+            ],
+            "max": 40
+          }
+        ]
+      }
     }
   ],
   "datasets": []

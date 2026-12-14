@@ -21,6 +21,8 @@ import {
   VISUAL_SIZES,
   type BoardDef,
   type BoardFilterDef,
+  type DeckSettings,
+  type RowSlides,
   type BoardTab,
   type DatasetDef,
   type Highlight,
@@ -183,6 +185,37 @@ function parseFilter(raw: unknown, at: string): BoardFilterDef {
   };
 }
 
+function parseDeck(raw: unknown, at: string): DeckSettings {
+  const where = `${at}, PowerPoint settings`;
+  if (!isObj(raw)) return fail(where, 'must be an object');
+  const whole = (key: string) => {
+    const n = num(raw, key, where);
+    if (n !== undefined && !Number.isInteger(n)) fail(where, `"${key}" must be a whole number`);
+    return n;
+  };
+  const tableRows = whole('tableRows');
+  const maxTableSlides = whole('maxTableSlides');
+  return {
+    ...(raw.skip === undefined ? {} : { skip: names(raw, 'skip', where, MAX_TABS * MAX_VISUALS_PER_TAB) }),
+    ...(tableRows === undefined ? {} : { tableRows }),
+    ...(maxTableSlides === undefined ? {} : { maxTableSlides }),
+    ...(raw.rowSlides === undefined
+      ? {}
+      : {
+          rowSlides: arr(raw, 'rowSlides', where).map((r): RowSlides => {
+            if (!isObj(r)) return fail(where, 'invalid "one slide per row" setting');
+            const max = num(r, 'max', where);
+            if (max !== undefined && !Number.isInteger(max)) fail(where, '"max" must be a whole number');
+            return {
+              visual: str(r, 'visual', where) as string,
+              ...(r.title === undefined ? {} : { title: names(r, 'title', where, 5) }),
+              ...(max === undefined ? {} : { max }),
+            };
+          }),
+        }),
+  };
+}
+
 /** Checks the shape of one board (the engine checks it against the datasets when it is shown). */
 export function parseBoard(raw: unknown, where = 'board'): BoardDef {
   if (!isObj(raw)) return fail(where, 'must be an object');
@@ -205,6 +238,7 @@ export function parseBoard(raw: unknown, where = 'board'): BoardDef {
       if (visuals.length > MAX_VISUALS_PER_TAB) fail(at, `tab "${tabName}": at most ${MAX_VISUALS_PER_TAB} visuals`);
       return { id: str(t, 'id', at) as string, name: tabName, visuals: visuals.map((v) => parseVisual(v, `${at}, tab "${tabName}"`)) };
     }),
+    ...(raw.deck === undefined ? {} : { deck: parseDeck(raw.deck, at) }),
   };
 }
 

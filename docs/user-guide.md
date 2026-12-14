@@ -92,14 +92,29 @@ Open **Boards**, click **New board** (you need at least one dataset), give it a 
 
 - Each visual: **CSV**, **XLSX** (Excel) and, for charts, **PNG**. Text that a spreadsheet would read as a formula is saved as plain text.
 - **Export** on a board saves one file with the board and the datasets it uses. **Import…** loads it again, also on another computer. If a dataset in the file has the same name as a different one you already have, the imported one is added under a new name; yours is never overwritten.
+- **PowerPoint** on a board downloads the whole board as a 16:9 deck (`board-name-YYYY-MM-DD.pptx`), for meetings such as the Change Control Board. It is a snapshot: the numbers as of today, with the board filters that are set (cross-filters and drill-throughs are left out). The deck has:
+  - a cover with the board name, the date and the filters;
+  - per tab, an overview slide with the KPI tiles (with their status word, e.g. "⚠ Warning") and the tab's first one or two charts;
+  - every other chart on its own slide, as a picture;
+  - every table on its own slides, at most 14 rows per slide and 10 slides per table. Highlighted cells keep their icon. When rows are left out, the last slide says how many: use XLSX for every row.
+
+  Text, tables and KPI tiles can be edited in PowerPoint; charts are pictures.
+
+  **PowerPoint slides** (in **Edit**, under the board filters) sets what goes into the deck, per board:
+  - **In the deck**: untick a visual to leave it out of the deck (it stays on the board);
+  - **One slide per row** (tables only): after the table, one slide per row, titled with the row's first two columns (e.g. *CA-000123 – Replace Flange*) and listing the other columns as *Field | Value*; highlighted values keep their icon. *At most* limits the number of these slides (default 30);
+  - **Rows per table slide** (5–20, default 14) and **Slides per table at most** (1–30, default 10).
+
+  Settings for a visual that you delete are removed with it. In a board file the settings are the `deck` block; there you can also choose other title columns (`"title": ["name", "title"]`).
 
 ## Standard reports
 
-Under **Team reports** (left) are six standard reports. Open one, click **Copy to my reports**, and change the copy into your own setup (add or remove visuals, tabs and filters, save it under your own name).
+Under **Team reports** (left) are seven standard reports. Open one, click **Copy to my reports**, and change the copy into your own setup (add or remove visuals, tabs and filters, save it under your own name).
 
 | Report | For | What is in it |
 | --- | --- | --- |
-| **Change Control Board** | the CCB meeting | Change Actions waiting for approval (the agenda), approved but not complete, late, high severity; open Change Actions by state and severity and per context; impact: the items they change and the Issues they resolve. Filters: Severity, Maturity State. |
+| **Change Control Board** | the CCB meeting | Change Actions waiting for approval (the agenda), approved but not complete, late, high severity; open Change Actions by state and severity and per context; impact: the items they change and the Issues they resolve. Filters: Severity, Maturity State. **PowerPoint:** one slide per Change Action on the agenda; the long item table is left out of the deck. |
+| **Escalations** | the escalation meeting | Open Issues with the **Escalation** switch on whose due date has passed: how many, average days overdue, per owner (by priority) and per context, and the list with days overdue (over 14 days ⚠, over 30 ⛔) and the Change Action that resolves each (⚠ when there is none). Also: escalated Issues not due yet. Filters: Priority, Owner. **PowerPoint:** one slide per escalated Issue. |
 | **Project Management** | project leads | Open and overdue Issues, open and late Change Actions, the Issue burn down per week, Issues created per month, open Issues per context and per milestone review; a *Risks* tab with the overdue lists and Issues without a Change Action. Filter: Priority. |
 | **Teamleaders** | team leads | Open and overdue work per person (Issues per owner, Change Actions per responsible, by state), owner × priority; a *Follow up* tab with overdue Issues, Issues waiting to be assigned and late Change Actions. Filters: Owner, Responsible. |
 | **Engineers** | everyone, for their own work | Tick **yourself** under *Owner* and *Responsible*: your open and overdue Issues and Change Actions, listed by due date (overdue dates marked), and the items they involve. |

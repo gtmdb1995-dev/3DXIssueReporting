@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, ref, shallowRef, watch } from 'vue';
 import type { ReadOnlyGateway } from '../../api/gateway';
 import type { AttributeValue, PlatformObject, SchemaResponse } from '../../api/types';
 import { mergeImport, parseBoardsFile, serializeBoards } from '../../config-store/boards';
@@ -282,7 +282,6 @@ function removeTab(id: string) {
   if (!b || b.tabs.length < 2) return;
   b.tabs = b.tabs.filter((t) => t.id !== id);
   activeTab.value = b.tabs[0]?.id ?? '';
-  pruneDeck();
 }
 
 // ---- PowerPoint settings --------------------------------------------------------------------------
@@ -292,13 +291,17 @@ function setDeck(deck: DeckSettings | undefined) {
   if (deck) b.deck = clone(deck);
   else delete b.deck;
 }
-/** Drops PowerPoint settings of visuals that are gone, so the board stays valid. */
+/**
+ * Drops PowerPoint settings of visuals that are gone, and "one slide per row" of visuals that are
+ * no longer a table, so the board stays valid (and can be saved) after any visual edit.
+ */
 function pruneDeck() {
   const d = draft.value?.deck;
   if (!d || !draft.value) return;
-  const ids = new Set(allVisualIds(draft.value as unknown as BoardDef));
-  const skip = (d.skip ?? []).filter((id) => ids.has(id));
-  const rowSlides = (d.rowSlides ?? []).filter((r) => ids.has(r.visual));
+  const kinds = new Map(draft.value.tabs.flatMap((t) => t.visuals.map((v) => [v.id, v.kind] as const)));
+  const skip = (d.skip ?? []).filter((id) => kinds.has(id));
+  const rowSlides = (d.rowSlides ?? []).filter((r) => kinds.get(r.visual) === 'table');
+  if (skip.length === (d.skip ?? []).length && rowSlides.length === (d.rowSlides ?? []).length) return;
   const next: DeckSettings = {
     ...(skip.length ? { skip } : {}),
     ...(d.tableRows !== undefined ? { tableRows: d.tableRows } : {}),
@@ -307,6 +310,11 @@ function pruneDeck() {
   };
   setDeck(Object.keys(next).length ? next : undefined);
 }
+// Visuals change in the visual editor, the report pane and on removal: prune after each of them.
+watch(
+  () => draft.value?.tabs.map((t) => t.visuals.map((v) => `${v.id}:${v.kind}`).join(',')).join('|'),
+  () => pruneDeck(),
+);
 
 // ---- visuals --------------------------------------------------------------------------------
 /** "Add visual" first asks what the user wants to know; building one yourself is one of the choices. */
@@ -373,7 +381,6 @@ function removeAt(index: number) {
   if (!list || !v) return;
   if (v.id === selectedId.value) selectedId.value = null;
   list.splice(index, 1);
-  pruneDeck();
 }
 /** Classic visual on a saved dataset (the M5 editor). */
 function addClassicVisual() {
@@ -533,11 +540,14 @@ const computed_ = computed(() => {
 
 // ---- PowerPoint export: every tab, board filters only (no cross-filter or drill-through) -----------
 const exporting = ref(false);
-function exportPptx() {
+async function exportPptx() {
   const b = current.value;
-  if (!b || !draft.value) return;
+  if (!b || !draft.value || exporting.value) return;
   exporting.value = true;
   try {
+    // Let the button show "Preparing…" before chart rendering and zipping block the page.
+    await nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     const skip = new Set(b.deck?.skip ?? []);
     const tabs = (draft.value.tabs as { name: string; visuals: VisualDef[] }[]).map((t) => ({
       name: t.name,
@@ -896,7 +906,7 @@ function openRow(row: Row) {
             :disabled="running || exporting"
             @click="exportPptx"
           >
-            PowerPoint
+            {{ exporting ? 'Preparing…' : 'PowerPoint' }}
           </button>
           <button
             type="button"

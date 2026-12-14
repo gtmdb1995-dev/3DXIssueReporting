@@ -96,3 +96,36 @@ test('PowerPoint settings: leave a visual out and add slides per row, in the edi
   expect(deck.titles).toContain('Agenda: Change Actions waiting for approval');
   expect(errors).toEqual([]);
 });
+
+test('PowerPoint settings follow the visuals: a left-out table or one that is no longer a table gets no row slides', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(url);
+  await page.getByTestId('team-stdCcb').click();
+  await page.getByTestId('copy-report').click();
+  await page.getByTestId('toggle-edit').click();
+  const settings = page.getByTestId('deck-settings');
+  const summary = settings.locator('summary');
+  await summary.click();
+  const agenda = settings.getByTestId('deck-visual-agenda');
+
+  // Leaving the agenda out ends its row slides, so the summary does not count them.
+  await agenda.getByTestId('deck-include').uncheck();
+  await expect(summary).toContainText('9 of 11 visuals');
+  await expect(summary).not.toContainText('one slide per row');
+  await agenda.getByTestId('deck-include').check();
+  await expect(agenda.getByTestId('deck-per-row')).not.toBeChecked();
+  await agenda.getByTestId('deck-per-row').check();
+  await expect(summary).toContainText('one slide per row for 1 table');
+
+  // Turning the agenda table into a bar chart drops its row slides; the board can still be saved.
+  const card = page.locator('article.visual', { has: page.getByRole('heading', { name: 'Agenda: Change Actions waiting for approval', exact: true }) });
+  await card.getByTestId('edit-visual').click();
+  await page.getByTestId('report-pane').getByTestId('kind-bar').click();
+  await page.getByTestId('pane-done').click();
+  await expect(summary).not.toContainText('one slide per row');
+  await expect(page.getByTestId('board-problems')).toHaveCount(0);
+  await page.getByTestId('save-board').click();
+  await expect(page.getByTestId('board-notice')).toContainText('Saved');
+  expect(errors).toEqual([]);
+});

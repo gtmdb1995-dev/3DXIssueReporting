@@ -25,7 +25,7 @@ const included = (id: string) => !(deck.value.skip ?? []).includes(id);
 const rowOf = (id: string) => deck.value.rowSlides?.find((r) => r.visual === id);
 const summary = computed(() => {
   const out = visuals.value.filter((x) => included(x.v.id)).length;
-  const rows = (deck.value.rowSlides ?? []).length;
+  const rows = (deck.value.rowSlides ?? []).filter((r) => included(r.visual)).length;
   return `${out} of ${visuals.value.length} visuals${rows ? `, one slide per row for ${rows} table${rows > 1 ? 's' : ''}` : ''}`;
 });
 
@@ -41,7 +41,9 @@ function update(next: DeckSettings) {
 }
 function setIncluded(id: string, on: boolean) {
   const skip = (deck.value.skip ?? []).filter((x) => x !== id);
-  update({ ...deck.value, skip: on ? skip : [...skip, id] });
+  // A left-out table gets no row slides either, so its "one slide per row" ends with it.
+  const rowSlides = (deck.value.rowSlides ?? []).filter((r) => on || r.visual !== id);
+  update({ ...deck.value, skip: on ? skip : [...skip, id], rowSlides });
 }
 function setPerRow(id: string, on: boolean) {
   const rest = (deck.value.rowSlides ?? []).filter((r) => r.visual !== id);

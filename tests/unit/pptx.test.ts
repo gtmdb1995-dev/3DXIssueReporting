@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { boardSlides, filterLine, pptxParts, toPptx, type Deck, type DeckInput, type DeckVisual } from '../../src/export';
-import { columnWidths, formatCell, MAX_TABLE_SLIDES, TABLE_ROWS } from '../../src/export/board-deck';
+import { columnWidths, formatCell, MAX_TABLE_SLIDES, rowHeight, TABLE_ROWS } from '../../src/export/board-deck';
 import type { ChartData, KpiData, ResultTable, TableData, VisualDef } from '../../src/engine';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -154,6 +154,46 @@ describe('board deck', () => {
     expect(slides).toHaveLength(MAX_TABLE_SLIDES);
     expect(slideText(at(slides, 0))).toContain(`Late Change Actions (1/${MAX_TABLE_SLIDES})`);
     expect(slideText(at(slides, -1))).toContain('5 more rows not shown');
+  });
+
+  /** The lowest point of a slide's tables and tiles, with rows as tall as their wrapped text. */
+  const bottomOf = (sl: SlideT) =>
+    Math.max(
+      ...sl.shapes.map((x) => {
+        if (x.kind !== 'table') return x.kind === 'text' && x.y > 490 ? 0 : x.y + x.h; // the footer itself does not count
+        const size = x.size ?? 14;
+        const h = [x.header, ...x.rows.map((r) => r.map((c) => c.text))].reduce((sum, r) => sum + rowHeight(r, x.widths, size, x.rowHeight ?? 22), 0);
+        return x.y + h;
+      }),
+    );
+
+  it('continues KPI tiles on another overview slide instead of running off the slide', () => {
+    const kpis = Array.from({ length: 17 }, (_, i): DeckVisual => ({ def: def(`k${i}`, 'kpi', `KPI ${i}`), data: kpi(i) }));
+    const slides = boardSlides(input(kpis)).slice(1);
+    expect(slides.map((s) => slideText(s).split(' | ')[0])).toEqual(['To decide (1/2)', 'To decide (2/2)']);
+    for (const s of slides) expect(bottomOf(s)).toBeLessThanOrEqual(500);
+    expect(slideText(at(slides, 1))).toContain('KPI 16');
+  });
+
+  it('breaks table pages on the height of wrapped rows, not only on the row count', () => {
+    // Four columns of about 60 characters: every row wraps to two lines.
+    const columns = ['a', 'b', 'c', 'd'].map((id) => ({ id, label: id.toUpperCase(), dataType: 'string' as const, role: 'field' as const }));
+    const long: TableData = { ...rowsTable(14), table: { columns, rows: Array.from({ length: 14 }, (_, i) => columns.map((c) => `${c.id}${i} a title that is long enough to wrap in its column`)) }, levels: [] };
+    const slides = boardSlides(input([{ def: def('t1', 'table', 'Agenda'), data: long }])).slice(1);
+    expect(slides.length).toBeGreaterThan(1);
+    for (const s of slides) expect(bottomOf(s)).toBeLessThanOrEqual(500);
+    expect(slides.flatMap((s) => s.shapes.flatMap((x) => (x.kind === 'table' ? x.rows : [])))).toHaveLength(14);
+    expect(rowHeight(['short'], [200], 10, 24)).toBe(24);
+    expect(rowHeight(['x'.repeat(80)], [200], 10, 24)).toBeGreaterThan(24);
+  });
+
+  it('continues a row fact sheet with many columns on another slide', () => {
+    const columns = Array.from({ length: 24 }, (_, j) => ({ id: `c${j}`, label: `Field ${j}`, dataType: 'string' as const, role: 'field' as const }));
+    const wide: TableData = { ...rowsTable(1), table: { columns, rows: [columns.map((c) => `value of ${c.id}`)] }, levels: [] };
+    const slides = boardSlides({ ...input([{ def: def('t1', 'table', 'Agenda'), data: wide }]), deck: { rowSlides: [{ visual: 't1' }] } }).slice(2);
+    expect(slides.map((s) => slideText(s).split(' | ')[0])).toEqual(['value of c0 – value of c1 (1/2)', 'value of c0 – value of c1 (2/2)']);
+    for (const s of slides) expect(bottomOf(s)).toBeLessThanOrEqual(500);
+    expect(slideText(at(slides, 1))).toContain('Field 23');
   });
 
   it('shows a chart without a picture as its numbers, and a broken visual with its message', () => {

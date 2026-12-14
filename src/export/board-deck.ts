@@ -46,6 +46,8 @@ export const TABLE_ROWS = DEFAULT_TABLE_ROWS;
 export const MAX_TABLE_SLIDES = DEFAULT_TABLE_SLIDES;
 const MAX_CELL = 80;
 const MAX_KPI_PER_ROW = 5;
+/** KPI rows per overview slide; more KPIs continue on another overview slide. */
+const MAX_KPI_ROWS = 3;
 
 const M = 36; // margin
 const TOP = 80; // content starts below the title
@@ -150,6 +152,45 @@ function linesOf(t: ResultTable, levels?: readonly (readonly (Level | null)[])[]
   };
 }
 
+/**
+ * Estimated height of a table row in points. PowerPoint makes a row taller when its text wraps, so
+ * paging by row count alone can run past the footer: estimate the lines from the text length, the
+ * column width and the font size (an average character is about half the font size wide).
+ */
+export function rowHeight(cells: readonly string[], widths: readonly number[], size: number, min: number): number {
+  const lines = Math.max(
+    1,
+    ...cells.map((t, j) => {
+      const perLine = Math.max(1, Math.floor(((widths[j] ?? 100) - 10) / (size * 0.5)));
+      return t.split('\n').reduce((n, part) => n + Math.max(1, Math.ceil(part.length / perLine)), 0);
+    }),
+  );
+  return Math.max(min, Math.ceil(lines * size * 1.2 + 10));
+}
+
+/** Rows split into pages that fit `room` points (header included), at most `maxRows` per page. */
+function pageRows<T extends readonly TableCell[]>(rows: readonly T[], header: readonly string[], widths: readonly number[], size: number, min: number, room: number, maxRows = Infinity): T[][] {
+  const pages: T[][] = [];
+  const headerH = rowHeight(header, widths, size, min);
+  let page: T[] = [];
+  let used = headerH;
+  for (const r of rows) {
+    const h = rowHeight(r.map((c) => c.text), widths, size, min);
+    if (page.length && (page.length >= maxRows || used + h > room)) {
+      pages.push(page);
+      page = [];
+      used = headerH;
+    }
+    page.push(r);
+    used += h;
+  }
+  if (page.length) pages.push(page);
+  return pages;
+}
+
+/** Room for a table that starts at TOP + 4 and must end above the footer. */
+const TABLE_ROOM = BOTTOM - (TOP + 4) - 6;
+
 interface Planned {
   title: string;
   subtitle: string;
@@ -159,12 +200,11 @@ interface Planned {
 function tableSlides(v: DeckVisual, lines: Lines, note: string, perSlide = TABLE_ROWS, maxSlides = MAX_TABLE_SLIDES): Planned[] {
   const title = v.def.title || v.def.id;
   if (!lines.rows.length) return [{ title, subtitle: note, body: [text(M, TOP, WIDTH, 30, [{ text: 'No rows.', size: 14, color: MUTED }])] }];
-  const pages: TableCell[][][] = [];
-  for (let i = 0; i < lines.rows.length && pages.length < maxSlides; i += perSlide) pages.push(lines.rows.slice(i, i + perSlide));
-  const shownRows = pages.reduce((s, p) => s + p.length, 0);
-  const rest = lines.rows.length - shownRows;
   const widths = columnWidths(lines.header, lines.rows.map((r) => r.map((c) => c.text)), WIDTH);
   const size = lines.header.length > 8 ? 9 : lines.header.length > 5 ? 10 : 11;
+  const pages = pageRows(lines.rows, lines.header, widths, size, 24, TABLE_ROOM, perSlide).slice(0, maxSlides);
+  const shownRows = pages.reduce((s, p) => s + p.length, 0);
+  const rest = lines.rows.length - shownRows;
   return pages.map((rows, p) => {
     const last = p === pages.length - 1;
     const notes = [note, last && rest > 0 ? `${rest} more rows not shown: use the XLSX export for every row.` : ''].filter(Boolean).join(' · ');
@@ -187,28 +227,24 @@ function rowSlides(v: DeckVisual, d: Extract<VisualData, { kind: 'table' | 'pivo
   const titleCols = wanted.length ? wanted : ids.slice(0, 2).map((_, j) => j);
   const what = v.def.title || v.def.id;
   const shown = lines.rows.slice(0, max);
-  return shown.map((row, i) => {
+  const widths = [Math.round(WIDTH * 0.3), WIDTH - Math.round(WIDTH * 0.3)];
+  const header = ['Field', 'Value'];
+  return shown.flatMap((row, i): Planned[] => {
     const title = titleCols.map((j) => row[j]?.text.replace(/^(⚠|⛔) /, '') ?? '').filter(Boolean).join(' – ') || `${what} ${i + 1}`;
     const facts = row.map((c, j) => ({ label: lines.header[j] ?? '', cell: c, j })).filter((f) => !titleCols.includes(f.j));
     const more = i === shown.length - 1 && lines.rows.length > max ? ` · ${lines.rows.length - max} more not shown` : '';
-    return {
-      title,
-      subtitle: `${what} · ${i + 1} of ${shown.length}${more}`,
-      body: facts.length
-        ? [
-            {
-              kind: 'table',
-              x: M,
-              y: TOP + 4,
-              widths: [Math.round(WIDTH * 0.3), WIDTH - Math.round(WIDTH * 0.3)],
-              header: ['Field', 'Value'],
-              rows: facts.map((f) => [{ text: f.label, bold: true }, { ...f.cell, align: 'l' as const }]),
-              size: facts.length > 12 ? 11 : 13,
-              rowHeight: facts.length > 12 ? 24 : 28,
-            },
-          ]
-        : [],
-    };
+    const subtitle = `${what} · ${i + 1} of ${shown.length}${more}`;
+    if (!facts.length) return [{ title, subtitle, body: [] }];
+    const size = facts.length > 12 ? 11 : 13;
+    const minH = facts.length > 12 ? 24 : 28;
+    const rows = facts.map((f): TableCell[] => [{ text: f.label, bold: true }, { ...f.cell, align: 'l' }]);
+    // Many columns or long values: the facts continue on another slide instead of running off this one.
+    const pages = pageRows(rows, header, widths, size, minH, TABLE_ROOM);
+    return pages.map((part, p) => ({
+      title: pages.length > 1 ? `${title} (${p + 1}/${pages.length})` : title,
+      subtitle,
+      body: [{ kind: 'table', x: M, y: TOP + 4, widths, header, rows: part, size, rowHeight: minH }],
+    }));
   });
 }
 
@@ -250,16 +286,19 @@ export function boardSlides(input: DeckInput): Slide[] {
     const overviewCharts = kpis.length ? charts.slice(0, Math.min(2, charts.length)) : [];
 
     if (kpis.length) {
-      const body: Shape[] = [];
       const perRow = Math.min(MAX_KPI_PER_ROW, kpis.length);
+      const perSlide = perRow * MAX_KPI_ROWS;
       const gap = 12;
       const tileW = (WIDTH - gap * (perRow - 1)) / perRow;
       const tileH = 96;
-      kpis.forEach((k, i) => {
-        const row = Math.floor(i / perRow);
-        body.push(kpiTile(k, M + (i % perRow) * (tileW + gap), TOP + row * (tileH + gap), tileW, tileH));
-      });
-      const top = TOP + Math.ceil(kpis.length / perRow) * (tileH + gap) + 4;
+      const parts: DeckVisual[][] = [];
+      for (let i = 0; i < kpis.length; i += perSlide) parts.push(kpis.slice(i, i + perSlide));
+      const bodies = parts.map((part) =>
+        part.map((k, i) => kpiTile(k, M + (i % perRow) * (tileW + gap), TOP + Math.floor(i / perRow) * (tileH + gap), tileW, tileH)),
+      );
+      // The charts go below the tiles of the first overview slide, when there is room.
+      const body = bodies[0] ?? [];
+      const top = TOP + Math.ceil((parts[0]?.length ?? 0) / perRow) * (tileH + gap) + 4;
       const room = BOTTOM - top;
       if (overviewCharts.length && room >= 150) {
         const cw = (WIDTH - gap * (overviewCharts.length - 1)) / overviewCharts.length;
@@ -269,7 +308,7 @@ export function boardSlides(input: DeckInput): Slide[] {
           body.push(...chartBody(c, x, top + 24, cw, room - 28, true));
         });
       } else overviewCharts.length = 0;
-      planned.push({ title: tab.name, subtitle: '', body });
+      bodies.forEach((b, i) => planned.push({ title: bodies.length > 1 ? `${tab.name} (${i + 1}/${bodies.length})` : tab.name, subtitle: '', body: b }));
     }
 
     for (const v of tab.visuals) {

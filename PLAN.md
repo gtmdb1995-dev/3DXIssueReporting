@@ -152,33 +152,48 @@ Keep a `THIRD_PARTY.md` listing every runtime dependency, its version and licenc
 insight-widget/
 ├─ CLAUDE.md                 # rules for Claude Code
 ├─ PLAN.md                   # this file
-├─ THIRD_PARTY.md
+├─ THIRD_PARTY.md            # bundled libraries, versions, licences
+├─ index.html, widget.html   # page templates: standalone (src/main.ts) and 3DDashboard (src/widget.ts)
+├─ vite.config.ts            # widget build: two readable single-file pages in dist/
+├─ vite.node.config.ts       # Node.js build of the passport login (dist-node/)
+├─ .env.example              # passport login settings (placeholders; .env is git-ignored)
 ├─ config/
-│  ├─ endpoints.json         # request templates (TODO_VERIFY)
-│  └─ app.json               # transport: "offline" | "wafdata", page size, caps
+│  ├─ endpoints.json         # the only endpoints the gateway allows (TODO_VERIFY)
+│  ├─ platform.json          # live services and the WAFData module (TODO_VERIFY)
+│  ├─ app.json               # transport, live lock, page size, caps
+│  └─ reports/               # team reports (boards + datasets) shipped with the widget
 ├─ data-local/               # never committed – .gitignored
+├─ examples/                 # example board and datasets (synthetic), used by tests
 ├─ src/
 │  ├─ main.ts                # standalone entry (index.html)
-│  ├─ widget.ts              # 3DDashboard entry (later)
-│  ├─ ui/                    # boards, dataset builder, visual builder, inspector
-│  ├─ engine/                # QuerySpec, filters, joins, aggregate, pivot, calc fields
+│  ├─ widget.ts              # 3DDashboard entry (widget.html)
+│  ├─ ui/                    # boards, datasets, report editor, request inspector
+│  ├─ engine/                # queries, filters, formulas, aggregate, visuals, decks
 │  ├─ api/
 │  │  ├─ types.ts            # ApiRequest, ApiResponse
-│  │  ├─ builders/           # schema, search, expand request builders
-│  │  ├─ gateway/            # ReadOnlyGateway + allowlist
+│  │  ├─ platform-model.ts   # concepts, attributes, relationships and their endpoints
+│  │  ├─ platform-mapping.ts # platform response ↔ engine objects
+│  │  ├─ builders/           # search and read request builders
+│  │  ├─ gateway/            # ReadOnlyGateway + allowlist (passport.ts: Node.js only)
 │  │  └─ transports/
 │  │     ├─ offline/         # synthetic data set, in-memory store, request interpreter
-│  │     └─ wafdata/         # stub; throws "not enabled" until Phase 6
-│  ├─ config-store/          # boards/datasets JSON, import/export, autosave
-│  └─ export/                # CSV, XLSX, PNG of visuals
+│  │     ├─ wafdata/         # live, inside 3DDashboard (locked by liveTransportEnabled)
+│  │     └─ passport/        # Node.js login through 3DPassport (not in the widget pages)
+│  ├─ config-store/          # boards/datasets JSON, team reports, widget preferences
+│  └─ export/                # CSV, XLSX, PowerPoint
+├─ scripts/                  # check-dist, output-notes (map + API list in the output),
+│                            # static-scan, security-package, passport-check
+├─ test/                     # committed test build of the two pages (see test/README.md)
 ├─ tests/
 │  ├─ unit/
 │  ├─ readonly/              # gateway red-team tests + static scan
 │  └─ e2e/                   # Playwright on file://dist/index.html
 └─ docs/
    ├─ user-guide.md
+   ├─ demo-script.md
    ├─ admin-install.md
    ├─ technical-design.md
+   ├─ platform-api-findings.md
    └─ security-readonly.md
 ```
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { boardSlides, filterLine, pptxParts, toPptx, type Deck, type DeckInput, type DeckVisual } from '../../src/export';
-import { columnWidths, formatCell, MAX_TABLE_SLIDES, rowHeight, TABLE_ROWS } from '../../src/export/board-deck';
+import { columnWidths, formatCell, rowHeight } from '../../src/export/slide-parts';
+import { MAX_TABLE_SLIDES, TABLE_ROWS } from '../../src/export/table-slides';
 import type { ChartData, KpiData, ResultTable, TableData, VisualDef } from '../../src/engine';
 
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

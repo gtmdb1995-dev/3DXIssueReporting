@@ -3,7 +3,7 @@
  * at runtime: text boxes, filled boxes, tables and PNG pictures on blank slides. All text is
  * XML-escaped. Positions and sizes are in points on a 960 × 540 pt slide.
  */
-import { xmlEscape } from './xlsx';
+import { xmlEscape } from './xml';
 import { zip, type ZipEntry } from './zip';
 
 export const SLIDE_W = 960;

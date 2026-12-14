@@ -4,22 +4,13 @@
  */
 import type { AttributeValue } from '../api/types';
 import type { ResultTable } from '../engine';
+import { xmlEscape } from './xml';
 import { zip } from './zip';
 
 export interface Sheet {
   readonly name: string;
   readonly table: ResultTable;
 }
-
-export const xmlEscape = (s: string): string =>
-  s
-    // Characters XML 1.0 does not allow.
-    // eslint-disable-next-line no-control-regex
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g, '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 
 /** Excel sheet names: at most 31 characters, none of []:*?/\ and unique. */
 export function sheetName(name: string, taken: Set<string>): string {

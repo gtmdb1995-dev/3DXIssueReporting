@@ -11,6 +11,7 @@ export { runDataset, DatasetError, type DatasetResult, type RunOptions } from '.
 export { ROW_ID, ROW_TYPE } from './run-dataset';
 export * from './visual';
 export * from './board';
+export * from './deck';
 export * from './model';
 export * from './report';
 export * from './quick-filters';

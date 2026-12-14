@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, shallowRef, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type { ReadOnlyGateway } from '../../api/gateway';
 import type { AttributeValue, PlatformObject, SchemaResponse } from '../../api/types';
 import { mergeImport, parseBoardsFile, serializeBoards } from '../../config-store/boards';
@@ -35,6 +35,7 @@ import {
   type CompiledReport,
   type DatasetDef,
   type DatasetResult,
+  pruneDeck,
   type DeckSettings,
   type DrillPoint,
   type FieldInfo,
@@ -43,14 +44,14 @@ import {
   type VisualData,
   type VisualDef,
 } from '../../engine';
-import { boardSlides, fileSlug, toPptx, type DeckVisual } from '../../export';
+import { fileSlug } from '../../export';
 import { downloadFile } from '../download';
 import { clone, type Editable } from '../datasets/editable';
 import RelatedPanel from '../RelatedPanel.vue';
 import { persistBoards, persistDatasets, pinnedView, savedBoards, savedDatasets } from '../stores';
 import { teamReports } from '../library';
 import type { OptionContext } from './chart-option';
-import { chartPicture, SMALL_H, SMALL_W } from './chart-image';
+import { downloadBoardPptx } from './pptx-export';
 import VisualCard from './VisualCard.vue';
 import VisualEditor from './VisualEditor.vue';
 import DeckSettingsEditor from './DeckSettingsEditor.vue';
@@ -291,29 +292,16 @@ function setDeck(deck: DeckSettings | undefined) {
   if (deck) b.deck = clone(deck);
   else delete b.deck;
 }
-/**
- * Drops PowerPoint settings of visuals that are gone, and "one slide per row" of visuals that are
- * no longer a table, so the board stays valid (and can be saved) after any visual edit.
- */
-function pruneDeck() {
-  const d = draft.value?.deck;
-  if (!d || !draft.value) return;
-  const kinds = new Map(draft.value.tabs.flatMap((t) => t.visuals.map((v) => [v.id, v.kind] as const)));
-  const skip = (d.skip ?? []).filter((id) => kinds.has(id));
-  const rowSlides = (d.rowSlides ?? []).filter((r) => kinds.get(r.visual) === 'table');
-  if (skip.length === (d.skip ?? []).length && rowSlides.length === (d.rowSlides ?? []).length) return;
-  const next: DeckSettings = {
-    ...(skip.length ? { skip } : {}),
-    ...(d.tableRows !== undefined ? { tableRows: d.tableRows } : {}),
-    ...(d.maxTableSlides !== undefined ? { maxTableSlides: d.maxTableSlides } : {}),
-    ...(rowSlides.length ? { rowSlides } : {}),
-  };
-  setDeck(Object.keys(next).length ? next : undefined);
-}
-// Visuals change in the visual editor, the report pane and on removal: prune after each of them.
+// Visuals change in the visual editor, the report pane and on removal. After each change, drop
+// PowerPoint settings that no longer fit (see pruneDeck), so the board can always be saved.
 watch(
   () => draft.value?.tabs.map((t) => t.visuals.map((v) => `${v.id}:${v.kind}`).join(',')).join('|'),
-  () => pruneDeck(),
+  () => {
+    const b = draft.value;
+    if (!b?.deck) return;
+    const next = pruneDeck(b.deck, b.tabs.flatMap((t) => t.visuals));
+    if (next !== b.deck) setDeck(next);
+  },
 );
 
 // ---- visuals --------------------------------------------------------------------------------
@@ -542,30 +530,10 @@ const computed_ = computed(() => {
 const exporting = ref(false);
 async function exportPptx() {
   const b = current.value;
-  if (!b || !draft.value || exporting.value) return;
+  if (!b || exporting.value) return;
   exporting.value = true;
   try {
-    // Let the button show "Preparing…" before chart rendering and zipping block the page.
-    await nextTick();
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    const skip = new Set(b.deck?.skip ?? []);
-    const tabs = (draft.value.tabs as { name: string; visuals: VisualDef[] }[]).map((t) => ({
-      name: t.name,
-      visuals: t.visuals.filter((stored) => !skip.has(stored.id)).map((stored): DeckVisual => {
-        const c = computeOne(stored, b.filters);
-        const picture = c.data?.kind === 'chart' ? chartPicture(c.data, contextOf(stored)) : null;
-        const smallPicture = c.data?.kind === 'chart' ? chartPicture(c.data, contextOf(stored), SMALL_W, SMALL_H) : null;
-        return {
-          def: viewOf(stored),
-          data: c.data,
-          ...(c.error || c.hint ? { error: c.error || c.hint } : {}),
-          ...(picture ? { picture } : {}),
-          ...(smallPicture ? { smallPicture } : {}),
-        };
-      }),
-    }));
-    const slides = boardSlides({ name: b.name, asOf: props.today, filters: b.filters, tabs, ...(b.deck ? { deck: b.deck } : {}) });
-    downloadFile(toPptx({ title: b.name, slides }), 'application/vnd.openxmlformats-officedocument.presentationml.presentation', `${fileSlug(b.name, 'board')}-${props.today}.pptx`);
+    await downloadBoardPptx(b, props.today, { compute: (stored) => computeOne(stored, b.filters), view: viewOf, context: contextOf });
   } finally {
     exporting.value = false;
   }

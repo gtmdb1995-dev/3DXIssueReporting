@@ -96,15 +96,13 @@ Attribute names, maturity states and relationship names are **illustrative**. In
 
 ## 5. Request builders (the "API calls")
 
-The request builders turn a `QuerySpec` into the platform calls. Endpoint paths live in **`config/endpoints.json`**, not in code. *As built (R2026x):* they are the documented 3DSpace services (Issue `dsiss`, Change Action `dslc`, Engineering `dseng`), all `GET`, behind a `TODO_VERIFY/` prefix until the platform spike has called them. Details, costs and open points: `docs/platform-api-findings.md`.
+The request builders turn a `QuerySpec` into the platform calls. Endpoints live in **`config/endpoints.json`** (method, service) and their paths in **`config/platform-values.json`** (every value to verify, one file), not in code. *As built (R2026x):* they are the documented 3DSpace services (Issue `dsiss`, Change Action `dslc`, Engineering `dseng`), all `GET`, behind a `TODO_VERIFY/` prefix until the platform spike has called them. Details, costs and open points: `docs/platform-api-findings.md`.
 
 ```jsonc
-// config/endpoints.json (excerpt): documented R2026x paths, still locked by the TODO_VERIFY/ prefix
-{
-  "issueSearch": { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/search" },
-  "issueRead":   { "service": "3dspace", "method": "GET", "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/{id}" }
-  // ... changeActionSearch/Read (dslc), engItemSearch/Read (dseng)
-}
+// config/endpoints.json (excerpt): which calls, all GET on 3DSpace
+{ "issueSearch": { "service": "3dspace", "method": "GET" }, "issueRead": { "service": "3dspace", "method": "GET" } }
+// config/platform-values.json (excerpt): documented R2026x paths, still locked by the TODO_VERIFY/ prefix
+{ "endpoints": { "issueSearch": { "_what": "...", "_howToCheck": "...", "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/search" } } }
 ```
 
 Builders:
@@ -158,8 +156,9 @@ insight-widget/
 ├─ vite.node.config.ts       # Node.js build of the passport login (dist-node/)
 ├─ .env.example              # passport login settings (placeholders; .env is git-ignored)
 ├─ config/
-│  ├─ endpoints.json         # the only endpoints the gateway allows (TODO_VERIFY)
-│  ├─ platform.json          # live services and the WAFData module (TODO_VERIFY)
+│  ├─ endpoints.json         # the only endpoints the gateway allows (method, service)
+│  ├─ platform-values.json   # every value to verify: 3DSpace address, paths, attribute names (TODO_VERIFY)
+│  ├─ platform.json          # the WAFData module, timeout, preference cap
 │  ├─ app.json               # transport, live lock, page size, caps
 │  └─ reports/               # team reports (boards + datasets) shipped with the widget
 ├─ data-local/               # never committed – .gitignored

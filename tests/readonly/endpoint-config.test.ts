@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import raw from '../../config/endpoints.json';
+import values from '../../config/platform-values.json';
 import { EndpointConfigError, endpointConfig, parseEndpointConfig } from '../../src/api/gateway';
 
 const withEndpoint = (ep: unknown) => ({ schemaVersion: 1, endpoints: { x: ep } });
 
-describe('config/endpoints.json', () => {
+describe('config/endpoints.json with the paths of config/platform-values.json', () => {
   it('parses and keeps paths unverified behind the TODO_VERIFY prefix (CLAUDE.md rule 6)', () => {
     expect(Object.keys(endpointConfig.endpoints).sort()).toEqual([
       'changeActionRead',
@@ -17,11 +18,16 @@ describe('config/endpoints.json', () => {
       'issueRead',
       'issueSearch',
     ]);
-    for (const ep of Object.values(raw.endpoints)) expect(ep.path.startsWith('TODO_VERIFY/')).toBe(true);
+    for (const ep of Object.values(endpointConfig.endpoints)) expect(ep.path.startsWith('TODO_VERIFY/')).toBe(true);
+  });
+
+  it('keeps no path in config/endpoints.json: the paths are only in config/platform-values.json', () => {
+    for (const ep of Object.values(raw.endpoints)) expect(ep).not.toHaveProperty('path');
+    expect(Object.keys(values.endpoints).filter((k) => !k.startsWith('_')).sort()).toEqual(Object.keys(raw.endpoints).sort());
   });
 
   it('holds the documented R2026x 3DSpace paths behind the prefix', () => {
-    const path = (k: keyof typeof raw.endpoints) => raw.endpoints[k].path.replace('TODO_VERIFY/', '');
+    const path = (k: keyof typeof raw.endpoints) => (endpointConfig.endpoints[k]?.path ?? '').replace('TODO_VERIFY/', '');
     expect(path('issueSearch')).toBe('resources/v1/modeler/dsiss/issue/search');
     expect(path('issueRead')).toBe('resources/v1/modeler/dsiss/issue/{id}');
     expect(path('changeActionSearch')).toBe('resources/v1/modeler/dslc/changeaction/search');

@@ -37,7 +37,7 @@ Click **Build** on a visual (or **Something else: build it myself** under **Add 
   - **More options** (closed until you open it): Top N, targets, highlights, drill-through (see below).
 - **Data**: every field you can use.
   - *What do you want to report on?*: Issue, Change Action, Item, or one of your datasets.
-  - Below it are the fields of that object, then the related objects in plain words, e.g. *Change Action that resolves the Issue* or *Item the Issue is reported against*. Objects two steps away (e.g. *Item changed by the Change Action that resolves the Issue*) appear under **More fields**. Search finds a field by any words, e.g. "change action name", and searches all of them.
+  - Below it are the fields of that object, then the related objects in plain words, e.g. *Change Action that resolves the Issue* or *Item the Issue is reported against*. Objects two steps away (e.g. *Item changed by the Change Action that resolves the Issue*) appear under **More fields**. Search finds a field by any words, e.g. "change action name", and searches all of them. Issues also have the four fields of the classification *Engineering Main Issue*: **Change Category**, **External Input ID**, **Input Milestone** and **Issue Nature**. Change Actions have those of *Engineering Sub Issue*: **Estimated hours**, **Notification Card**, **Spent hours**, **Sub Issue Status**, **Sub Issue Type** and **Subcontractor**.
   - The small tag in front of a field says its kind: *abc* text, *123* number, *date*, *fx* calculated.
   - **Click** a field: it goes to the obvious box, or to the box you chose (click a box's name first). You can also **drag** it onto a box.
 
@@ -119,7 +119,7 @@ Under **Team reports** (left) are seven standard reports. Open one, click **Copy
 | **Teamleaders** | team leads | Open and overdue work per person (Issues per owner, Change Actions per responsible, by state), owner × priority; a *Follow up* tab with overdue Issues, Issues waiting to be assigned and late Change Actions. Filters: Owner, Responsible. |
 | **Engineers** | everyone, for their own work | Tick **yourself** under *Owner* and *Responsible*: your open and overdue Issues and Change Actions, listed by due date (overdue dates marked), and the items they involve. |
 | **Burn down per context** | anyone following a system or space | How many Issues and Change Actions are still open, week by week, per context type and per context (one tab each for DSKSystem, Design Space Reference and Manufacturing Space Reference), and what is open now per context and state. Filter on **Maturity State** and on yourself (Owner, Responsible) to see what *you* still have to do in those states. |
-| **Milestone reviews** | review preparation | Issues per value of the classification attribute **Milestone Review**, by state; what is still open per review over time; Issues without a review. A tab each for **PDR** and **CDR**. Other values of the attribute appear on the *All reviews* tab and in the *Milestone Review* filter by themselves; for a tab of its own, copy the report and add a tab like the PDR one. |
+| **Milestone reviews** | review preparation | Issues per value of the classification attribute **Input Milestone** (formerly *Milestone Review*), by state; what is still open per review over time; Issues without a review. A tab each for **PDR** and **CDR**. Other values of the attribute appear on the *All reviews* tab and in the *Input Milestone* filter by themselves; for a tab of its own, copy the report and add a tab like the PDR one. |
 
 ### Burn down
 

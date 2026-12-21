@@ -19,7 +19,7 @@ const elements = [
   { type: 'config-store', pattern: 'src/config-store' },
   { type: 'export', pattern: 'src/export' },
   { type: 'app-config', pattern: 'config' },
-  // Files directly in src/api (types.ts): shared types only.
+  // Files directly in src/api: shared types, the platform model and mapping (pure, no network).
   { type: 'api-types', pattern: 'src/api' },
   // Files directly in src (main.ts, widget.ts, env.d.ts): entry points.
   { type: 'entry', pattern: 'src' },
@@ -81,7 +81,8 @@ export default tseslint.config(
             allow('transports', ['transports', 'api-types', 'app-config']),
             allow('config-store', ['config-store', 'api-types', 'engine']),
             allow('export', ['export', 'engine', 'api-types']),
-            allow('api-types', ['api-types']),
+            // The platform model reads its platform names from config/platform-values.json.
+            allow('api-types', ['api-types', 'app-config']),
           ],
         },
       ],

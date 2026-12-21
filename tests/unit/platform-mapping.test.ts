@@ -67,7 +67,7 @@ describe('platform objects', () => {
     expect(obj).toEqual({
       id: 'I1',
       type: 'Issue',
-      attributes: { name: 'ISS-1', title: 'Crack', state: 'Active', priority: 'High', owner: 'someone', created: '2026-01-02', dueDate: null, closedDate: null, milestoneReview: null, escalated: null },
+      attributes: { name: 'ISS-1', title: 'Crack', state: 'Active', priority: 'High', owner: 'someone', created: '2026-01-02', dueDate: null, closedDate: null, milestoneReview: null, escalated: null, changeCategory: null, externalInputId: null, issueNature: null },
     });
   });
 

@@ -8,6 +8,7 @@ import { createOfflineTransport } from '../transports/offline';
 import { createWafDataTransport, unverified } from '../transports/wafdata';
 import { loadWafData, type AmdRequire } from '../transports/wafdata/load';
 import { parsePlatformConfig, type PlatformConfig } from '../transports/wafdata/platform-config';
+import { platformValues } from '../platform-values';
 import { endpointConfig } from './endpoints';
 import { ReadOnlyGateway } from './read-only-gateway';
 import type { EndpointConfig } from '../types';
@@ -22,8 +23,8 @@ export interface CreateGatewayOptions {
   readonly transport?: 'offline' | 'wafdata';
 }
 
-/** The validated config/platform.json. */
-export const platformConfig: PlatformConfig = parsePlatformConfig(rawPlatform);
+/** The validated config/platform.json, with the 3DSpace address from config/platform-values.json. */
+export const platformConfig: PlatformConfig = parsePlatformConfig({ ...rawPlatform, services: { '3dspace': platformValues.spaceUrl } });
 
 export class LiveDisabledError extends Error {
   override readonly name = 'LiveDisabledError';

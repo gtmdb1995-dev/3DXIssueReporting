@@ -9,14 +9,29 @@
  * The platform has no "list types and attributes" service for these objects, so the schema is
  * defined here instead of being loaded. Attribute and state names come from the R2026x
  * Developer Assistance; VERIFY them on our platform in the spike (custom attributes, date format).
+ * The platform names still to verify (classification and custom attributes, mass) are not typed
+ * here but read from config/platform-values.json (`verifiedField`), so they can be filled in
+ * without editing code.
  *
  * The engine uses internal attribute names (e.g. `dueDate`) so saved boards and datasets keep
  * working; `field` says which platform response field each one is read from.
  */
+import { verifiedField } from './platform-values';
 import type { AttributeDef, ConceptDef, DataType, RelationshipDef, SchemaResponse } from './types';
 
-// ---------------------------------------------------------------------------
-// Enumerations, as documented for R2026x
+// ===============================================================================================
+// This file is organised in modules; each starts with a MODULE banner.
+//    1. ENUMERATIONS AND CLASSIFICATIONS
+//    2. CONCEPTS
+//    3. RELATIONSHIPS
+//    4. LOOKUPS
+// ===============================================================================================
+
+// ===============================================================================================
+// MODULE 1 · ENUMERATIONS AND CLASSIFICATIONS
+// What: states, priorities and types as documented for R2026x; our classifications and labels.
+// Uses: nothing. Used by: MODULE 2, the synthetic data (offline transport).
+// ===============================================================================================
 
 export const ISSUE_STATES = ['Create', 'Assign', 'Active', 'Review', 'Closed'] as const;
 export const ISSUE_PRIORITIES = ['Low', 'Medium', 'High'] as const;
@@ -29,13 +44,52 @@ export const ITEM_TYPES = ['Engineering Item', 'Document'] as const;
 /** The object types an Issue or Change Action is worked on in context of (our data model). */
 const CONTEXT_TYPES = ['DSKSystem', 'Design Space Reference', 'Manufacturing Space Reference'] as const;
 /**
- * Known values of the classification attribute "Milestone Review", in review order. Only an
+ * Known values of the classification attribute Input_MilestoneCCMAttr ("Input Milestone", the
+ * milestone review an Issue was raised for), in review order. Only an
  * order hint: any other value the platform returns is shown and can be filtered on as well.
  */
 const MILESTONE_REVIEWS = ['PDR', 'CDR'] as const;
 
-// ---------------------------------------------------------------------------
-// Concepts
+/**
+ * The classification our Issues use, and its attributes as the platform names them. The platform
+ * adds "CCMAttr" to each name; the label shown drops it and reads "_" as a space (`classLabel`).
+ * Their values are not known yet, so they are text: whatever the platform returns is shown,
+ * grouped and filtered on. The fourth, Input_MilestoneCCMAttr, is the attribute the widget has
+ * always called "Milestone Review" (owner, 2026-12-21): it keeps its internal name
+ * `milestoneReview`, so saved reports keep working, and is shown as "Input Milestone".
+ */
+export const INPUT_MILESTONE = 'Input_MilestoneCCMAttr';
+export const ISSUE_CLASSIFICATION = 'Engineering Main Issue';
+const ISSUE_CLASS_ATTRIBUTES = [
+  { name: 'changeCategory', platformName: 'Change_CategoryCCMAttr', dataType: 'string' },
+  { name: 'externalInputId', platformName: 'External_Input_IDCCMAttr', dataType: 'string' },
+  { name: 'issueNature', platformName: 'Issue_NatureCCMAttr', dataType: 'string' },
+] as const;
+
+/**
+ * The classification our Change Actions use (owner, 2026-12-21), with the same label rule. Hours
+ * are numbers; the other values are not known yet, so they are text.
+ */
+export const CA_CLASSIFICATION = 'Engineering Sub Issue';
+const CA_CLASS_ATTRIBUTES = [
+  { name: 'estimatedHours', platformName: 'Estimated_hoursCCMAttr', dataType: 'number' },
+  { name: 'notificationCard', platformName: 'Notification_CardCCMAttr', dataType: 'string' },
+  { name: 'spentHours', platformName: 'Spent_hoursCCMAttr', dataType: 'number' },
+  { name: 'subIssueStatus', platformName: 'Sub_Issue_StatusCCMAttr', dataType: 'string' },
+  { name: 'subIssueType', platformName: 'Sub_Issue_TypeCCMAttr', dataType: 'string' },
+  { name: 'subcontractor', platformName: 'SubcontractorCCMAttr', dataType: 'string' },
+] as const;
+
+/** The display label of a classification attribute: "Change_CategoryCCMAttr" → "Change Category". */
+export function classLabel(platformName: string): string {
+  return platformName.replace(/CCMAttr$/, '').replace(/_+/g, ' ').trim();
+}
+
+// ===============================================================================================
+// MODULE 2 · CONCEPTS
+// What: Issue, Change Action, Item, Context: attributes, platform fields, endpoints, response shapes.
+// Uses: MODULE 1, config/platform-values.json (verifiedField). Used by: MODULE 4, platform-mapping.ts, builders, offline transport.
+// ===============================================================================================
 
 /** An attribute and the platform response field it is read from (null: not available live). */
 interface MappedAttribute extends AttributeDef {
@@ -82,11 +136,14 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('created', 'Created', 'date', 'Creation Date'),
       attr('dueDate', 'Due Date', 'date', 'Due Completion Date'),
       attr('closedDate', 'Closed Date', 'date', 'Actual End Date'),
-      // Classification attribute; where the read service returns it is not documented: VERIFY.
-      attr('milestoneReview', 'Milestone Review', 'enum', 'TODO_VERIFY:Milestone Review', MILESTONE_REVIEWS),
+      // Classification "Engineering Main Issue", Input_MilestoneCCMAttr (formerly shown as
+      // "Milestone Review"); where the read service returns it is not documented: VERIFY.
+      attr('milestoneReview', classLabel(INPUT_MILESTONE), 'enum', verifiedField('Issue.milestoneReview'), MILESTONE_REVIEWS),
       // Our switch that puts an Issue on the escalation list (a custom attribute): its real name
       // and where the read service returns it are not known yet: VERIFY in the spike.
-      attr('escalated', 'Escalation', 'bool', 'TODO_VERIFY:Escalation'),
+      attr('escalated', 'Escalation', 'bool', verifiedField('Issue.escalated')),
+      // The other attributes of "Engineering Main Issue": where the read service returns them: VERIFY.
+      ...ISSUE_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`Issue.${a.name}`))),
     ],
   },
   {
@@ -106,6 +163,8 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('created', 'Created', 'date', 'Creation Date'),
       attr('dueDate', 'Due Date', 'date', 'Due Completion Date'),
       attr('completedDate', 'Completed Date', 'date', 'Actual Completion Date'),
+      // Classification "Engineering Sub Issue": where the read service returns these: VERIFY.
+      ...CA_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`ChangeAction.${a.name}`))),
     ],
   },
   {
@@ -124,7 +183,7 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('state', 'Maturity State', 'enum', 'state', ITEM_STATES),
       // Mass is not in the documented default response. The placeholder field keeps the offline
       // demo working and stays empty live; replace it once the spike shows where mass is.
-      attr('mass', 'Mass (kg)', 'number', 'TODO_VERIFY:mass'),
+      attr('mass', 'Mass (kg)', 'number', verifiedField('Item.mass')),
     ],
   },
   {
@@ -145,8 +204,11 @@ export const CONCEPTS: readonly MappedConcept[] = [
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Relationships
+// ===============================================================================================
+// MODULE 3 · RELATIONSHIPS
+// What: the links between concepts and where the read response holds them.
+// Uses: MODULE 2. Used by: MODULE 4, platform-mapping.ts, builders, offline transport.
+// ===============================================================================================
 
 /**
  * Where the platform puts the references of a relationship in the read response of its `from`
@@ -178,8 +240,11 @@ export const RELATIONSHIPS: readonly MappedRelationship[] = [
   { name: 'changeContext', displayName: 'Context', from: 'ChangeAction', to: 'Context', field: 'contexts', shape: 'list' },
 ];
 
-// ---------------------------------------------------------------------------
-// Lookups
+// ===============================================================================================
+// MODULE 4 · LOOKUPS
+// What: the schema the UI and engine see, and lookups by name.
+// Uses: MODULES 2 and 3. Used by: engine, UI, platform-mapping.ts.
+// ===============================================================================================
 
 /** The schema the UI and engine work with (no platform details). */
 export const SCHEMA: SchemaResponse = {

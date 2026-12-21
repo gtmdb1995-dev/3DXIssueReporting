@@ -12,7 +12,8 @@
   PLATFORM APIS this page may call (8 endpoints, config/endpoints.json)
   Every call goes through the read-only gateway (src/api/gateway/), which allows only these
   endpoints and no PUT, PATCH or DELETE (CLAUDE.md rules 1, 2 and 6). Paths are relative to the
-  service URL in config/platform.json (3dspace = TODO_VERIFY). "TODO_VERIFY/" = not yet checked on our platform.
+  service URL (3dspace = TODO_VERIFY). The address and the paths come from config/platform-values.json;
+  "TODO_VERIFY" = not yet checked on our platform.
   Live calls are OFF (liveTransportEnabled in config/app.json): the page answers every request from the built-in synthetic data.
       endpoint             method service  path / what it is for
       issueSearch          GET   3dspace  TODO_VERIFY/resources/v1/modeler/dsiss/issue/search
@@ -45,8 +46,8 @@
 
   Libraries bundled in the app code (8, see THIRD_PARTY.md): @vue/reactivity 3.5.47, @vue/runtime-core 3.5.47, @vue/runtime-dom 3.5.47, @vue/shared 3.5.47, echarts 6.1.0, tslib 2.3.0, vue 3.5.47, zrender 6.1.0
 
-  Source modules in the app code (85), with what each does:
-      src/api/builders/endpoints.ts                        Endpoint templates and paging limits for the builders, from config/endpoints.json.
+  Source modules in the app code (86), with what each does:
+      src/api/builders/endpoints.ts                        Endpoint templates and paging limits for the builders: config/endpoints.json with the paths from config/platform-values.json.
       src/api/builders/index.ts                            Public face of the request builders: they turn "search Issues" or "read this object" into an ApiRequest for the gateway.
       src/api/builders/path.ts                             Fills `{param}` segments of a path template, URL-encoding every value.
       src/api/builders/read.ts                             Builds the read request of one object, with the relationship blocks asked for.
@@ -54,12 +55,13 @@
       src/api/gateway/allowlist.ts                         Path matching for the gateway: which endpoint template a request path fills, and whether a value filled into a {param} is safe (cannot chan…
       src/api/gateway/create.ts                            Builds the gateway: offline on the synthetic data, or live inside 3DDashboard behind three locks (config flag, verified endpoints, security…
       src/api/gateway/endpoint-config.ts                   Validation of config/endpoints.json: methods, readOnly POSTs and safe path templates.
-      src/api/gateway/endpoints.ts                         The endpoint allowlist (config/endpoints.json), validated once at start.
+      src/api/gateway/endpoints.ts                         The endpoint allowlist: config/endpoints.json (method, service) with the paths from config/platform-values.json, validated once at start.
       src/api/gateway/index.ts                             Public face of the gateway, the one door to the platform (CLAUDE.md rule 2).
       src/api/gateway/read-only-gateway.ts                 READ-ONLY GATEWAY: the one door to the platform (CLAUDE.md rules 1 and 2).
       src/api/gateway/request-log.ts                       The request log: every request the gateway saw (allowed or rejected), bounded, in memory, shown in the Request inspector.
       src/api/platform-mapping.ts                          Pure translation between platform responses (R2026x 3DSpace services) and the engine's own PlatformObject.
       src/api/platform-model.ts                            The data model the widget reports on, and where each part lives on the platform.
+      src/api/platform-values.ts                           config/platform-values.json: the one file with every value to verify on our platform (the 3DSpace address, the endpoint paths, the attribut…
       src/api/transports/offline/index.ts                  Offline transport: answers gateway-approved requests from the synthetic data set, no network.
       src/api/transports/offline/interpreter.ts            Offline transport: turns a request into the response the platform would give, from the store.
       src/api/transports/offline/store.ts                  Offline transport: in-memory index of the synthetic data set (by id, concept, relationship).
@@ -5760,53 +5762,220 @@ function parseEndpointConfig(raw) {
 }
 var endpoints_default = {
 	schemaVersion: 1,
-	_note: "Paths of the 3DSpace REST services in the R2026x Developer Assistance (Issue dsiss v1.4.0, Change Action dslc v1.13.0, Engineering dseng v1.4.1), relative to the 3DSpace service URL. Documented, not yet verified on our platform: the TODO_VERIFY/ prefix keeps the live transport locked until the platform spike has called each one (CLAUDE.md rule 6, docs/platform-api-findings.md). All GET: the widget needs no POST. contextSearch and contextRead are not documented paths but placeholders: which service reads a context object (DSKSystem, Design Space Reference, Manufacturing Space Reference) is still to be found.",
+	_note: "The 3DSpace REST services in the R2026x Developer Assistance (Issue dsiss v1.4.0, Change Action dslc v1.13.0, Engineering dseng v1.4.1), which calls the widget may make and how (method, service). The paths themselves are in config/platform-values.json, the one file with every value to verify on our platform: a TODO_VERIFY/ prefix there keeps the live transport locked until the platform spike has called each one (CLAUDE.md rule 6, docs/platform-api-findings.md). All GET: the widget needs no POST. contextSearch and contextRead are not documented paths but placeholders: which service reads a context object (DSKSystem, Design Space Reference, Manufacturing Space Reference) is still to be found.",
 	endpoints: {
 		"issueSearch": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/search"
+			"method": "GET"
 		},
 		"issueRead": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/{id}"
+			"method": "GET"
 		},
 		"changeActionSearch": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/search"
+			"method": "GET"
 		},
 		"changeActionRead": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/{id}"
+			"method": "GET"
 		},
 		"engItemSearch": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/search"
+			"method": "GET"
 		},
 		"engItemRead": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/{id}"
+			"method": "GET"
 		},
 		"contextSearch": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/context/search"
+			"method": "GET"
 		},
 		"contextRead": {
 			"service": "3dspace",
-			"method": "GET",
-			"path": "TODO_VERIFY/context/{id}"
+			"method": "GET"
 		}
 	}
 };
+var platform_values_default = {
+	schemaVersion: 1,
+	_readMe: [
+		"VALUES TO VERIFY ON OUR 3DEXPERIENCE PLATFORM. Every platform-specific value the widget needs is in this one file.",
+		"Edit only the text after \"value\", \"path\" or \"field\". Leave the names in front of the colons and the lines that start with an underscore (they are notes) as they are.",
+		"TODO_VERIFY means: not yet checked on our platform. When a value is checked, delete the TODO_VERIFY/ or TODO_VERIFY: in front of it. If the platform uses a different path or name, type that instead.",
+		"The lock: the widget will not connect to the platform while the 3DSpace address or any path still contains TODO_VERIFY, and while \"liveTransportEnabled\" in config/app.json is false. An attribute that still has TODO_VERIFY does not block anything: it simply stays empty in live reports.",
+		"Everything the widget asks the platform is a read (GET). Which calls are allowed and how is fixed in config/endpoints.json, which you do not need to change.",
+		"After editing: run npm test and npm run build. A mistake in this file (missing comma, unknown name) stops the tests with a message that names the line.",
+		"The checks per value are explained in docs/platform-admin-brief.md (for the platform admin) and below in each _howToCheck note."
+	],
+	spaceUrl: {
+		"_what": "The 3DSpace service address of our platform. Every call below is sent to this address + the path.",
+		"_example": "https://yourcompany-3dspace.example/3dspace",
+		"_howToCheck": "Ask the platform admin, or open 3DSpace in the browser and copy the address up to and including /3dspace. Must start with https:// and contain no ? or #.",
+		"value": "TODO_VERIFY"
+	},
+	endpoints: {
+		"_readMe": "Paths are relative to the 3DSpace address above: do not put the address in front. {id} stays as it is; the widget fills it in.",
+		"issueSearch": {
+			"_what": "Find Issues by search text (returns references, not the Issues themselves).",
+			"_howToCheck": "Signed in to 3DEXPERIENCE, open in the same browser: <3DSpace address>/resources/v1/modeler/dsiss/issue/search?$searchStr=<name of an Issue you know>&$top=5 . Text that starts with { and lists your Issue: the path is right. 404: ask the admin for the right path on our release. A security context error is fine: it means the path exists (the widget sends that header itself).",
+			"path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/search"
+		},
+		"issueRead": {
+			"_what": "Read one Issue with its attributes.",
+			"_howToCheck": "Take an \"identifier\" from the issueSearch answer and open <3DSpace address>/resources/v1/modeler/dsiss/issue/<identifier> . You should see one Issue with name, title, state and dates.",
+			"path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/{id}"
+		},
+		"changeActionSearch": {
+			"_what": "Find Change Actions by search text.",
+			"_howToCheck": "Open <3DSpace address>/resources/v1/modeler/dslc/changeaction/search?$searchStr=<name of a Change Action>&$top=5 . Same outcomes as issueSearch.",
+			"path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/search"
+		},
+		"changeActionRead": {
+			"_what": "Read one Change Action.",
+			"_howToCheck": "Take an \"identifier\" from the changeActionSearch answer and open <3DSpace address>/resources/v1/modeler/dslc/changeaction/<identifier> .",
+			"path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/{id}"
+		},
+		"engItemSearch": {
+			"_what": "Find engineering items (parts, documents) by search text.",
+			"_howToCheck": "Open <3DSpace address>/resources/v1/modeler/dseng/dseng:EngItem/search?$searchStr=<name of a part>&$top=5 . The answer lists the items themselves under \"member\".",
+			"path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/search"
+		},
+		"engItemRead": {
+			"_what": "Read one engineering item.",
+			"_howToCheck": "Take an \"id\" from the engItemSearch answer and open <3DSpace address>/resources/v1/modeler/dseng/dseng:EngItem/<id> .",
+			"path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/{id}"
+		},
+		"contextSearch": {
+			"_what": "Find context objects (DSKSystem, Design Space Reference, Manufacturing Space Reference). PLACEHOLDER: which service does this is not known yet.",
+			"_howToCheck": "Ask the platform admin which read-only (GET) web service searches these objects, and put its path here. Leave TODO_VERIFY until you know it.",
+			"path": "TODO_VERIFY/context/search"
+		},
+		"contextRead": {
+			"_what": "Read one context object (name, title, type). PLACEHOLDER, as contextSearch.",
+			"_howToCheck": "Ask the platform admin which read-only (GET) web service reads one of these objects by id, and put its path here with {id} where the id goes.",
+			"path": "TODO_VERIFY/context/{id}"
+		}
+	},
+	attributes: {
+		"_readMe": "The name under which the Issue, Change Action or item read answer (see issueRead, changeActionRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
+		"Issue.milestoneReview": {
+			"_what": "Shown as \"Input Milestone\" (PDR, CDR, ...): the milestone review an Issue was raised for. Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr. (The widget used to call it Milestone Review.)",
+			"_howToCheck": "Look for Input_MilestoneCCMAttr in an issueRead answer of an Issue with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
+			"field": "TODO_VERIFY:Input_MilestoneCCMAttr"
+		},
+		"Issue.escalated": {
+			"_what": "Shown as \"Escalation\": our yes/no switch that puts an Issue on the escalation list.",
+			"_howToCheck": "Ask the admin for the real attribute name, then look for it in an issueRead answer.",
+			"field": "TODO_VERIFY:Escalation"
+		},
+		"Issue.changeCategory": {
+			"_what": "Shown as \"Change Category\". Classification \"Engineering Main Issue\", attribute Change_CategoryCCMAttr.",
+			"_howToCheck": "Look for Change_CategoryCCMAttr in an issueRead answer of an Issue with that classification. The answer may show it with a prefix (for example extension name + dot): copy it exactly.",
+			"field": "TODO_VERIFY:Change_CategoryCCMAttr"
+		},
+		"Issue.externalInputId": {
+			"_what": "Shown as \"External Input ID\". Classification \"Engineering Main Issue\", attribute External_Input_IDCCMAttr.",
+			"_howToCheck": "As Change Category, for External_Input_IDCCMAttr.",
+			"field": "TODO_VERIFY:External_Input_IDCCMAttr"
+		},
+		"Issue.issueNature": {
+			"_what": "Shown as \"Issue Nature\". Classification \"Engineering Main Issue\", attribute Issue_NatureCCMAttr.",
+			"_howToCheck": "As Change Category, for Issue_NatureCCMAttr.",
+			"field": "TODO_VERIFY:Issue_NatureCCMAttr"
+		},
+		"ChangeAction.estimatedHours": {
+			"_what": "Shown as \"Estimated hours\" on Change Actions (a number of hours). Classification \"Engineering Sub Issue\", attribute Estimated_hoursCCMAttr.",
+			"_howToCheck": "Look for Estimated_hoursCCMAttr in a changeActionRead answer of a Change Action with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
+			"field": "TODO_VERIFY:Estimated_hoursCCMAttr"
+		},
+		"ChangeAction.notificationCard": {
+			"_what": "Shown as \"Notification Card\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Notification_CardCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Notification_CardCCMAttr.",
+			"field": "TODO_VERIFY:Notification_CardCCMAttr"
+		},
+		"ChangeAction.spentHours": {
+			"_what": "Shown as \"Spent hours\" on Change Actions (a number of hours). Classification \"Engineering Sub Issue\", attribute Spent_hoursCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Spent_hoursCCMAttr.",
+			"field": "TODO_VERIFY:Spent_hoursCCMAttr"
+		},
+		"ChangeAction.subIssueStatus": {
+			"_what": "Shown as \"Sub Issue Status\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Sub_Issue_StatusCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Sub_Issue_StatusCCMAttr.",
+			"field": "TODO_VERIFY:Sub_Issue_StatusCCMAttr"
+		},
+		"ChangeAction.subIssueType": {
+			"_what": "Shown as \"Sub Issue Type\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Sub_Issue_TypeCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Sub_Issue_TypeCCMAttr.",
+			"field": "TODO_VERIFY:Sub_Issue_TypeCCMAttr"
+		},
+		"ChangeAction.subcontractor": {
+			"_what": "Shown as \"Subcontractor\" on Change Actions. Classification \"Engineering Sub Issue\", attribute SubcontractorCCMAttr.",
+			"_howToCheck": "As Estimated hours, for SubcontractorCCMAttr.",
+			"field": "TODO_VERIFY:SubcontractorCCMAttr"
+		},
+		"Item.mass": {
+			"_what": "Shown as \"Mass (kg)\" on items.",
+			"_howToCheck": "Ask the admin which attribute holds the mass of a part, then look for it in an engItemRead answer.",
+			"field": "TODO_VERIFY:mass"
+		}
+	}
+};
+// src/api/platform-values.ts
+/*! ===== MODULE src/api/platform-values.ts ===== */
+var PlatformValuesError = class extends Error {
+	name = "PlatformValuesError";
+};
+var FILE = "config/platform-values.json";
+var isObj$2 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
+var entries = (o) => Object.entries(o).filter(([k]) => !k.startsWith("_"));
+function textOf(where, entry, prop) {
+	if (!isObj$2(entry) || typeof entry[prop] !== "string") throw new PlatformValuesError(`${FILE}: ${where} needs "${prop}": "<text>"`);
+	const text = entry[prop].trim();
+	if (text === "" || /[\r\n]/.test(text)) throw new PlatformValuesError(`${FILE}: ${where}: "${prop}" must be one line of text, not empty`);
+	return text;
+}
+function parsePlatformValues(raw) {
+	if (!isObj$2(raw) || raw.schemaVersion !== 1) throw new PlatformValuesError(`${FILE}: schemaVersion 1 expected`);
+	if (!isObj$2(raw.endpoints) || !isObj$2(raw.attributes)) throw new PlatformValuesError(`${FILE}: "endpoints" and "attributes" must be objects`);
+	const spaceUrl = textOf("spaceUrl", raw.spaceUrl, "value");
+	const paths = Object.fromEntries(entries(raw.endpoints).map(([k, v]) => [k, textOf(`endpoint "${k}"`, v, "path")]));
+	const fields = Object.fromEntries(entries(raw.attributes).map(([k, v]) => {
+		if (!/^[A-Za-z]+\.[A-Za-z]+$/.test(k)) throw new PlatformValuesError(`${FILE}: attribute "${k}" must be named "Concept.attribute"`);
+		return [k, textOf(`attribute "${k}"`, v, "field")];
+	}));
+	return Object.freeze({
+		spaceUrl,
+		paths: Object.freeze(paths),
+		fields: Object.freeze(fields)
+	});
+}
+var platformValues = parsePlatformValues(platform_values_default);
+function withPaths(rawEndpoints, values = platformValues) {
+	if (!isObj$2(rawEndpoints) || !isObj$2(rawEndpoints.endpoints)) throw new PlatformValuesError("config/endpoints.json: \"endpoints\" must be an object");
+	const keys = Object.keys(rawEndpoints.endpoints);
+	const missing = keys.filter((k) => !(k in values.paths));
+	const unknown = Object.keys(values.paths).filter((k) => !keys.includes(k));
+	if (missing.length) throw new PlatformValuesError(`${FILE}: no path for endpoint ${missing.map((k) => `"${k}"`).join(", ")}`);
+	if (unknown.length) throw new PlatformValuesError(`${FILE}: unknown endpoint ${unknown.map((k) => `"${k}"`).join(", ")} (not in config/endpoints.json)`);
+	const endpoints = Object.fromEntries(Object.entries(rawEndpoints.endpoints).map(([k, ep]) => [k, isObj$2(ep) ? {
+		...ep,
+		path: values.paths[k]
+	} : ep]));
+	return {
+		schemaVersion: rawEndpoints.schemaVersion,
+		endpoints
+	};
+}
+function verifiedField(key, values = platformValues) {
+	const field = values.fields[key];
+	if (field === void 0) throw new PlatformValuesError(`${FILE}: no field for attribute "${key}"`);
+	return field;
+}
 // src/api/gateway/endpoints.ts
 /*! ===== MODULE src/api/gateway/endpoints.ts ===== */
-var endpointConfig = parseEndpointConfig(endpoints_default);
+var endpointConfig = parseEndpointConfig(withPaths(endpoints_default));
 var app_default = {
 	schemaVersion: 1,
 	transport: "offline",
@@ -5818,9 +5987,8 @@ var app_default = {
 };
 var platform_default = {
 	schemaVersion: 1,
-	_note: "Live platform settings, used only by the wafdata transport. VERIFY every value in the platform spike (CLAUDE.md rule 6). The transport refuses to send while any value is TODO_VERIFY. All R2026x services used are on 3DSpace.",
+	_note: "Live platform settings, used only by the wafdata transport. The 3DSpace service address is in config/platform-values.json (the one file with every value to verify); the transport refuses to send while it is TODO_VERIFY (CLAUDE.md rule 6). All R2026x services used are on 3DSpace. VERIFY wafdataModule in the platform spike.",
 	wafdataModule: "DS/WAFData/WAFData",
-	services: { "3dspace": "TODO_VERIFY" },
 	requestTimeoutMs: 3e4,
 	preferences: { "maxBytes": 1e5 }
 };
@@ -5863,6 +6031,59 @@ var CONTEXT_TYPES = [
 	"Manufacturing Space Reference"
 ];
 var MILESTONE_REVIEWS = ["PDR", "CDR"];
+var INPUT_MILESTONE = "Input_MilestoneCCMAttr";
+var ISSUE_CLASS_ATTRIBUTES = [
+	{
+		name: "changeCategory",
+		platformName: "Change_CategoryCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "externalInputId",
+		platformName: "External_Input_IDCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "issueNature",
+		platformName: "Issue_NatureCCMAttr",
+		dataType: "string"
+	}
+];
+var CA_CLASS_ATTRIBUTES = [
+	{
+		name: "estimatedHours",
+		platformName: "Estimated_hoursCCMAttr",
+		dataType: "number"
+	},
+	{
+		name: "notificationCard",
+		platformName: "Notification_CardCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "spentHours",
+		platformName: "Spent_hoursCCMAttr",
+		dataType: "number"
+	},
+	{
+		name: "subIssueStatus",
+		platformName: "Sub_Issue_StatusCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "subIssueType",
+		platformName: "Sub_Issue_TypeCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "subcontractor",
+		platformName: "SubcontractorCCMAttr",
+		dataType: "string"
+	}
+];
+function classLabel(platformName) {
+	return platformName.replace(/CCMAttr$/, "").replace(/_+/g, " ").trim();
+}
 var attr = (name, displayName, dataType, field, values) => values ? {
 	name,
 	displayName,
@@ -5896,8 +6117,9 @@ var CONCEPTS = [
 			attr("created", "Created", "date", "Creation Date"),
 			attr("dueDate", "Due Date", "date", "Due Completion Date"),
 			attr("closedDate", "Closed Date", "date", "Actual End Date"),
-			attr("milestoneReview", "Milestone Review", "enum", "TODO_VERIFY:Milestone Review", MILESTONE_REVIEWS),
-			attr("escalated", "Escalation", "bool", "TODO_VERIFY:Escalation")
+			attr("milestoneReview", classLabel(INPUT_MILESTONE), "enum", verifiedField("Issue.milestoneReview"), MILESTONE_REVIEWS),
+			attr("escalated", "Escalation", "bool", verifiedField("Issue.escalated")),
+			...ISSUE_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`Issue.${a.name}`)))
 		]
 	},
 	{
@@ -5919,7 +6141,8 @@ var CONCEPTS = [
 			attr("responsible", "Responsible", "person", "owner"),
 			attr("created", "Created", "date", "Creation Date"),
 			attr("dueDate", "Due Date", "date", "Due Completion Date"),
-			attr("completedDate", "Completed Date", "date", "Actual Completion Date")
+			attr("completedDate", "Completed Date", "date", "Actual Completion Date"),
+			...CA_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`ChangeAction.${a.name}`)))
 		]
 	},
 	{
@@ -5936,7 +6159,7 @@ var CONCEPTS = [
 			attr("revision", "Revision", "string", "revision"),
 			attr("itemType", "Item Type", "enum", "type", ITEM_TYPES),
 			attr("state", "Maturity State", "enum", "state", ITEM_STATES),
-			attr("mass", "Mass (kg)", "number", "TODO_VERIFY:mass")
+			attr("mass", "Mass (kg)", "number", verifiedField("Item.mass"))
 		]
 	},
 	{
@@ -6503,6 +6726,73 @@ function addContextsAndMilestones(seed, today, span, usedIds, objects, links) {
 		};
 	});
 }
+var CHANGE_CATEGORIES = [
+	["Design", 5],
+	["Manufacturing", 3],
+	["Supplier", 2],
+	["Documentation", 1.5]
+];
+var ISSUE_NATURES = [
+	["Defect", 6],
+	["Improvement", 3],
+	["Question", 1.5],
+	["Request", 1]
+];
+var SUB_ISSUE_TYPES = [
+	["Design change", 5],
+	["Drawing update", 3],
+	["Test", 2],
+	["Supplier change", 1.5]
+];
+var SUBCONTRACTORS = [
+	"Demo Supplier A",
+	"Demo Supplier B",
+	"Demo Supplier C"
+];
+var SUB_ISSUE_STATUS = {
+	Prepare: "Open",
+	"In Work": "In progress",
+	"In Approval": "Waiting",
+	Approved: "Done",
+	Complete: "Done"
+};
+function changeActionClassification(rng, a) {
+	const estimated = rng.int(2, 40) * 4;
+	const done = a.state === "Approved" || a.state === "Complete";
+	const share = a.state === "Prepare" ? 0 : done ? .7 + rng.next() * .7 : .1 + rng.next() * .7;
+	return {
+		estimatedHours: estimated,
+		notificationCard: rng.chance(.5) ? `NC-${String(rng.int(1e3, 99999)).padStart(5, "0")}` : null,
+		spentHours: Math.round(estimated * share * 2) / 2,
+		subIssueStatus: SUB_ISSUE_STATUS[String(a.state)] ?? "Open",
+		subIssueType: rng.weighted(SUB_ISSUE_TYPES),
+		subcontractor: rng.chance(.4) ? rng.pick(SUBCONTRACTORS) : null
+	};
+}
+function addClassification(seed, objects) {
+	const rng = new Random(seed * 6151 + 47);
+	const caRng = new Random(seed * 3571 + 59);
+	objects.forEach((o, i) => {
+		if (o.concept === "ChangeAction") objects[i] = {
+			...o,
+			attributes: {
+				...o.attributes,
+				...changeActionClassification(caRng, o.attributes)
+			}
+		};
+		if (o.concept !== "Issue") return;
+		const external = rng.chance(.35);
+		objects[i] = {
+			...o,
+			attributes: {
+				...o.attributes,
+				changeCategory: rng.weighted(CHANGE_CATEGORIES),
+				externalInputId: external ? `EXT-${String(rng.int(1e3, 99999)).padStart(5, "0")}` : null,
+				issueNature: rng.weighted(ISSUE_NATURES)
+			}
+		};
+	});
+}
 function generateDataSet(options) {
 	const seed = options.seed ?? 1;
 	const rng = new Random(seed);
@@ -6711,6 +7001,7 @@ function generateDataSet(options) {
 	}
 	addContextsAndMilestones(seed, today, span, usedIds, objects, links);
 	addEscalations(seed, today, objects);
+	addClassification(seed, objects);
 	return {
 		seed,
 		asOf: options.asOf,
@@ -6886,7 +7177,10 @@ function loadWafData(amdRequire, moduleId, timeoutMs = 15e3) {
 }
 // src/api/gateway/create.ts
 /*! ===== MODULE src/api/gateway/create.ts ===== */
-var platformConfig = parsePlatformConfig(platform_default);
+var platformConfig = parsePlatformConfig({
+	...platform_default,
+	services: { "3dspace": platformValues.spaceUrl }
+});
 var LiveDisabledError = class extends Error {
 	name = "LiveDisabledError";
 };
@@ -7057,8 +7351,9 @@ function project(obj, select) {
 }
 // src/api/builders/endpoints.ts
 /*! ===== MODULE src/api/builders/endpoints.ts ===== */
+var templates = withPaths(endpoints_default).endpoints;
 function endpoint(key) {
-	const ep = endpoints_default.endpoints[key];
+	const ep = templates[key];
 	if (!ep) throw new Error(`endpoint "${key}" missing from config/endpoints.json`);
 	return ep;
 }
@@ -13635,14 +13930,14 @@ var teamReports = parseLibrary(Object.assign({
 		kind: "insight-widget/boards",
 		status: "active",
 		owner: "Standard report",
-		description: "Readiness for the milestone reviews (classification attribute Milestone Review: PDR, CDR, and any other value it gets). The PDR and CDR tabs are examples: copy the report and add a tab per review.",
+		description: "Readiness for the milestone reviews (classification attribute Input Milestone: PDR, CDR, and any other value it gets). The PDR and CDR tabs are examples: copy the report and add a tab per review.",
 		boards: [{
 			"schemaVersion": 1,
 			"id": "stdMilestones",
 			"name": "Milestone reviews",
 			"filters": [{
 				"field": "milestoneReview",
-				"label": "Milestone Review",
+				"label": "Input Milestone",
 				"values": []
 			}, {
 				"field": "state",

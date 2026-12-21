@@ -5,9 +5,12 @@ Status: **built against the documentation, not yet verified on our platform.** T
 Issue Web Services `dsiss` v1.4.0, Change Action Web Services `dslc` v1.13.0, Engineering Web Services
 `dseng` v1.4.1. Nothing has been called on a real platform yet.
 
-The documented paths are in `config/endpoints.json` behind a `TODO_VERIFY/` prefix. That prefix keeps
-the live transport locked (CLAUDE.md rule 6). The platform spike removes it after calling each one on
-our test environment.
+Every value to verify (the 3DSpace address, the documented paths behind a `TODO_VERIFY/` prefix, and the
+platform names of custom and classification attributes behind `TODO_VERIFY:`) is in one file,
+**`config/platform-values.json`**, with a note per entry on what it is and how to check it. The prefix on
+the address and paths keeps the live transport locked (CLAUDE.md rule 6). The platform spike removes it
+after calling each one on our test environment. `config/endpoints.json` keeps which calls are allowed
+(method, service). The questions for the platform admin are in `docs/platform-admin-brief.md`.
 
 ## 1. The calls the widget makes
 
@@ -73,7 +76,7 @@ Saved boards that filter on the old names need the same change.
 
 1. **Run the spike.** Call each GET above once on the test environment, compare the responses with
    `src/api/platform-mapping.ts`, then remove the `TODO_VERIFY/` prefixes and set the 3DSpace URL in
-   `config/platform.json`.
+   `config/platform-values.json`.
 2. **Date format.** The mapping reads ISO dates and `M/D/YYYY h:mm:ss AM`; check what our 3DSpace returns.
 3. **`$searchStr` syntax.** Free text only, or also field conditions (state, owner)? If the latter, the
    builders can push filters to the platform and save many reads.
@@ -81,7 +84,7 @@ Saved boards that filter on the old names need the same change.
 5. **3DSpace URL.** As built it comes from `config/platform.json`. The documented alternative is
    `DS/i3DXCompassServices/i3DXCompassServices` → `getServiceUrl({ serviceName: '3DSpace' })` at runtime.
 6. **Item types and states, and mass.** Engineering states and type names are not enumerated in the
-   docs. `mass` has no documented field (`TODO_VERIFY:mass` in the model); it stays empty live until set.
+   docs. `mass` has no documented field (`TODO_VERIFY:mass` in `config/platform-values.json`); it stays empty live until set.
 7. **Documents.** Items of type Document are read through the Engineering service, like parts. If our
    data model keeps documents elsewhere, they need their own read endpoint.
 8. **Call volume.** Agree with the platform team on `readConcurrency` and `maxRowsPerRefresh`.
@@ -90,13 +93,28 @@ Saved boards that filter on the old names need the same change.
     Reference, Manufacturing Space Reference) through `$fields=contexts`, which both services document.
     To verify: the layout of the references in that block (built as a plain list), and **which service
     reads a context object** (name, title, type). `contextSearch` and `contextRead` in
-    `config/endpoints.json` are placeholders (`TODO_VERIFY/context/...`) until that is known.
-11. **Milestone Review.** A classification attribute on Issues (PDR, CDR, more values may follow).
+    `config/platform-values.json` are placeholders (`TODO_VERIFY/context/...`) until that is known.
+11. **Input Milestone** (formerly *Milestone Review*). A classification attribute on Issues (PDR, CDR,
+    more values may follow). The owner confirmed (2026-12-21) that it is `Input_MilestoneCCMAttr` of
+    *Engineering Main Issue* (item 13); internal name `milestoneReview`, so saved reports keep working.
     Where the Issue read returns it is not documented: probably in `$fields=customerAttributes` or a
-    classification service. Until verified the model reads field `TODO_VERIFY:Milestone Review`, which
-    stays empty live; the reports on it then show "(empty)".
+    classification service. Until verified the model reads field `TODO_VERIFY:Input_MilestoneCCMAttr`
+    (`config/platform-values.json`), which stays empty live; the reports on it then show "(empty)".
 12. **Escalation switch.** Our custom yes/no attribute on Issues that puts an Issue on the escalation
     list (the *Escalations* team report: switch on, not Closed, due date passed). Its real attribute
     name and where the Issue read returns it are not known: probably `$fields=customerAttributes`.
-    Until verified the model reads field `TODO_VERIFY:Escalation`, which stays empty live, so the
-    Escalations report then shows no Issues.
+    Until verified the model reads field `TODO_VERIFY:Escalation` (`config/platform-values.json`), which
+    stays empty live, so the Escalations report then shows no Issues.
+13. **Classification *Engineering Main Issue*.** Our Issues carry this classification with four
+    attributes: `Change_CategoryCCMAttr`, `External_Input_IDCCMAttr`, `Input_MilestoneCCMAttr`,
+    `Issue_NatureCCMAttr` (the platform adds `CCMAttr`). The widget shows them as *Change Category*,
+    *External Input ID*, *Input Milestone* and *Issue Nature* (`classLabel` in
+    `src/api/platform-model.ts`); Input Milestone is item 11, the other three are text, because their
+    values are not known yet. To verify: under which
+    name the Issue read returns them (maybe with an extension prefix, maybe only with a `$fields` value
+    such as `customerAttributes`). If a `$fields` value or a nested block is needed, that is a code
+    change in the builders and mapping, not only a value in `config/platform-values.json`.
+14. **Classification *Engineering Sub Issue*** on Change Actions (owner, 2026-12-21): `Estimated_hoursCCMAttr`,
+    `Notification_CardCCMAttr`, `Spent_hoursCCMAttr`, `Sub_Issue_StatusCCMAttr`, `Sub_Issue_TypeCCMAttr`,
+    `SubcontractorCCMAttr`, shown with the same label rule (*Estimated hours*, *Notification Card*, ...).
+    The hours are numbers, the rest text. Same open point as item 13, for the Change Action read.

@@ -35,7 +35,7 @@ Tab **Reports** → links onder **Team reports** staan zes standaardrapporten: C
   - Bij elke visual staan **CSV / XLSX / PNG** voor export. Bij een grafiek open je **Data** voor dezelfde getallen als tabel.
 - **Engineers.** Vink bovenaan bij *Owner* en *Responsible* bijvoorbeeld *Demo User 01* aan: alleen nog het eigen werk, te late datums gemarkeerd.
 - **Burn down per context.** Per contexttype (DSKSystem, Design Space Reference, Manufacturing Space Reference) een lijn per context: hoeveel er week na week nog open staat. Filter op **Maturity State** om te zien wat er in die states nog te doen is. Klik een punt: de objecten die toen nog open stonden.
-- **Milestone reviews.** Issues per waarde van het classificatieattribuut *Milestone Review* (PDR, CDR), met een tab per review.
+- **Milestone reviews.** Issues per waarde van het classificatieattribuut *Input Milestone* (PDR, CDR), met een tab per review.
 - Boodschap: **Copy to my reports** maakt van elk standaardrapport een eigen versie die je vrij aanpast.
 
 ## Deel 3 – Zelf bouwen, zoals in Power BI (4 minuten)

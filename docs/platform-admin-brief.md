@@ -38,8 +38,9 @@ Each call carries the user's `SecurityContext` header. Searches ask for at most 
 
 ## What we would like you to confirm
 
-Short answers are fine. Please **do not send any real data**: names of services, paths and attributes are
-all we need.
+Short answers are fine. You can keep the answers yourself: you type them into the widget's settings
+on our platform (see the last section), so they never need to leave the company. Please **do not
+send any real data** to anyone: names of services, paths and attributes are all that is needed.
 
 1. **3DSpace address.** The 3DSpace service address of our **test** environment, for example
    `https://yourcompany-3dspace.example/3dspace` (and later of production).
@@ -77,8 +78,31 @@ Sign in to the test 3DEXPERIENCE in a browser, then open in a new tab of the sam
 - *404* or *not found*: the path is different on our release.
 - A *security context* error: the path exists. A browser tab cannot send that header; the widget does.
 
-## What happens with your answers
+## Where the answers go: the widget settings, on our platform
 
-We type your answers into one settings file of the widget. Until every address and path there is
-confirmed, the widget **refuses to connect** to the platform and only shows built-in test data. After
-that, we first test it on the test environment with a small pilot group.
+The answers stay inside our company. Nobody types them into the widget's source code: you enter
+them yourself in 3DDashboard, in the widget's own settings. The widget reads them when it starts, so
+no new version of the widget is needed.
+
+1. Add the widget to a dashboard tab (for the pilot: a tab you then share with the pilot group).
+2. Open the widget's settings (the widget menu, *Edit preferences*). You see:
+   - **Live connection**: off by default. While it is off, the widget only shows built-in test data.
+   - **Security context**: `Role.Organization.CollabSpace` of the user, for example the pilot group's.
+   - **3DSpace address**, then one field per **Path** and per **attribute** from the questions above.
+     Each field starts with the documented value behind `TODO_VERIFY/` (paths) or `TODO_VERIFY:`
+     (attributes). When you have checked a value, delete that prefix. If our platform uses a different
+     path or name, type ours instead.
+3. Tick **Live connection** and reload the widget.
+
+The widget **refuses to connect** while Live connection is off, while the 3DSpace address or any
+path still contains `TODO_VERIFY`, or while no security context is set. It then shows test data with
+a line at the top that says what is still missing. An attribute that still has `TODO_VERIFY` does
+not block anything; that field just stays empty in the reports. Even when connected, the widget only
+sends GET requests to the paths in these settings, and checks every path before it sends anything.
+
+*For everyone at once:* the same fields are in the hosted `widget.html`, near the top, as
+`defaultValue="…"` in the `<widget:preferences>` block. If you fill them in there, every new copy of the
+widget starts with our values. Note that this changes the file's checksum in the security review
+package.
+
+We first test it on the test environment with a small pilot group.

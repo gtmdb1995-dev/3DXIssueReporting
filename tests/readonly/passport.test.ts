@@ -277,9 +277,9 @@ const forged = (over: Partial<ApprovedRequest>) =>
   ({ method: 'GET', service: '3dspace', path: 'test/issue/1', purpose: 'x', endpoint: 'object', params: {}, requestId: 1, ...over }) as unknown as ApprovedRequest;
 
 describe('passport gateway and transport (read-only)', () => {
-  it('is locked by the repository config: flag off, paths TODO_VERIFY', () => {
-    expect(passportProblems()).toEqual(['The live connection is switched off ("liveTransportEnabled": false in config/app.json)']);
-    expect(passportProblems(true).join('\n')).toMatch(/endpoint "\w+": path not verified/);
+  it('is locked by the repository config: paths TODO_VERIFY (and the flag, when off)', () => {
+    expect(passportProblems(false)).toEqual(['The live connection is switched off ("liveTransportEnabled": false in config/app.json)']);
+    expect(passportProblems().join('\n')).toMatch(/endpoint "\w+": path not verified/);
     expect(() => createPassportGateway({ config })).toThrow(LiveDisabledError);
   });
 

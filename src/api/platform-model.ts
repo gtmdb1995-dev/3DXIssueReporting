@@ -10,8 +10,8 @@
  * defined here instead of being loaded. Attribute and state names come from the R2026x
  * Developer Assistance; VERIFY them on our platform in the spike (custom attributes, date format).
  * The platform names still to verify (classification and custom attributes, mass) are not typed
- * here but read from config/platform-values.json (`verifiedField`), so they can be filled in
- * without editing code.
+ * here but read from the active platform values (`verifiedAttr`): the defaults in
+ * config/platform-values.json, or what the admin entered in the widget settings in 3DDashboard.
  *
  * The engine uses internal attribute names (e.g. `dueDate`) so saved boards and datasets keep
  * working; `field` says which platform response field each one is read from.
@@ -88,7 +88,7 @@ export function classLabel(platformName: string): string {
 // ===============================================================================================
 // MODULE 2 · CONCEPTS
 // What: Issue, Change Action, Item, Context: attributes, platform fields, endpoints, response shapes.
-// Uses: MODULE 1, config/platform-values.json (verifiedField). Used by: MODULE 4, platform-mapping.ts, builders, offline transport.
+// Uses: MODULE 1, the active platform values (verifiedField). Used by: MODULE 4, platform-mapping.ts, builders, offline transport.
 // ===============================================================================================
 
 /** An attribute and the platform response field it is read from (null: not available live). */
@@ -118,6 +118,25 @@ export interface MappedConcept extends ConceptDef {
 const attr = (name: string, displayName: string, dataType: DataType, field: string | null, values?: readonly string[]): MappedAttribute =>
   values ? { name, displayName, dataType, field, values } : { name, displayName, dataType, field };
 
+/**
+ * An attribute whose platform name is one of the values to verify ("Concept.attribute" in
+ * config/platform-values.json). Its field is read from the active values each time, so the
+ * widget settings applied at start count.
+ */
+function verifiedAttr(key: string, displayName: string, dataType: DataType, values?: readonly string[]): MappedAttribute {
+  verifiedField(key); // fails at start when the values file lacks the attribute
+  const name = key.slice(key.indexOf('.') + 1);
+  return {
+    name,
+    displayName,
+    dataType,
+    get field() {
+      return verifiedField(key);
+    },
+    ...(values ? { values } : {}),
+  };
+}
+
 export const CONCEPTS: readonly MappedConcept[] = [
   {
     name: 'Issue',
@@ -138,12 +157,12 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('closedDate', 'Closed Date', 'date', 'Actual End Date'),
       // Classification "Engineering Main Issue", Input_MilestoneCCMAttr (formerly shown as
       // "Milestone Review"); where the read service returns it is not documented: VERIFY.
-      attr('milestoneReview', classLabel(INPUT_MILESTONE), 'enum', verifiedField('Issue.milestoneReview'), MILESTONE_REVIEWS),
+      verifiedAttr('Issue.milestoneReview', classLabel(INPUT_MILESTONE), 'enum', MILESTONE_REVIEWS),
       // Our switch that puts an Issue on the escalation list (a custom attribute): its real name
       // and where the read service returns it are not known yet: VERIFY in the spike.
-      attr('escalated', 'Escalation', 'bool', verifiedField('Issue.escalated')),
+      verifiedAttr('Issue.escalated', 'Escalation', 'bool'),
       // The other attributes of "Engineering Main Issue": where the read service returns them: VERIFY.
-      ...ISSUE_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`Issue.${a.name}`))),
+      ...ISSUE_CLASS_ATTRIBUTES.map((a) => verifiedAttr(`Issue.${a.name}`, classLabel(a.platformName), a.dataType)),
     ],
   },
   {
@@ -164,7 +183,7 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('dueDate', 'Due Date', 'date', 'Due Completion Date'),
       attr('completedDate', 'Completed Date', 'date', 'Actual Completion Date'),
       // Classification "Engineering Sub Issue": where the read service returns these: VERIFY.
-      ...CA_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`ChangeAction.${a.name}`))),
+      ...CA_CLASS_ATTRIBUTES.map((a) => verifiedAttr(`ChangeAction.${a.name}`, classLabel(a.platformName), a.dataType)),
     ],
   },
   {
@@ -183,7 +202,7 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('state', 'Maturity State', 'enum', 'state', ITEM_STATES),
       // Mass is not in the documented default response. The placeholder field keeps the offline
       // demo working and stays empty live; replace it once the spike shows where mass is.
-      attr('mass', 'Mass (kg)', 'number', verifiedField('Item.mass')),
+      verifiedAttr('Item.mass', 'Mass (kg)', 'number'),
     ],
   },
   {

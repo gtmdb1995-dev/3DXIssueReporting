@@ -51,17 +51,17 @@ const forged = (over: Partial<ApprovedRequest>) =>
   ({ method: 'GET', service: '3dspace', path: 'test/types', purpose: 'x', endpoint: 'typeInfo', params: {}, requestId: 1, ...over }) as unknown as ApprovedRequest;
 
 describe('live transport: locked until verified', () => {
-  it('the repository config is locked: flag off and every path TODO_VERIFY', () => {
-    expect(liveProblems()).toEqual(['The live connection is switched off ("liveTransportEnabled": false in config/app.json)']);
-    const problems = liveProblems(true);
+  it('the repository config is locked: every path and the address TODO_VERIFY (the build allows live; the widget has its own switch)', () => {
+    expect(liveProblems(false)).toEqual(['The live connection is switched off ("liveTransportEnabled": false in config/app.json)']);
+    const problems = liveProblems();
     expect(problems.join('\n')).toMatch(/endpoint "issueSearch": path not verified/);
     expect(problems.join('\n')).toMatch(/service "3dspace": not verified yet/);
   });
 
-  it('createLiveGateway refuses with the flag off, before loading anything', async () => {
+  it('createLiveGateway refuses with the flag off or unverified values, before loading anything', async () => {
     const amdRequire = vi.fn();
-    await expect(createLiveGateway({ amdRequire })).rejects.toBeInstanceOf(LiveDisabledError);
-    await expect(createLiveGateway({ amdRequire, enabled: true })).rejects.toThrow(/TODO_VERIFY/);
+    await expect(createLiveGateway({ amdRequire, enabled: false })).rejects.toBeInstanceOf(LiveDisabledError);
+    await expect(createLiveGateway({ amdRequire })).rejects.toThrow(/TODO_VERIFY/);
     expect(amdRequire).not.toHaveBeenCalled();
   });
 

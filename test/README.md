@@ -7,4 +7,4 @@ Built copies of the widget pages, for testing without Node.js. Built with `npm r
 
 Inside 3DDashboard the widget writes its start-up steps to the browser console (F12), starting with `[Insight widget]`. In the console, switch the context dropdown ("top") to the widget's frame to see them.
 
-The live connection is off (`liveTransportEnabled: false`), so both pages show synthetic data. These files are not updated automatically: rebuild and copy them again after changes.
+`index.html` always shows synthetic data. `widget.html` does too until its settings in 3DDashboard (Edit preferences) have *Live connection* on, the 3DSpace address and every path filled in without `TODO_VERIFY`, and a security context (see `docs/platform-admin-brief.md`). These files are not updated automatically: rebuild and copy them again after changes.

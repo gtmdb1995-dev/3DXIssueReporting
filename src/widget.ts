@@ -1,11 +1,23 @@
 /**
  * 3DDashboard entry (widget.html). Inside 3DDashboard the widget keeps its boards and datasets
- * in its own widget preferences and, only when the live connection is switched on and every
- * endpoint is verified, reads from the platform. Otherwise it shows the synthetic data, with a
- * banner that says why. VERIFY the widget object and loader in the platform spike.
+ * in its own widget preferences, and reads its platform values (3DSpace address, paths, attribute
+ * names) from the settings the admin filled in (Edit preferences). Only when the setting "Live
+ * connection" is on and every address and path is filled in without TODO_VERIFY does it read from
+ * the platform. Otherwise it shows the synthetic data, with a banner that says why. VERIFY the
+ * widget object, its settings panel and the loader in the platform spike.
  */
 import { createApp } from 'vue';
-import { createGateway, createLiveGateway, liveProblems, platformConfig, type AmdRequire, type ReadOnlyGateway } from './api/gateway';
+import {
+  createGateway,
+  createLiveGateway,
+  LIVE_SETTINGS,
+  liveProblems,
+  platformConfig,
+  usePlatformValues,
+  valuesFromSettings,
+  type AmdRequire,
+  type ReadOnlyGateway,
+} from './api/gateway';
 import { widgetPreferenceStorage, type WidgetPreferences } from './config-store/widget-preferences';
 import App from './ui/App.vue';
 import { localToday } from './ui/format';
@@ -41,18 +53,26 @@ const offline = () => createGateway({ asOf: localToday() });
 /** Reads the boards and datasets from the widget preferences (again). */
 const usePreferences = (widget: DashboardWidget) => useSettingsStorage(widgetPreferenceStorage(widget, platformConfig.preferences.maxBytes));
 
+/** The setting "Live connection" (a 3DDashboard boolean setting: "true" or true when ticked). */
+const switchedOn = (widget: DashboardWidget) => {
+  const v = widget.getValue(LIVE_SETTINGS.live);
+  return v === true || v === 'true';
+};
+
 async function start(widget: DashboardWidget) {
   usePreferences(widget);
-  const problems = liveProblems();
+  // The platform values as entered in the widget settings; empty ones keep their TODO_VERIFY default.
+  usePlatformValues(valuesFromSettings((name) => widget.getValue(name)));
+  const problems = switchedOn(widget) ? liveProblems() : ['the widget setting "Live connection" is off'];
   if (problems.length) {
     const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : '';
     mount(offline(), 'offline', `Live connection not active: ${problems[0]}${more}. Showing synthetic data.`);
     return;
   }
   try {
-    // Read-only: the user picks the security context in the widget preferences (VERIFY the
-    // preference definition when the widget is registered as an Additional App).
-    const ctx = widget.getValue('securityContext');
+    // Read-only: the user picks the security context in the widget settings (declared by the
+    // build in widget.html; VERIFY when the widget is registered as an Additional App).
+    const ctx = widget.getValue(LIVE_SETTINGS.securityContext);
     const securityContext = typeof ctx === 'string' && ctx.trim() ? ctx : undefined;
     mount(await createLiveGateway({ amdRequire: host.require, ...(securityContext ? { securityContext } : {}) }), 'live');
   } catch (err) {
@@ -79,7 +99,8 @@ if (!widget) {
   if (typeof widget.addEvent === 'function') {
     widget.addEvent('onLoad', () => {
       if (started) {
-        // Started by the timer below: the preferences may only be ready now, so read them again.
+        // Started by the timer below: the preferences may only be ready now, so read the boards
+        // again. The platform values are read once; a reload of the widget picks up late ones.
         log('onLoad after start: reading the preferences again');
         usePreferences(widget);
         return;

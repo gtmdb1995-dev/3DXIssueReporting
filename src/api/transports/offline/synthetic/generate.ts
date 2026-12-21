@@ -19,7 +19,7 @@ import {
 //    2. CALENDAR AND WORD LISTS
 //    3. ESCALATIONS
 //    4. CONTEXTS AND MILESTONES
-//    5. CLASSIFICATION (Engineering Main Issue)
+//    5. CLASSIFICATIONS (Engineering Main Issue, Engineering Sub Issue)
 //    6. THE GENERATOR
 // ==============================================================================================
 
@@ -150,16 +150,38 @@ function addContextsAndMilestones(seed: number, today: number, span: number, use
 }
 
 // ==============================================================================================
-// MODULE 5 · CLASSIFICATION (Engineering Main Issue)
-// The classification attributes on Issues besides Input Milestone (MODULE 4) (src/api/platform-model.ts), on their own random
-// stream, so no other generated value changes. Invented values only (CLAUDE.md rule 5).
+// MODULE 5 · CLASSIFICATIONS (Engineering Main Issue, Engineering Sub Issue)
+// The classification attributes of src/api/platform-model.ts: Engineering Main Issue on Issues
+// (Input Milestone is set in MODULE 4) and Engineering Sub Issue on Change Actions. Own random
+// streams, so no other generated value changes. Invented values only (CLAUDE.md rule 5).
 // ==============================================================================================
 const CHANGE_CATEGORIES = [['Design', 5], ['Manufacturing', 3], ['Supplier', 2], ['Documentation', 1.5]] as const;
 const ISSUE_NATURES = [['Defect', 6], ['Improvement', 3], ['Question', 1.5], ['Request', 1]] as const;
+const SUB_ISSUE_TYPES = [['Design change', 5], ['Drawing update', 3], ['Test', 2], ['Supplier change', 1.5]] as const;
+const SUBCONTRACTORS = ['Demo Supplier A', 'Demo Supplier B', 'Demo Supplier C'] as const;
+/** Sub Issue Status follows the Change Action's maturity state. */
+const SUB_ISSUE_STATUS: Readonly<Record<string, string>> = { Prepare: 'Open', 'In Work': 'In progress', 'In Approval': 'Waiting', Approved: 'Done', Complete: 'Done' };
+
+/** Engineering Sub Issue on Change Actions: hours spent grow with the maturity state. */
+function changeActionClassification(rng: Random, a: Readonly<Record<string, AttributeValue>>): Record<string, AttributeValue> {
+  const estimated = rng.int(2, 40) * 4;
+  const done = a.state === 'Approved' || a.state === 'Complete';
+  const share = a.state === 'Prepare' ? 0 : done ? 0.7 + rng.next() * 0.7 : 0.1 + rng.next() * 0.7;
+  return {
+    estimatedHours: estimated,
+    notificationCard: rng.chance(0.5) ? `NC-${String(rng.int(1000, 99999)).padStart(5, '0')}` : null,
+    spentHours: Math.round(estimated * share * 2) / 2,
+    subIssueStatus: SUB_ISSUE_STATUS[String(a.state)] ?? 'Open',
+    subIssueType: rng.weighted(SUB_ISSUE_TYPES),
+    subcontractor: rng.chance(0.4) ? rng.pick(SUBCONTRACTORS) : null,
+  };
+}
 
 function addClassification(seed: number, objects: DataObject[]): void {
   const rng = new Random(seed * 6151 + 47);
+  const caRng = new Random(seed * 3571 + 59);
   objects.forEach((o, i) => {
+    if (o.concept === 'ChangeAction') objects[i] = { ...o, attributes: { ...o.attributes, ...changeActionClassification(caRng, o.attributes) } };
     if (o.concept !== 'Issue') return;
     const external = rng.chance(0.35);
     objects[i] = {

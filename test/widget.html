@@ -5859,7 +5859,7 @@ var platform_values_default = {
 		}
 	},
 	attributes: {
-		"_readMe": "The name under which the Issue or item read answer (see issueRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
+		"_readMe": "The name under which the Issue, Change Action or item read answer (see issueRead, changeActionRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
 		"Issue.milestoneReview": {
 			"_what": "Shown as \"Input Milestone\" (PDR, CDR, ...): the milestone review an Issue was raised for. Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr. (The widget used to call it Milestone Review.)",
 			"_howToCheck": "Look for Input_MilestoneCCMAttr in an issueRead answer of an Issue with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
@@ -5884,6 +5884,36 @@ var platform_values_default = {
 			"_what": "Shown as \"Issue Nature\". Classification \"Engineering Main Issue\", attribute Issue_NatureCCMAttr.",
 			"_howToCheck": "As Change Category, for Issue_NatureCCMAttr.",
 			"field": "TODO_VERIFY:Issue_NatureCCMAttr"
+		},
+		"ChangeAction.estimatedHours": {
+			"_what": "Shown as \"Estimated hours\" on Change Actions (a number of hours). Classification \"Engineering Sub Issue\", attribute Estimated_hoursCCMAttr.",
+			"_howToCheck": "Look for Estimated_hoursCCMAttr in a changeActionRead answer of a Change Action with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
+			"field": "TODO_VERIFY:Estimated_hoursCCMAttr"
+		},
+		"ChangeAction.notificationCard": {
+			"_what": "Shown as \"Notification Card\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Notification_CardCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Notification_CardCCMAttr.",
+			"field": "TODO_VERIFY:Notification_CardCCMAttr"
+		},
+		"ChangeAction.spentHours": {
+			"_what": "Shown as \"Spent hours\" on Change Actions (a number of hours). Classification \"Engineering Sub Issue\", attribute Spent_hoursCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Spent_hoursCCMAttr.",
+			"field": "TODO_VERIFY:Spent_hoursCCMAttr"
+		},
+		"ChangeAction.subIssueStatus": {
+			"_what": "Shown as \"Sub Issue Status\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Sub_Issue_StatusCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Sub_Issue_StatusCCMAttr.",
+			"field": "TODO_VERIFY:Sub_Issue_StatusCCMAttr"
+		},
+		"ChangeAction.subIssueType": {
+			"_what": "Shown as \"Sub Issue Type\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Sub_Issue_TypeCCMAttr.",
+			"_howToCheck": "As Estimated hours, for Sub_Issue_TypeCCMAttr.",
+			"field": "TODO_VERIFY:Sub_Issue_TypeCCMAttr"
+		},
+		"ChangeAction.subcontractor": {
+			"_what": "Shown as \"Subcontractor\" on Change Actions. Classification \"Engineering Sub Issue\", attribute SubcontractorCCMAttr.",
+			"_howToCheck": "As Estimated hours, for SubcontractorCCMAttr.",
+			"field": "TODO_VERIFY:SubcontractorCCMAttr"
 		},
 		"Item.mass": {
 			"_what": "Shown as \"Mass (kg)\" on items.",
@@ -6019,6 +6049,38 @@ var ISSUE_CLASS_ATTRIBUTES = [
 		dataType: "string"
 	}
 ];
+var CA_CLASS_ATTRIBUTES = [
+	{
+		name: "estimatedHours",
+		platformName: "Estimated_hoursCCMAttr",
+		dataType: "number"
+	},
+	{
+		name: "notificationCard",
+		platformName: "Notification_CardCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "spentHours",
+		platformName: "Spent_hoursCCMAttr",
+		dataType: "number"
+	},
+	{
+		name: "subIssueStatus",
+		platformName: "Sub_Issue_StatusCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "subIssueType",
+		platformName: "Sub_Issue_TypeCCMAttr",
+		dataType: "string"
+	},
+	{
+		name: "subcontractor",
+		platformName: "SubcontractorCCMAttr",
+		dataType: "string"
+	}
+];
 function classLabel(platformName) {
 	return platformName.replace(/CCMAttr$/, "").replace(/_+/g, " ").trim();
 }
@@ -6079,7 +6141,8 @@ var CONCEPTS = [
 			attr("responsible", "Responsible", "person", "owner"),
 			attr("created", "Created", "date", "Creation Date"),
 			attr("dueDate", "Due Date", "date", "Due Completion Date"),
-			attr("completedDate", "Completed Date", "date", "Actual Completion Date")
+			attr("completedDate", "Completed Date", "date", "Actual Completion Date"),
+			...CA_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`ChangeAction.${a.name}`)))
 		]
 	},
 	{
@@ -6675,9 +6738,48 @@ var ISSUE_NATURES = [
 	["Question", 1.5],
 	["Request", 1]
 ];
+var SUB_ISSUE_TYPES = [
+	["Design change", 5],
+	["Drawing update", 3],
+	["Test", 2],
+	["Supplier change", 1.5]
+];
+var SUBCONTRACTORS = [
+	"Demo Supplier A",
+	"Demo Supplier B",
+	"Demo Supplier C"
+];
+var SUB_ISSUE_STATUS = {
+	Prepare: "Open",
+	"In Work": "In progress",
+	"In Approval": "Waiting",
+	Approved: "Done",
+	Complete: "Done"
+};
+function changeActionClassification(rng, a) {
+	const estimated = rng.int(2, 40) * 4;
+	const done = a.state === "Approved" || a.state === "Complete";
+	const share = a.state === "Prepare" ? 0 : done ? .7 + rng.next() * .7 : .1 + rng.next() * .7;
+	return {
+		estimatedHours: estimated,
+		notificationCard: rng.chance(.5) ? `NC-${String(rng.int(1e3, 99999)).padStart(5, "0")}` : null,
+		spentHours: Math.round(estimated * share * 2) / 2,
+		subIssueStatus: SUB_ISSUE_STATUS[String(a.state)] ?? "Open",
+		subIssueType: rng.weighted(SUB_ISSUE_TYPES),
+		subcontractor: rng.chance(.4) ? rng.pick(SUBCONTRACTORS) : null
+	};
+}
 function addClassification(seed, objects) {
 	const rng = new Random(seed * 6151 + 47);
+	const caRng = new Random(seed * 3571 + 59);
 	objects.forEach((o, i) => {
+		if (o.concept === "ChangeAction") objects[i] = {
+			...o,
+			attributes: {
+				...o.attributes,
+				...changeActionClassification(caRng, o.attributes)
+			}
+		};
 		if (o.concept !== "Issue") return;
 		const external = rng.chance(.35);
 		objects[i] = {

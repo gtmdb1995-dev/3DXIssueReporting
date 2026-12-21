@@ -114,3 +114,7 @@ Saved boards that filter on the old names need the same change.
     name the Issue read returns them (maybe with an extension prefix, maybe only with a `$fields` value
     such as `customerAttributes`). If a `$fields` value or a nested block is needed, that is a code
     change in the builders and mapping, not only a value in `config/platform-values.json`.
+14. **Classification *Engineering Sub Issue*** on Change Actions (owner, 2026-12-21): `Estimated_hoursCCMAttr`,
+    `Notification_CardCCMAttr`, `Spent_hoursCCMAttr`, `Sub_Issue_StatusCCMAttr`, `Sub_Issue_TypeCCMAttr`,
+    `SubcontractorCCMAttr`, shown with the same label rule (*Estimated hours*, *Notification Card*, ...).
+    The hours are numbers, the rest text. Same open point as item 13, for the Change Action read.

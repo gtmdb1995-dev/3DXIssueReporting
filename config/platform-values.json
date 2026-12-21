@@ -62,7 +62,7 @@
   },
 
   "attributes": {
-    "_readMe": "The name under which the Issue or item read answer (see issueRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
+    "_readMe": "The name under which the Issue, Change Action or item read answer (see issueRead, changeActionRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
     "Issue.milestoneReview": {
       "_what": "Shown as \"Input Milestone\" (PDR, CDR, ...): the milestone review an Issue was raised for. Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr. (The widget used to call it Milestone Review.)",
       "_howToCheck": "Look for Input_MilestoneCCMAttr in an issueRead answer of an Issue with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
@@ -87,6 +87,36 @@
       "_what": "Shown as \"Issue Nature\". Classification \"Engineering Main Issue\", attribute Issue_NatureCCMAttr.",
       "_howToCheck": "As Change Category, for Issue_NatureCCMAttr.",
       "field": "TODO_VERIFY:Issue_NatureCCMAttr"
+    },
+    "ChangeAction.estimatedHours": {
+      "_what": "Shown as \"Estimated hours\" on Change Actions (a number of hours). Classification \"Engineering Sub Issue\", attribute Estimated_hoursCCMAttr.",
+      "_howToCheck": "Look for Estimated_hoursCCMAttr in a changeActionRead answer of a Change Action with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
+      "field": "TODO_VERIFY:Estimated_hoursCCMAttr"
+    },
+    "ChangeAction.notificationCard": {
+      "_what": "Shown as \"Notification Card\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Notification_CardCCMAttr.",
+      "_howToCheck": "As Estimated hours, for Notification_CardCCMAttr.",
+      "field": "TODO_VERIFY:Notification_CardCCMAttr"
+    },
+    "ChangeAction.spentHours": {
+      "_what": "Shown as \"Spent hours\" on Change Actions (a number of hours). Classification \"Engineering Sub Issue\", attribute Spent_hoursCCMAttr.",
+      "_howToCheck": "As Estimated hours, for Spent_hoursCCMAttr.",
+      "field": "TODO_VERIFY:Spent_hoursCCMAttr"
+    },
+    "ChangeAction.subIssueStatus": {
+      "_what": "Shown as \"Sub Issue Status\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Sub_Issue_StatusCCMAttr.",
+      "_howToCheck": "As Estimated hours, for Sub_Issue_StatusCCMAttr.",
+      "field": "TODO_VERIFY:Sub_Issue_StatusCCMAttr"
+    },
+    "ChangeAction.subIssueType": {
+      "_what": "Shown as \"Sub Issue Type\" on Change Actions. Classification \"Engineering Sub Issue\", attribute Sub_Issue_TypeCCMAttr.",
+      "_howToCheck": "As Estimated hours, for Sub_Issue_TypeCCMAttr.",
+      "field": "TODO_VERIFY:Sub_Issue_TypeCCMAttr"
+    },
+    "ChangeAction.subcontractor": {
+      "_what": "Shown as \"Subcontractor\" on Change Actions. Classification \"Engineering Sub Issue\", attribute SubcontractorCCMAttr.",
+      "_howToCheck": "As Estimated hours, for SubcontractorCCMAttr.",
+      "field": "TODO_VERIFY:SubcontractorCCMAttr"
     },
     "Item.mass": {
       "_what": "Shown as \"Mass (kg)\" on items.",

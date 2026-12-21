@@ -19,8 +19,19 @@
 import { verifiedField } from './platform-values';
 import type { AttributeDef, ConceptDef, DataType, RelationshipDef, SchemaResponse } from './types';
 
-// ---------------------------------------------------------------------------
-// Enumerations, as documented for R2026x
+// ===============================================================================================
+// This file is organised in modules; each starts with a MODULE banner.
+//    1. ENUMERATIONS AND CLASSIFICATIONS
+//    2. CONCEPTS
+//    3. RELATIONSHIPS
+//    4. LOOKUPS
+// ===============================================================================================
+
+// ===============================================================================================
+// MODULE 1 · ENUMERATIONS AND CLASSIFICATIONS
+// What: states, priorities and types as documented for R2026x; our classifications and labels.
+// Uses: nothing. Used by: MODULE 2, the synthetic data (offline transport).
+// ===============================================================================================
 
 export const ISSUE_STATES = ['Create', 'Assign', 'Active', 'Review', 'Closed'] as const;
 export const ISSUE_PRIORITIES = ['Low', 'Medium', 'High'] as const;
@@ -55,13 +66,30 @@ const ISSUE_CLASS_ATTRIBUTES = [
   { name: 'issueNature', platformName: 'Issue_NatureCCMAttr', dataType: 'string' },
 ] as const;
 
+/**
+ * The classification our Change Actions use (owner, 2026-12-21), with the same label rule. Hours
+ * are numbers; the other values are not known yet, so they are text.
+ */
+export const CA_CLASSIFICATION = 'Engineering Sub Issue';
+const CA_CLASS_ATTRIBUTES = [
+  { name: 'estimatedHours', platformName: 'Estimated_hoursCCMAttr', dataType: 'number' },
+  { name: 'notificationCard', platformName: 'Notification_CardCCMAttr', dataType: 'string' },
+  { name: 'spentHours', platformName: 'Spent_hoursCCMAttr', dataType: 'number' },
+  { name: 'subIssueStatus', platformName: 'Sub_Issue_StatusCCMAttr', dataType: 'string' },
+  { name: 'subIssueType', platformName: 'Sub_Issue_TypeCCMAttr', dataType: 'string' },
+  { name: 'subcontractor', platformName: 'SubcontractorCCMAttr', dataType: 'string' },
+] as const;
+
 /** The display label of a classification attribute: "Change_CategoryCCMAttr" → "Change Category". */
 export function classLabel(platformName: string): string {
   return platformName.replace(/CCMAttr$/, '').replace(/_+/g, ' ').trim();
 }
 
-// ---------------------------------------------------------------------------
-// Concepts
+// ===============================================================================================
+// MODULE 2 · CONCEPTS
+// What: Issue, Change Action, Item, Context: attributes, platform fields, endpoints, response shapes.
+// Uses: MODULE 1, config/platform-values.json (verifiedField). Used by: MODULE 4, platform-mapping.ts, builders, offline transport.
+// ===============================================================================================
 
 /** An attribute and the platform response field it is read from (null: not available live). */
 interface MappedAttribute extends AttributeDef {
@@ -135,6 +163,8 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('created', 'Created', 'date', 'Creation Date'),
       attr('dueDate', 'Due Date', 'date', 'Due Completion Date'),
       attr('completedDate', 'Completed Date', 'date', 'Actual Completion Date'),
+      // Classification "Engineering Sub Issue": where the read service returns these: VERIFY.
+      ...CA_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`ChangeAction.${a.name}`))),
     ],
   },
   {
@@ -174,8 +204,11 @@ export const CONCEPTS: readonly MappedConcept[] = [
   },
 ];
 
-// ---------------------------------------------------------------------------
-// Relationships
+// ===============================================================================================
+// MODULE 3 · RELATIONSHIPS
+// What: the links between concepts and where the read response holds them.
+// Uses: MODULE 2. Used by: MODULE 4, platform-mapping.ts, builders, offline transport.
+// ===============================================================================================
 
 /**
  * Where the platform puts the references of a relationship in the read response of its `from`
@@ -207,8 +240,11 @@ export const RELATIONSHIPS: readonly MappedRelationship[] = [
   { name: 'changeContext', displayName: 'Context', from: 'ChangeAction', to: 'Context', field: 'contexts', shape: 'list' },
 ];
 
-// ---------------------------------------------------------------------------
-// Lookups
+// ===============================================================================================
+// MODULE 4 · LOOKUPS
+// What: the schema the UI and engine see, and lookups by name.
+// Uses: MODULES 2 and 3. Used by: engine, UI, platform-mapping.ts.
+// ===============================================================================================
 
 /** The schema the UI and engine work with (no platform details). */
 export const SCHEMA: SchemaResponse = {

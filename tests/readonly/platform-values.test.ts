@@ -79,12 +79,14 @@ describe('config/platform-values.json', () => {
   });
 });
 
-describe('classification Engineering Main Issue', () => {
+describe('classifications Engineering Main Issue and Engineering Sub Issue', () => {
   it.each([
     ['Change_CategoryCCMAttr', 'Change Category'],
     ['External_Input_IDCCMAttr', 'External Input ID'],
     ['Input_MilestoneCCMAttr', 'Input Milestone'],
     ['Issue_NatureCCMAttr', 'Issue Nature'],
+    ['Estimated_hoursCCMAttr', 'Estimated hours'],
+    ['SubcontractorCCMAttr', 'Subcontractor'],
   ])('shows %s as "%s"', (platformName, label) => {
     expect(classLabel(platformName)).toBe(label);
   });
@@ -95,6 +97,15 @@ describe('classification Engineering Main Issue', () => {
     expect(attrs.map((a) => a?.displayName)).toEqual(['Change Category', 'External Input ID', 'Input Milestone', 'Issue Nature']);
     expect(attrs.map((a) => a?.field)).toEqual(['TODO_VERIFY:Change_CategoryCCMAttr', 'TODO_VERIFY:External_Input_IDCCMAttr', 'TODO_VERIFY:Input_MilestoneCCMAttr', 'TODO_VERIFY:Issue_NatureCCMAttr']);
     expect(attrs.map((a) => a?.dataType)).toEqual(['string', 'string', 'enum', 'string']);
+  });
+
+  it('Change Actions carry Engineering Sub Issue: six attributes, hours as numbers', () => {
+    const ca = conceptOf('ChangeAction');
+    const names = ['estimatedHours', 'notificationCard', 'spentHours', 'subIssueStatus', 'subIssueType', 'subcontractor'];
+    const attrs = names.map((n) => ca.attributes.find((a) => a.name === n));
+    expect(attrs.map((a) => a?.displayName)).toEqual(['Estimated hours', 'Notification Card', 'Spent hours', 'Sub Issue Status', 'Sub Issue Type', 'Subcontractor']);
+    expect(attrs.map((a) => a?.field)).toEqual(['Estimated_hoursCCMAttr', 'Notification_CardCCMAttr', 'Spent_hoursCCMAttr', 'Sub_Issue_StatusCCMAttr', 'Sub_Issue_TypeCCMAttr', 'SubcontractorCCMAttr'].map((f) => `TODO_VERIFY:${f}`));
+    expect(attrs.map((a) => a?.dataType)).toEqual(['number', 'string', 'number', 'string', 'string', 'string']);
   });
 
   it('Input Milestone is the former Milestone Review: same internal name, so saved reports keep working', () => {

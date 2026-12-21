@@ -54,13 +54,18 @@ all we need.
    `Issue_NatureCCMAttr`. When the Issue web service reads one Issue, **under which names does it return
    these**, and is a `$fields` option needed for them (for example `$fields=customerAttributes`)?
    The same question for our **Escalation** yes/no switch on Issues (and what its real name is).
-6. **Mass.** Which attribute holds the mass of a part, and does the Engineering web service return it?
-7. **Dates.** In what format do these services return dates (for example `2026-03-05T10:15:00Z` or
+6. **Change Action attributes.** Our Change Actions use the classification **Engineering Sub Issue**
+   with the attributes `Estimated_hoursCCMAttr`, `Notification_CardCCMAttr`, `Spent_hoursCCMAttr`,
+   `Sub_Issue_StatusCCMAttr`, `Sub_Issue_TypeCCMAttr` and `SubcontractorCCMAttr`. The same question:
+   under which names does the Change Action web service return them when it reads one Change Action,
+   and is a `$fields` option needed? Are the hours plain numbers?
+7. **Mass.** Which attribute holds the mass of a part, and does the Engineering web service return it?
+8. **Dates.** In what format do these services return dates (for example `2026-03-05T10:15:00Z` or
    `3/5/2026 10:15:00 AM`)?
-8. **Load.** A report refresh reads each object with its own call, at most 6 calls at a time and at most
+9. **Load.** A report refresh reads each object with its own call, at most 6 calls at a time and at most
    5,000 objects per refresh. Is that acceptable, or do you want lower limits?
-9. **Hosting.** Where can we host `widget.html` so 3DDashboard can load it, and how do we register it as
-   an Additional App for a small pilot group?
+10. **Hosting.** Where can we host `widget.html` so 3DDashboard can load it, and how do we register it as
+    an Additional App for a small pilot group?
 
 ## How you can check a path yourself (5 minutes, read-only)
 

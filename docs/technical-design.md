@@ -43,7 +43,7 @@ ESLint (`eslint-plugin-boundaries`) enforces this table; `scripts/static-scan.mj
 
 ## 4. Configuration and settings
 
-- `config/endpoints.json`, `config/app.json`, `config/platform.json`, `config/platform-values.json`: build-time JSON, strictly validated at start-up. `platform-values.json` holds every value to verify on the platform (3DSpace address, endpoint paths, attribute names); `src/api/platform-values.ts` merges it into the others.
+- `config/endpoints.json`, `config/app.json`, `config/platform.json`, `config/platform-values.json`: build-time JSON, strictly validated at start-up. `platform-values.json` holds the defaults (`TODO_VERIFY`) of every value to verify on the platform (3DSpace address, endpoint paths, attribute names). Inside 3DDashboard the real values come from the widget settings (`scripts/widget-preferences.ts` declares them; `src/widget.ts` applies them once at start through `usePlatformValues`); `src/api/platform-values.ts` merges the active values into the endpoint templates, the platform config and the model.
 - Datasets and boards: versioned JSON (`schemaVersion: 1`), validated on load and import (`config-store/datasets.ts`, `config-store/boards.ts`).
 - Storage: `localStorage` in the standalone page (best effort), widget preferences inside 3DDashboard (`config-store/widget-preferences.ts`: two fixed names, size cap). The UI talks to one `KeyValueStorage`, chosen by the entry.
 - Board files (`kind: "insight-widget/boards"`) embed the datasets they use; import renames clashing datasets instead of overwriting.

@@ -78,7 +78,7 @@ function endpointUses(): Map<string, string> {
 }
 
 /** The PLATFORM APIS block of the map. `sources` holds each bundled source module's code. */
-export function apiNotes(sources: ReadonlyMap<string, string>): string[] {
+export function apiNotes(sources: ReadonlyMap<string, string>, widget: boolean): string[] {
   const values = readJson('config/platform-values.json') as { spaceUrl: { value: string }; endpoints: Record<string, { path: string }> };
   const endpoints = Object.fromEntries(
     Object.entries((readJson('config/endpoints.json') as { endpoints: Record<string, Omit<Endpoint, 'path'>> }).endpoints).map(([key, ep]) => [key, { ...ep, path: values.endpoints[key]?.path ?? '(no path in config/platform-values.json)' }]),
@@ -103,9 +103,18 @@ export function apiNotes(sources: ReadonlyMap<string, string>): string[] {
     `  PLATFORM APIS this page may call (${Object.keys(endpoints).length} endpoints, config/endpoints.json)`,
     '  Every call goes through the read-only gateway (src/api/gateway/), which allows only these',
     '  endpoints and no PUT, PATCH or DELETE (CLAUDE.md rules 1, 2 and 6). Paths are relative to the',
-    `  service URL (${services}). The address and the paths come from config/platform-values.json;`,
+    `  service URL (${services}). Shown here: the defaults of config/platform-values.json;`,
     '  "TODO_VERIFY" = not yet checked on our platform.',
-    `  Live calls are ${app.liveTransportEnabled ? 'ON' : 'OFF'} (liveTransportEnabled in config/app.json)${app.liveTransportEnabled ? '' : ': the page answers every request from the built-in synthetic data'}.`,
+    ...(!widget
+      ? ['  Live calls: none. This standalone page always answers from the built-in synthetic data.']
+      : app.liveTransportEnabled
+        ? [
+            '  Live calls: allowed by this build (liveTransportEnabled in config/app.json), but only when the',
+            '  widget setting "Live connection" is on, the 3DSpace address and every path are filled in the',
+            '  widget settings without TODO_VERIFY (they replace the defaults above) and a security context',
+            '  is set. Otherwise the page answers every request from the built-in synthetic data.',
+          ]
+        : ['  Live calls: OFF (liveTransportEnabled in config/app.json): the page answers every request from the built-in synthetic data.']),
     `      ${'endpoint'.padEnd(20)} ${'method'.padEnd(5)} ${'service'.padEnd(8)} path / what it is for`,
     ...rows.flat(),
     '',
@@ -139,7 +148,7 @@ export function outputNotes(page: string, widget: boolean): Plugin {
   const sources = new Map<string, string>();
   const libraries = new Map<string, string>();
   // In widget.html the script comes last, in the body (vite.config.ts, classicScript).
-  const HEAD = { key: 'head' as const, map: 'HEAD: security policy and title' };
+  const HEAD = { key: 'head' as const, map: widget ? 'HEAD: title and the widget settings (3DDashboard preferences, scripts/widget-preferences.ts)' : 'HEAD: security policy and title' };
   const CODE = { key: 'code' as const, map: 'APP CODE: one readable (not minified) script; "MODULE src/…" comments mark where each source module starts' };
   const STYLES = { key: 'styles' as const, map: 'STYLES' };
   const BODY = { key: 'body' as const, map: 'BODY: the element the app is mounted on' };
@@ -182,7 +191,7 @@ export function outputNotes(page: string, widget: boolean): Plugin {
         '  read and change the source in src/, not this file. Sections of this page:',
         ...SECTIONS.map((x, i) => `    ${i + 1}. ${x.map}`),
         '',
-        ...apiNotes(sources),
+        ...apiNotes(sources, widget),
         '',
         `  Libraries bundled in the app code (${libs.length}, see THIRD_PARTY.md): ${libs.join(', ')}`,
         '',

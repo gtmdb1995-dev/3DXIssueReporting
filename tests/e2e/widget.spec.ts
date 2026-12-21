@@ -57,7 +57,7 @@ test('inside 3DDashboard with the live connection off: synthetic data, settings 
   const { requests, errors } = watch(page);
   await fakeDashboard(page);
   await page.goto(url);
-  await expect(page.getByTestId('banner')).toContainText('Live connection not active: The live connection is switched off');
+  await expect(page.getByTestId('banner')).toContainText('Live connection not active: the widget setting "Live connection" is off');
   await expect(page.getByTestId('mode')).toHaveText('Offline');
 
   await page.getByTestId('import-board').setInputFiles(board);
@@ -97,4 +97,48 @@ test('inside 3DDashboard: starts even when onLoad never comes, and logs its star
   expect(logs.join('\n')).toContain('no onLoad within 3 s');
   expect(requests).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+/** Every platform value filled in, as an admin would in the widget settings (invented test values). */
+const filledIn: Record<string, string> = {
+  spaceUrl: 'https://platform.test/3dspace',
+  path_issueSearch: 'resources/v1/modeler/dsiss/issue/search',
+  path_issueRead: 'resources/v1/modeler/dsiss/issue/{id}',
+  path_changeActionSearch: 'resources/v1/modeler/dslc/changeaction/search',
+  path_changeActionRead: 'resources/v1/modeler/dslc/changeaction/{id}',
+  path_engItemSearch: 'resources/v1/modeler/dseng/dseng:EngItem/search',
+  path_engItemRead: 'resources/v1/modeler/dseng/dseng:EngItem/{id}',
+  path_contextSearch: 'resources/v1/test/context/search',
+  path_contextRead: 'resources/v1/test/context/{id}',
+};
+
+test('inside 3DDashboard: switched on but a path still TODO_VERIFY, it stays offline and names it', async ({ page }) => {
+  const { requests, errors } = watch(page);
+  const partial = Object.fromEntries(Object.entries(filledIn).filter(([name]) => name !== 'path_contextRead'));
+  await fakeDashboard(page, { ...partial, liveConnection: 'true', securityContext: 'Role.Org.Space' });
+  await page.goto(url);
+  await expect(page.getByTestId('banner')).toContainText('endpoint "contextRead": path not verified yet (TODO_VERIFY)');
+  await expect(page.getByTestId('mode')).toHaveText('Offline');
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('inside 3DDashboard: every value filled in and switched on, it tries the platform module (no rebuild)', async ({ page }) => {
+  const { requests, errors } = watch(page);
+  await fakeDashboard(page, { ...filledIn, liveConnection: 'true', securityContext: 'Role.Org.Space' });
+  await page.goto(url);
+  // The fake dashboard has no AMD loader, so loading WAFData fails: proof that every lock opened.
+  await expect(page.getByTestId('banner')).toContainText('Could not connect to the platform');
+  await expect(page.getByTestId('banner')).toContainText('inside 3DDashboard');
+  await expect(page.getByTestId('mode')).toHaveText('Offline');
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('widget.html declares its settings: live switch off, one setting per platform value', async ({ page }) => {
+  await page.goto(url);
+  const prefs = await page.evaluate(() => [...document.querySelectorAll('widget\\:preference')].map((p) => [p.getAttribute('name'), p.getAttribute('type'), p.getAttribute('defaultValue') ?? p.getAttribute('defaultvalue')]));
+  expect(prefs.length).toBe(4 + 1 + 8 + 12);
+  expect(prefs[0]).toEqual(['liveConnection', 'boolean', 'false']);
+  expect(prefs).toContainEqual(['path_issueSearch', 'text', 'TODO_VERIFY/resources/v1/modeler/dsiss/issue/search']);
 });

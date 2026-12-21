@@ -1,6 +1,7 @@
 // Fails the build if dist/ is not exactly two self-contained pages (CLAUDE.md rules 3 and 4):
 // index.html (standalone, offline, connect-src 'none') and widget.html (3DDashboard entry),
-// each with the notes for readers (scripts/output-notes.ts): map, platform API list, SECTION and MODULE comments.
+// each with the notes for readers (scripts/output-notes.ts): map, platform API list, SECTION and MODULE comments,
+// and in widget.html the widget settings (scripts/widget-preferences.ts).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,6 +11,14 @@ const dist = fileURLToPath(new URL('../dist/', import.meta.url));
 const errors = [];
 /** @type {Record<string, unknown>} */
 const ENDPOINTS = JSON.parse(readFileSync(fileURLToPath(new URL('../config/endpoints.json', import.meta.url)), 'utf8')).endpoints;
+/** @type {{ endpoints: Record<string, unknown>, attributes: Record<string, unknown> }} */
+const VALUES = JSON.parse(readFileSync(fileURLToPath(new URL('../config/platform-values.json', import.meta.url)), 'utf8'));
+/** The widget settings of the values (src/api/platform-values.ts, valueSettings). */
+const SETTING_NAMES = [
+  'spaceUrl',
+  ...Object.keys(VALUES.endpoints).filter((k) => !k.startsWith('_')).map((k) => `path_${k}`),
+  ...Object.keys(VALUES.attributes).filter((k) => !k.startsWith('_')).map((k) => `attr_${k.replace('.', '_')}`),
+];
 
 const files = readdirSync(dist, { recursive: true, withFileTypes: true })
   .filter((d) => d.isFile())
@@ -65,6 +74,18 @@ for (const page of PAGES) {
   const missing = Object.keys(ENDPOINTS).filter((key) => !new RegExp(`\\n {6}${key} `).test(notes));
   if (!notes.includes('PLATFORM APIS this page may call') || missing.length) {
     errors.push(`dist/${page}: the map lacks the platform API list${missing.length ? ` (missing ${missing.join(', ')})` : ''}`);
+  }
+  // widget.html declares its settings (scripts/widget-preferences.ts): the live switch off by default
+  // and one setting per value of config/platform-values.json. index.html has none.
+  if (page === 'widget.html') {
+    const block = /<widget:preferences>([\s\S]*?)<\/widget:preferences>/.exec(html)?.[1] ?? '';
+    const names = [...block.matchAll(/ name="([^"]+)"/g)].map((m) => m[1]);
+    const wanted = ['liveConnection', 'securityContext', 'insightBoards', 'insightDatasets', ...SETTING_NAMES];
+    const lacking = wanted.filter((n) => !names.includes(n));
+    if (lacking.length) errors.push(`dist/widget.html: widget settings missing: ${lacking.join(', ')}`);
+    if (!/name="liveConnection"[^>]*defaultValue="false"/.test(block)) errors.push('dist/widget.html: the "Live connection" setting must be off by default');
+  } else if (html.includes('<widget:preferences>')) {
+    errors.push(`dist/${page}: must not declare widget settings`);
   }
   if (page === 'index.html' && !/http-equiv="Content-Security-Policy"[^>]*connect-src 'none'/.test(html)) {
     errors.push("dist/index.html: missing CSP meta with connect-src 'none'");

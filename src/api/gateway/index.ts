@@ -6,5 +6,7 @@
 export { ReadOnlyGateway, GatewayRejection } from './read-only-gateway';
 export { RequestLog, type RequestLogEntry } from './request-log';
 export { parseEndpointConfig, EndpointConfigError } from './endpoint-config';
-export { endpointConfig } from './endpoints';
-export { createGateway, createLiveGateway, liveProblems, LiveDisabledError, platformConfig, securityContextHeader, type AmdRequire } from './create';
+export { endpointConfig, activeEndpointConfig } from './endpoints';
+export { createGateway, createLiveGateway, liveProblems, LiveDisabledError, platformConfig, activePlatformConfig, securityContextHeader, type AmdRequire } from './create';
+// The platform values the gateway sends to: the widget applies its settings once, at start.
+export { LIVE_SETTINGS, usePlatformValues, valuesFromSettings } from '../platform-values';

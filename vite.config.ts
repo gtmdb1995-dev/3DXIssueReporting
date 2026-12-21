@@ -1,13 +1,14 @@
 /**
  * Build of the two widget pages: dist/index.html (standalone, offline) and, with `--mode widget`,
- * dist/widget.html (3DDashboard entry). Each is one self-contained, readable (not minified) file
- * with notes for readers: the module map, the platform API list and SECTION/MODULE comments
+ * dist/widget.html (3DDashboard entry, with its settings: scripts/widget-preferences.ts). Each is
+ * one self-contained, readable (not minified) file with notes for readers: the module map, the platform API list and SECTION/MODULE comments
  * (scripts/output-notes.ts). scripts/check-dist.mjs checks the result.
  */
 import { defineConfig, type Plugin } from 'vite';
 import vue from '@vitejs/plugin-vue';
 import { viteSingleFile } from 'vite-plugin-singlefile';
 import { outputNotes } from './scripts/output-notes';
+import { widgetPreferencesPlugin } from './scripts/widget-preferences';
 
 // Strict CSP for the built file only (the dev server needs its own scripts and websocket).
 // connect-src 'none' makes the browser itself block any network call from the standalone page.
@@ -61,7 +62,7 @@ function classicScript(): Plugin {
 // on-premise web server (docs/admin-install.md).
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [vue(), ...(mode === 'widget' ? [] : [buildCsp()]), viteSingleFile({ removeViteModuleLoader: true }), ...(mode === 'widget' ? [classicScript()] : []), outputNotes(mode === 'widget' ? 'widget.html, the 3DDashboard entry' : 'index.html, the standalone page (offline, synthetic data)', mode === 'widget')],
+  plugins: [vue(), ...(mode === 'widget' ? [widgetPreferencesPlugin()] : [buildCsp()]), viteSingleFile({ removeViteModuleLoader: true }), ...(mode === 'widget' ? [classicScript()] : []), outputNotes(mode === 'widget' ? 'widget.html, the 3DDashboard entry' : 'index.html, the standalone page (offline, synthetic data)', mode === 'widget')],
   build: {
     outDir: 'dist',
     emptyOutDir: mode !== 'widget',

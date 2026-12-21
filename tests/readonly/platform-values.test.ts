@@ -1,12 +1,13 @@
 // @vitest-environment node
-// config/platform-values.json: the one file with every value to verify on our platform. The
-// repository copy keeps everything unverified, a mistake in it stops the app, and the lock holds.
-import { describe, expect, it } from 'vitest';
+// The values to verify on our platform: config/platform-values.json (defaults, TODO_VERIFY in git)
+// and the widget settings that carry the real ones in 3DDashboard. The repository copy keeps
+// everything unverified, a mistake in it stops the app, and the lock holds.
+import { describe, expect, it, vi } from 'vitest';
 import rawEndpoints from '../../config/endpoints.json';
 import raw from '../../config/platform-values.json';
 import { liveProblems, platformConfig } from '../../src/api/gateway';
 import { CONCEPTS, classLabel, conceptOf } from '../../src/api/platform-model';
-import { parsePlatformValues, platformValues, PlatformValuesError, verifiedField, withPaths } from '../../src/api/platform-values';
+import { defaultPlatformValues as platformValues, parsePlatformValues, PlatformValuesError, valuesFromSettings, valueSettings, verifiedField, withPaths } from '../../src/api/platform-values';
 
 const clone = (): Record<string, unknown> => JSON.parse(JSON.stringify(raw));
 
@@ -110,5 +111,95 @@ describe('classifications Engineering Main Issue and Engineering Sub Issue', () 
 
   it('Input Milestone is the former Milestone Review: same internal name, so saved reports keep working', () => {
     expect(conceptOf('Issue').attributes.filter((a) => /milestone/i.test(a.name)).map((a) => a.name)).toEqual(['milestoneReview']);
+  });
+});
+
+describe('the values as widget settings (3DDashboard preferences)', () => {
+  const settings = valueSettings();
+
+  it('one setting per value, labelled, with the file value as default', () => {
+    expect(settings).toHaveLength(1 + Object.keys(platformValues.paths).length + Object.keys(platformValues.fields).length);
+    expect(settings[0]).toEqual({ name: 'spaceUrl', label: '3DSpace address', defaultValue: 'TODO_VERIFY' });
+    expect(settings).toContainEqual({ name: 'path_issueSearch', label: 'Path: find Issues', defaultValue: 'TODO_VERIFY/resources/v1/modeler/dsiss/issue/search' });
+    expect(settings).toContainEqual({ name: 'attr_ChangeAction_spentHours', label: 'Change Action attribute: Spent hours', defaultValue: 'TODO_VERIFY:Spent_hoursCCMAttr' });
+    expect(new Set(settings.map((x) => x.name)).size).toBe(settings.length);
+    for (const x of settings) expect(x.name).toMatch(/^[A-Za-z][A-Za-z0-9_]*$/);
+  });
+
+  it('reads the settings; an empty, missing or multi-line one keeps its (locked) default', () => {
+    const prefs: Record<string, unknown> = {
+      spaceUrl: ' https://platform.test/3dspace ',
+      path_issueSearch: 'resources/v1/modeler/dsiss/issue/search',
+      path_issueRead: '',
+      path_changeActionRead: 'a\nb',
+      attr_Issue_changeCategory: 'Change_CategoryCCMAttr',
+      attr_Item_mass: 42,
+    };
+    const v = valuesFromSettings((n) => prefs[n]);
+    expect(v.spaceUrl).toBe('https://platform.test/3dspace');
+    expect(v.paths.issueSearch).toBe('resources/v1/modeler/dsiss/issue/search');
+    expect(v.paths.issueRead).toBe(platformValues.paths.issueRead);
+    expect(v.paths.changeActionRead).toBe(platformValues.paths.changeActionRead);
+    expect(v.fields['Issue.changeCategory']).toBe('Change_CategoryCCMAttr');
+    expect(v.fields['Item.mass']).toBe('TODO_VERIFY:mass');
+    expect(Object.isFrozen(v.paths)).toBe(true);
+  });
+
+  it('with no settings at all, the values are the defaults: locked', () => {
+    expect(valuesFromSettings(() => undefined)).toEqual(platformValues);
+  });
+});
+
+describe('applying the widget settings at start', () => {
+  /** Fresh modules, so the values are applied on a clean slate. */
+  async function fresh() {
+    vi.resetModules();
+    const values = await import('../../src/api/platform-values');
+    const gateway = await import('../../src/api/gateway');
+    const builders = await import('../../src/api/builders/endpoints');
+    const model = await import('../../src/api/platform-model');
+    return { values, gateway, builders, model };
+  }
+  const verified = (all: boolean): Record<string, string> => ({
+    spaceUrl: 'https://platform.test/3dspace',
+    ...Object.fromEntries(Object.entries(platformValues.paths).filter(([k]) => all || k !== 'contextRead').map(([k, p]) => [`path_${k}`, p.replace('TODO_VERIFY/', '')])),
+    attr_Issue_changeCategory: 'Change_CategoryCCMAttr',
+  });
+
+  it('builders, gateway and model use the applied values; the lock opens only when every path is filled in', async () => {
+    const { values, gateway, builders, model } = await fresh();
+    const partial = verified(false);
+    values.usePlatformValues(values.valuesFromSettings((n) => partial[n]));
+    expect(builders.endpoint('issueSearch').path).toBe('resources/v1/modeler/dsiss/issue/search');
+    expect(gateway.activeEndpointConfig().endpoints.issueSearch?.path).toBe('resources/v1/modeler/dsiss/issue/search');
+    expect(gateway.activePlatformConfig().services).toEqual({ '3dspace': 'https://platform.test/3dspace' });
+    expect(model.conceptOf('Issue').attributes.find((a) => a.name === 'changeCategory')?.field).toBe('Change_CategoryCCMAttr');
+    expect(gateway.liveProblems(true)).toEqual(['endpoint "contextRead": path not verified yet (TODO_VERIFY)']);
+    // The repository defaults are untouched (Node.js passport login, tests).
+    expect(gateway.endpointConfig.endpoints.issueSearch?.path).toBe('TODO_VERIFY/resources/v1/modeler/dsiss/issue/search');
+    expect(gateway.platformConfig.services).toEqual({ '3dspace': 'TODO_VERIFY' });
+  });
+
+  it('every path and the address filled in: no problem left (the widget still needs its switch and a security context)', async () => {
+    const { values, gateway } = await fresh();
+    const all = verified(true);
+    values.usePlatformValues(values.valuesFromSettings((n) => all[n]));
+    expect(gateway.liveProblems(true)).toEqual([]);
+    expect(gateway.liveProblems(false)).toEqual(['The live connection is switched off ("liveTransportEnabled": false in config/app.json)']);
+  });
+
+  it('applies once only, and an unsafe path stops the gateway (fails closed)', async () => {
+    const { values, gateway } = await fresh();
+    values.usePlatformValues(values.valuesFromSettings((n) => (n === 'path_issueRead' ? '../admin/{id}' : undefined)));
+    expect(() => values.usePlatformValues(values.defaultPlatformValues)).toThrow(/already applied/);
+    expect(() => gateway.activeEndpointConfig()).toThrow(/issueRead/);
+    expect(() => gateway.createGateway({ asOf: '2026-01-01' })).toThrow(/issueRead/);
+  });
+
+  it('a 3DSpace address that is not https keeps it locked', async () => {
+    const { values, gateway } = await fresh();
+    const all: Record<string, string> = { ...verified(true), spaceUrl: 'http://platform.test/3dspace' };
+    values.usePlatformValues(values.valuesFromSettings((n) => all[n]));
+    expect(gateway.liveProblems(true)).toEqual(['service "3dspace": must use https']);
   });
 });

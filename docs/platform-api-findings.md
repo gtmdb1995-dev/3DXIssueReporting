@@ -6,8 +6,9 @@ Issue Web Services `dsiss` v1.4.0, Change Action Web Services `dslc` v1.13.0, En
 `dseng` v1.4.1. Nothing has been called on a real platform yet.
 
 Every value to verify (the 3DSpace address, the documented paths behind a `TODO_VERIFY/` prefix, and the
-platform names of custom and classification attributes behind `TODO_VERIFY:`) is in one file,
-**`config/platform-values.json`**, with a note per entry on what it is and how to check it. The prefix on
+platform names of custom and classification attributes behind `TODO_VERIFY:`) has its default in
+**`config/platform-values.json`**, with a note per entry on what it is and how to check it. The real
+values are entered by the platform admin in the widget's settings in 3DDashboard and never go into git. The prefix on
 the address and paths keeps the live transport locked (CLAUDE.md rule 6). The platform spike removes it
 after calling each one on our test environment. `config/endpoints.json` keeps which calls are allowed
 (method, service). The questions for the platform admin are in `docs/platform-admin-brief.md`.
@@ -75,8 +76,8 @@ Saved boards that filter on the old names need the same change.
 ## 4. Still open (needs the platform or the owner)
 
 1. **Run the spike.** Call each GET above once on the test environment, compare the responses with
-   `src/api/platform-mapping.ts`, then remove the `TODO_VERIFY/` prefixes and set the 3DSpace URL in
-   `config/platform-values.json`.
+   `src/api/platform-mapping.ts`, then enter the 3DSpace URL and the checked paths (without the
+   `TODO_VERIFY/` prefix) in the widget settings.
 2. **Date format.** The mapping reads ISO dates and `M/D/YYYY h:mm:ss AM`; check what our 3DSpace returns.
 3. **`$searchStr` syntax.** Free text only, or also field conditions (state, owner)? If the latter, the
    builders can push filters to the platform and save many reads.

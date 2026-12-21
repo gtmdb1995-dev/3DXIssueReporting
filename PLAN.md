@@ -157,7 +157,7 @@ insight-widget/
 ├─ .env.example              # passport login settings (placeholders; .env is git-ignored)
 ├─ config/
 │  ├─ endpoints.json         # the only endpoints the gateway allows (method, service)
-│  ├─ platform-values.json   # every value to verify: 3DSpace address, paths, attribute names (TODO_VERIFY)
+│  ├─ platform-values.json   # defaults of the values to verify (TODO_VERIFY); real ones in the widget settings
 │  ├─ platform.json          # the WAFData module, timeout, preference cap
 │  ├─ app.json               # transport, live lock, page size, caps
 │  └─ reports/               # team reports (boards + datasets) shipped with the widget
@@ -181,7 +181,8 @@ insight-widget/
 │  ├─ config-store/          # boards/datasets JSON, team reports, widget preferences
 │  └─ export/                # CSV, XLSX, PowerPoint
 ├─ scripts/                  # check-dist, output-notes (map + API list in the output),
-│                            # static-scan, security-package, passport-check
+│                            # widget-preferences (the widget settings), static-scan,
+│                            # security-package, passport-check
 ├─ test/                     # committed test build of the two pages (see test/README.md)
 ├─ tests/
 │  ├─ unit/
@@ -234,7 +235,7 @@ Visual builder (KPI, bar, stacked bar, line, donut, table, pivot), board layout 
 **M6 – Platform readiness (no connection yet)**
 `WafDataTransport` implemented behind the flag (disabled), `widget.html` entry, widget preference storage adapter, docs drafted (user, admin, technical, security).
 *Done when:* the security review package can be assembled from repo contents.
-*As built:* the live transport is locked twice (`liveTransportEnabled: false` and any `TODO_VERIFY` path or URL, `config/platform.json` holds the service URLs). The owner approved one narrow write exception: the widget saves its own boards and datasets as two widget preferences, size-capped, through `src/config-store/widget-preferences.ts` only (CLAUDE.md rule 1, scan rule `preference-write`). Docs in `docs/`; `npm run security-package` assembles the package and fails if anything is missing or the scan finds anything.
+*As built:* the live transport is locked twice (`liveTransportEnabled: false` and any `TODO_VERIFY` path or URL, `config/platform.json` holds the service URLs). *Update 2026-12-21:* the platform values are widget settings that the admin fills in on the platform (no rebuild, nothing real in git); the build allows live (`liveTransportEnabled: true`), and the widget stays locked until its *Live connection* setting is on, every address and path is filled in without `TODO_VERIFY`, and a security context is set. The owner approved one narrow write exception: the widget saves its own boards and datasets as two widget preferences, size-capped, through `src/config-store/widget-preferences.ts` only (CLAUDE.md rule 1, scan rule `preference-write`). Docs in `docs/`; `npm run security-package` assembles the package and fails if anything is missing or the scan finds anything.
 
 **M7 – Report editor (Power BI-like)**
 Build visuals by picking a type and dragging or clicking fields onto wells (X-axis, Values, Legend, Filters, Columns), with one field list that holds the root object type and the objects one or two relationships away. Datasets stay for calculated fields ("Datasets (advanced)") and can be the root of a report.

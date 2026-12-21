@@ -33,7 +33,8 @@ export const ITEM_TYPES = ['Engineering Item', 'Document'] as const;
 /** The object types an Issue or Change Action is worked on in context of (our data model). */
 const CONTEXT_TYPES = ['DSKSystem', 'Design Space Reference', 'Manufacturing Space Reference'] as const;
 /**
- * Known values of the classification attribute "Milestone Review", in review order. Only an
+ * Known values of the classification attribute Input_MilestoneCCMAttr ("Input Milestone", the
+ * milestone review an Issue was raised for), in review order. Only an
  * order hint: any other value the platform returns is shown and can be filtered on as well.
  */
 const MILESTONE_REVIEWS = ['PDR', 'CDR'] as const;
@@ -42,13 +43,15 @@ const MILESTONE_REVIEWS = ['PDR', 'CDR'] as const;
  * The classification our Issues use, and its attributes as the platform names them. The platform
  * adds "CCMAttr" to each name; the label shown drops it and reads "_" as a space (`classLabel`).
  * Their values are not known yet, so they are text: whatever the platform returns is shown,
- * grouped and filtered on.
+ * grouped and filtered on. The fourth, Input_MilestoneCCMAttr, is the attribute the widget has
+ * always called "Milestone Review" (owner, 2026-12-21): it keeps its internal name
+ * `milestoneReview`, so saved reports keep working, and is shown as "Input Milestone".
  */
+export const INPUT_MILESTONE = 'Input_MilestoneCCMAttr';
 export const ISSUE_CLASSIFICATION = 'Engineering Main Issue';
 const ISSUE_CLASS_ATTRIBUTES = [
   { name: 'changeCategory', platformName: 'Change_CategoryCCMAttr', dataType: 'string' },
   { name: 'externalInputId', platformName: 'External_Input_IDCCMAttr', dataType: 'string' },
-  { name: 'inputMilestone', platformName: 'Input_MilestoneCCMAttr', dataType: 'string' },
   { name: 'issueNature', platformName: 'Issue_NatureCCMAttr', dataType: 'string' },
 ] as const;
 
@@ -105,12 +108,13 @@ export const CONCEPTS: readonly MappedConcept[] = [
       attr('created', 'Created', 'date', 'Creation Date'),
       attr('dueDate', 'Due Date', 'date', 'Due Completion Date'),
       attr('closedDate', 'Closed Date', 'date', 'Actual End Date'),
-      // Classification attribute; where the read service returns it is not documented: VERIFY.
-      attr('milestoneReview', 'Milestone Review', 'enum', verifiedField('Issue.milestoneReview'), MILESTONE_REVIEWS),
+      // Classification "Engineering Main Issue", Input_MilestoneCCMAttr (formerly shown as
+      // "Milestone Review"); where the read service returns it is not documented: VERIFY.
+      attr('milestoneReview', classLabel(INPUT_MILESTONE), 'enum', verifiedField('Issue.milestoneReview'), MILESTONE_REVIEWS),
       // Our switch that puts an Issue on the escalation list (a custom attribute): its real name
       // and where the read service returns it are not known yet: VERIFY in the spike.
       attr('escalated', 'Escalation', 'bool', verifiedField('Issue.escalated')),
-      // Classification "Engineering Main Issue": where the read service returns these: VERIFY.
+      // The other attributes of "Engineering Main Issue": where the read service returns them: VERIFY.
       ...ISSUE_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`Issue.${a.name}`))),
     ],
   },

@@ -5340,9 +5340,9 @@ var platform_values_default = {
 	attributes: {
 		"_readMe": "The name under which the Issue or item read answer (see issueRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
 		"Issue.milestoneReview": {
-			"_what": "Shown as \"Milestone Review\" (PDR, CDR, ...).",
-			"_howToCheck": "Look for this attribute in an issueRead answer. If it is not there, ask the admin which $fields value or service returns classification attributes.",
-			"field": "TODO_VERIFY:Milestone Review"
+			"_what": "Shown as \"Input Milestone\" (PDR, CDR, ...): the milestone review an Issue was raised for. Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr. (The widget used to call it Milestone Review.)",
+			"_howToCheck": "Look for Input_MilestoneCCMAttr in an issueRead answer of an Issue with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
+			"field": "TODO_VERIFY:Input_MilestoneCCMAttr"
 		},
 		"Issue.escalated": {
 			"_what": "Shown as \"Escalation\": our yes/no switch that puts an Issue on the escalation list.",
@@ -5358,11 +5358,6 @@ var platform_values_default = {
 			"_what": "Shown as \"External Input ID\". Classification \"Engineering Main Issue\", attribute External_Input_IDCCMAttr.",
 			"_howToCheck": "As Change Category, for External_Input_IDCCMAttr.",
 			"field": "TODO_VERIFY:External_Input_IDCCMAttr"
-		},
-		"Issue.inputMilestone": {
-			"_what": "Shown as \"Input Milestone\". Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr.",
-			"_howToCheck": "As Change Category, for Input_MilestoneCCMAttr.",
-			"field": "TODO_VERIFY:Input_MilestoneCCMAttr"
 		},
 		"Issue.issueNature": {
 			"_what": "Shown as \"Issue Nature\". Classification \"Engineering Main Issue\", attribute Issue_NatureCCMAttr.",
@@ -5485,6 +5480,7 @@ var CONTEXT_TYPES = [
 	"Manufacturing Space Reference"
 ];
 var MILESTONE_REVIEWS = ["PDR", "CDR"];
+var INPUT_MILESTONE = "Input_MilestoneCCMAttr";
 var ISSUE_CLASS_ATTRIBUTES = [
 	{
 		name: "changeCategory",
@@ -5494,11 +5490,6 @@ var ISSUE_CLASS_ATTRIBUTES = [
 	{
 		name: "externalInputId",
 		platformName: "External_Input_IDCCMAttr",
-		dataType: "string"
-	},
-	{
-		name: "inputMilestone",
-		platformName: "Input_MilestoneCCMAttr",
 		dataType: "string"
 	},
 	{
@@ -5543,7 +5534,7 @@ var CONCEPTS = [
 			attr("created", "Created", "date", "Creation Date"),
 			attr("dueDate", "Due Date", "date", "Due Completion Date"),
 			attr("closedDate", "Closed Date", "date", "Actual End Date"),
-			attr("milestoneReview", "Milestone Review", "enum", verifiedField("Issue.milestoneReview"), MILESTONE_REVIEWS),
+			attr("milestoneReview", classLabel(INPUT_MILESTONE), "enum", verifiedField("Issue.milestoneReview"), MILESTONE_REVIEWS),
 			attr("escalated", "Escalation", "bool", verifiedField("Issue.escalated")),
 			...ISSUE_CLASS_ATTRIBUTES.map((a) => attr(a.name, classLabel(a.platformName), a.dataType, verifiedField(`Issue.${a.name}`)))
 		]
@@ -6163,25 +6154,17 @@ var ISSUE_NATURES = [
 	["Question", 1.5],
 	["Request", 1]
 ];
-var INPUT_MILESTONES = [
-	["PDR", 3],
-	["CDR", 4],
-	["TRR", 1.5],
-	["", 1]
-];
 function addClassification(seed, objects) {
 	const rng = new Random(seed * 6151 + 47);
 	objects.forEach((o, i) => {
 		if (o.concept !== "Issue") return;
 		const external = rng.chance(.35);
-		const inputMilestone = rng.weighted(INPUT_MILESTONES);
 		objects[i] = {
 			...o,
 			attributes: {
 				...o.attributes,
 				changeCategory: rng.weighted(CHANGE_CATEGORIES),
 				externalInputId: external ? `EXT-${String(rng.int(1e3, 99999)).padStart(5, "0")}` : null,
-				inputMilestone: inputMilestone || null,
 				issueNature: rng.weighted(ISSUE_NATURES)
 			}
 		};
@@ -13132,14 +13115,14 @@ var teamReports = parseLibrary(Object.assign({
 		kind: "insight-widget/boards",
 		status: "active",
 		owner: "Standard report",
-		description: "Readiness for the milestone reviews (classification attribute Milestone Review: PDR, CDR, and any other value it gets). The PDR and CDR tabs are examples: copy the report and add a tab per review.",
+		description: "Readiness for the milestone reviews (classification attribute Input Milestone: PDR, CDR, and any other value it gets). The PDR and CDR tabs are examples: copy the report and add a tab per review.",
 		boards: [{
 			"schemaVersion": 1,
 			"id": "stdMilestones",
 			"name": "Milestone reviews",
 			"filters": [{
 				"field": "milestoneReview",
-				"label": "Milestone Review",
+				"label": "Input Milestone",
 				"values": []
 			}, {
 				"field": "state",

@@ -20,7 +20,7 @@ All settings are files in `config/`, read at build time. They are checked when t
 | `app.json` | `readConcurrency` | 6 | Platform calls in flight at once, per refresh. |
 | `platform-values.json` | `spaceUrl.value` | `TODO_VERIFY` | Base URL of 3DSpace, `https` only. |
 | `platform-values.json` | `endpoints.*.path` | `TODO_VERIFY/resources/v1/modeler/...` | Paths of the read-only GET calls (search and read for Issue, Change Action, Engineering Item, context), documented for R2026x. Remove the `TODO_VERIFY/` prefix once verified. |
-| `platform-values.json` | `attributes.*.field` | `TODO_VERIFY:<name>` | Platform names of custom and classification attributes (Milestone Review, Escalation, the four *Engineering Main Issue* attributes, mass). Not a lock: an unverified one stays empty live. |
+| `platform-values.json` | `attributes.*.field` | `TODO_VERIFY:<name>` | Platform names of custom and classification attributes (Escalation, the four *Engineering Main Issue* attributes, mass). Not a lock: an unverified one stays empty live. |
 | `endpoints.json` | `endpoints.*` | GET on `3dspace` | Which calls the gateway allows and how (method, service). No need to change. |
 | `platform.json` | `wafdataModule` | `DS/WAFData/WAFData` | Module name of the platform's request library. |
 | `platform.json` | `requestTimeoutMs` | 30000 | Timeout per platform call. |

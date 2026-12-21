@@ -89,11 +89,15 @@ describe('classification Engineering Main Issue', () => {
     expect(classLabel(platformName)).toBe(label);
   });
 
-  it('the four attributes are on the Issue, as text, read from the field in the values file', () => {
+  it('the four attributes are on the Issue, read from the field in the values file', () => {
     const issue = conceptOf('Issue');
-    const attrs = ['changeCategory', 'externalInputId', 'inputMilestone', 'issueNature'].map((n) => issue.attributes.find((a) => a.name === n));
+    const attrs = ['changeCategory', 'externalInputId', 'milestoneReview', 'issueNature'].map((n) => issue.attributes.find((a) => a.name === n));
     expect(attrs.map((a) => a?.displayName)).toEqual(['Change Category', 'External Input ID', 'Input Milestone', 'Issue Nature']);
     expect(attrs.map((a) => a?.field)).toEqual(['TODO_VERIFY:Change_CategoryCCMAttr', 'TODO_VERIFY:External_Input_IDCCMAttr', 'TODO_VERIFY:Input_MilestoneCCMAttr', 'TODO_VERIFY:Issue_NatureCCMAttr']);
-    for (const a of attrs) expect(a?.dataType).toBe('string');
+    expect(attrs.map((a) => a?.dataType)).toEqual(['string', 'string', 'enum', 'string']);
+  });
+
+  it('Input Milestone is the former Milestone Review: same internal name, so saved reports keep working', () => {
+    expect(conceptOf('Issue').attributes.filter((a) => /milestone/i.test(a.name)).map((a) => a.name)).toEqual(['milestoneReview']);
   });
 });

@@ -53,8 +53,7 @@ all we need.
    `Change_CategoryCCMAttr`, `External_Input_IDCCMAttr`, `Input_MilestoneCCMAttr` and
    `Issue_NatureCCMAttr`. When the Issue web service reads one Issue, **under which names does it return
    these**, and is a `$fields` option needed for them (for example `$fields=customerAttributes`)?
-   The same question for the attribute **Milestone Review** (if it is not `Input_MilestoneCCMAttr`) and
-   for our **Escalation** yes/no switch on Issues.
+   The same question for our **Escalation** yes/no switch on Issues (and what its real name is).
 6. **Mass.** Which attribute holds the mass of a part, and does the Engineering web service return it?
 7. **Dates.** In what format do these services return dates (for example `2026-03-05T10:15:00Z` or
    `3/5/2026 10:15:00 AM`)?

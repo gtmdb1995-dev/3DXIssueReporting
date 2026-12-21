@@ -153,7 +153,7 @@ describe('contexts and milestone reviews in the synthetic data', () => {
     }
   });
 
-  it('Issues carry PDR or CDR as Milestone Review, some none yet', () => {
+  it('Issues carry PDR or CDR as Input Milestone, some none yet', () => {
     const values = new Set(issues.map((o) => a(o, 'milestoneReview')));
     expect(values).toEqual(new Set(['PDR', 'CDR', null]));
   });

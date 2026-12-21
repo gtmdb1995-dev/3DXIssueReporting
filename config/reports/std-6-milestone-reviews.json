@@ -3,7 +3,7 @@
   "kind": "insight-widget/boards",
   "status": "active",
   "owner": "Standard report",
-  "description": "Readiness for the milestone reviews (classification attribute Milestone Review: PDR, CDR, and any other value it gets). The PDR and CDR tabs are examples: copy the report and add a tab per review.",
+  "description": "Readiness for the milestone reviews (classification attribute Input Milestone: PDR, CDR, and any other value it gets). The PDR and CDR tabs are examples: copy the report and add a tab per review.",
   "boards": [
     {
       "schemaVersion": 1,
@@ -12,7 +12,7 @@
       "filters": [
         {
           "field": "milestoneReview",
-          "label": "Milestone Review",
+          "label": "Input Milestone",
           "values": []
         },
         {

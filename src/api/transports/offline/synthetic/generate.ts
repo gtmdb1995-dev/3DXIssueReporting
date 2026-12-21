@@ -89,7 +89,7 @@ const CONTEXTS: readonly { name: string; title: string; contextType: string; wei
 
 /**
  * Adds the contexts, the context of every Change Action and Issue (an Issue resolved by a Change
- * Action shares its context), and the Issues' Milestone Review. Uses its own random sequence, so
+ * Action shares its context), and the Issues' Input Milestone (shown as such, internal name milestoneReview). Uses its own random sequence, so
  * everything generated before it stays exactly as it was.
  */
 
@@ -151,26 +151,23 @@ function addContextsAndMilestones(seed: number, today: number, span: number, use
 
 // ==============================================================================================
 // MODULE 5 · CLASSIFICATION (Engineering Main Issue)
-// The four classification attributes on Issues (src/api/platform-model.ts), on their own random
+// The classification attributes on Issues besides Input Milestone (MODULE 4) (src/api/platform-model.ts), on their own random
 // stream, so no other generated value changes. Invented values only (CLAUDE.md rule 5).
 // ==============================================================================================
 const CHANGE_CATEGORIES = [['Design', 5], ['Manufacturing', 3], ['Supplier', 2], ['Documentation', 1.5]] as const;
 const ISSUE_NATURES = [['Defect', 6], ['Improvement', 3], ['Question', 1.5], ['Request', 1]] as const;
-const INPUT_MILESTONES = [['PDR', 3], ['CDR', 4], ['TRR', 1.5], ['', 1]] as const;
 
 function addClassification(seed: number, objects: DataObject[]): void {
   const rng = new Random(seed * 6151 + 47);
   objects.forEach((o, i) => {
     if (o.concept !== 'Issue') return;
     const external = rng.chance(0.35);
-    const inputMilestone = rng.weighted(INPUT_MILESTONES);
     objects[i] = {
       ...o,
       attributes: {
         ...o.attributes,
         changeCategory: rng.weighted(CHANGE_CATEGORIES),
         externalInputId: external ? `EXT-${String(rng.int(1000, 99999)).padStart(5, '0')}` : null,
-        inputMilestone: inputMilestone || null,
         issueNature: rng.weighted(ISSUE_NATURES),
       },
     };

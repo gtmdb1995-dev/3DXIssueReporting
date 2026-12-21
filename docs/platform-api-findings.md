@@ -94,11 +94,12 @@ Saved boards that filter on the old names need the same change.
     To verify: the layout of the references in that block (built as a plain list), and **which service
     reads a context object** (name, title, type). `contextSearch` and `contextRead` in
     `config/platform-values.json` are placeholders (`TODO_VERIFY/context/...`) until that is known.
-11. **Milestone Review.** A classification attribute on Issues (PDR, CDR, more values may follow).
+11. **Input Milestone** (formerly *Milestone Review*). A classification attribute on Issues (PDR, CDR,
+    more values may follow). The owner confirmed (2026-12-21) that it is `Input_MilestoneCCMAttr` of
+    *Engineering Main Issue* (item 13); internal name `milestoneReview`, so saved reports keep working.
     Where the Issue read returns it is not documented: probably in `$fields=customerAttributes` or a
-    classification service. Until verified the model reads field `TODO_VERIFY:Milestone Review`
+    classification service. Until verified the model reads field `TODO_VERIFY:Input_MilestoneCCMAttr`
     (`config/platform-values.json`), which stays empty live; the reports on it then show "(empty)".
-    Possibly the same as *Input Milestone* (item 13): to confirm with the owner.
 12. **Escalation switch.** Our custom yes/no attribute on Issues that puts an Issue on the escalation
     list (the *Escalations* team report: switch on, not Closed, due date passed). Its real attribute
     name and where the Issue read returns it are not known: probably `$fields=customerAttributes`.
@@ -108,7 +109,8 @@ Saved boards that filter on the old names need the same change.
     attributes: `Change_CategoryCCMAttr`, `External_Input_IDCCMAttr`, `Input_MilestoneCCMAttr`,
     `Issue_NatureCCMAttr` (the platform adds `CCMAttr`). The widget shows them as *Change Category*,
     *External Input ID*, *Input Milestone* and *Issue Nature* (`classLabel` in
-    `src/api/platform-model.ts`), as text, because their values are not known yet. To verify: under which
+    `src/api/platform-model.ts`); Input Milestone is item 11, the other three are text, because their
+    values are not known yet. To verify: under which
     name the Issue read returns them (maybe with an extension prefix, maybe only with a `$fields` value
     such as `customerAttributes`). If a `$fields` value or a nested block is needed, that is a code
     change in the builders and mapping, not only a value in `config/platform-values.json`.

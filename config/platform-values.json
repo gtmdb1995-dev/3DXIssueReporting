@@ -64,9 +64,9 @@
   "attributes": {
     "_readMe": "The name under which the Issue or item read answer (see issueRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
     "Issue.milestoneReview": {
-      "_what": "Shown as \"Milestone Review\" (PDR, CDR, ...).",
-      "_howToCheck": "Look for this attribute in an issueRead answer. If it is not there, ask the admin which $fields value or service returns classification attributes.",
-      "field": "TODO_VERIFY:Milestone Review"
+      "_what": "Shown as \"Input Milestone\" (PDR, CDR, ...): the milestone review an Issue was raised for. Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr. (The widget used to call it Milestone Review.)",
+      "_howToCheck": "Look for Input_MilestoneCCMAttr in an issueRead answer of an Issue with that classification. If it is not there, ask the admin which $fields value or service returns classification attributes. The answer may show it with a prefix: copy it exactly.",
+      "field": "TODO_VERIFY:Input_MilestoneCCMAttr"
     },
     "Issue.escalated": {
       "_what": "Shown as \"Escalation\": our yes/no switch that puts an Issue on the escalation list.",
@@ -82,11 +82,6 @@
       "_what": "Shown as \"External Input ID\". Classification \"Engineering Main Issue\", attribute External_Input_IDCCMAttr.",
       "_howToCheck": "As Change Category, for External_Input_IDCCMAttr.",
       "field": "TODO_VERIFY:External_Input_IDCCMAttr"
-    },
-    "Issue.inputMilestone": {
-      "_what": "Shown as \"Input Milestone\". Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr.",
-      "_howToCheck": "As Change Category, for Input_MilestoneCCMAttr.",
-      "field": "TODO_VERIFY:Input_MilestoneCCMAttr"
     },
     "Issue.issueNature": {
       "_what": "Shown as \"Issue Nature\". Classification \"Engineering Main Issue\", attribute Issue_NatureCCMAttr.",

@@ -31,6 +31,7 @@ describe('security review package (M6 done-when)', () => {
       'config/app.json',
       'config/endpoints.json',
       'config/platform.json',
+      'config/platform-values.json',
       'package-lock.json',
       'tests/readonly/gateway-rules.test.ts',
     ]) {

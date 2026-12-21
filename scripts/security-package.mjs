@@ -20,6 +20,7 @@ const COPY = [
   'config/app.json',
   'config/endpoints.json',
   'config/platform.json',
+  'config/platform-values.json',
 ];
 
 /** Test titles (describe/it/test) of a test file, in order. @param {string} text */

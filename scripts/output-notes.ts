@@ -2,8 +2,8 @@
  * Notes in the output HTML (vite.config.ts uses this plugin for both pages). The built pages are
  * one file each, so a reader can find their way the build adds, as comments only:
  *   - a map at the top of each page: the sections of the page, the platform APIs the page may call
- *     (from config/endpoints.json and config/platform.json, with the source modules that use them),
- *     the 3DDashboard calls, the bundled libraries, and every source module with its header note;
+ *     (from config/endpoints.json, config/platform-values.json and config/platform.json, with the
+ *     source modules that use them), the 3DDashboard calls, the bundled libraries, and every source module with its header note;
  *   - SECTION comments around the parts of the page;
  *   - a "MODULE src/…" marker where each source module's code starts in the script.
  * Nothing here changes what runs. scripts/check-dist.mjs checks that the notes are there.
@@ -48,9 +48,11 @@ export function purposeOf(file: string): string {
 // =================================================================================================
 // MODULE 2 · PLATFORM APIS
 // What: the list of platform APIs the page may call, as comment lines: every endpoint of
-//       config/endpoints.json (the gateway allows no other), the concept it serves, the source
+//       config/endpoints.json (the gateway allows no other) with its path from
+//       config/platform-values.json, the concept it serves, the source
 //       modules that name it, and the 3DDashboard and platform-module calls found in the code.
-// Uses: config/endpoints.json, config/platform.json, config/app.json, src/api/platform-model.ts.
+// Uses: config/endpoints.json, config/platform-values.json, config/platform.json, config/app.json,
+//       src/api/platform-model.ts.
 // Used by: MODULE 3.
 // =================================================================================================
 
@@ -77,8 +79,11 @@ function endpointUses(): Map<string, string> {
 
 /** The PLATFORM APIS block of the map. `sources` holds each bundled source module's code. */
 export function apiNotes(sources: ReadonlyMap<string, string>): string[] {
-  const endpoints = (readJson('config/endpoints.json') as { endpoints: Record<string, Endpoint> }).endpoints;
-  const platform = readJson('config/platform.json') as { wafdataModule: string; services: Record<string, string> };
+  const values = readJson('config/platform-values.json') as { spaceUrl: { value: string }; endpoints: Record<string, { path: string }> };
+  const endpoints = Object.fromEntries(
+    Object.entries((readJson('config/endpoints.json') as { endpoints: Record<string, Omit<Endpoint, 'path'>> }).endpoints).map(([key, ep]) => [key, { ...ep, path: values.endpoints[key]?.path ?? '(no path in config/platform-values.json)' }]),
+  ) as Record<string, Endpoint>;
+  const platform = { ...(readJson('config/platform.json') as { wafdataModule: string }), services: { '3dspace': values.spaceUrl.value } };
   const app = readJson('config/app.json') as { liveTransportEnabled: boolean };
   const uses = endpointUses();
   const users = (re: RegExp) => [...sources].filter(([, code]) => re.test(code)).map(([rel]) => rel).sort();
@@ -98,7 +103,8 @@ export function apiNotes(sources: ReadonlyMap<string, string>): string[] {
     `  PLATFORM APIS this page may call (${Object.keys(endpoints).length} endpoints, config/endpoints.json)`,
     '  Every call goes through the read-only gateway (src/api/gateway/), which allows only these',
     '  endpoints and no PUT, PATCH or DELETE (CLAUDE.md rules 1, 2 and 6). Paths are relative to the',
-    `  service URL in config/platform.json (${services}). "TODO_VERIFY/" = not yet checked on our platform.`,
+    `  service URL (${services}). The address and the paths come from config/platform-values.json;`,
+    '  "TODO_VERIFY" = not yet checked on our platform.',
     `  Live calls are ${app.liveTransportEnabled ? 'ON' : 'OFF'} (liveTransportEnabled in config/app.json)${app.liveTransportEnabled ? '' : ': the page answers every request from the built-in synthetic data'}.`,
     `      ${'endpoint'.padEnd(20)} ${'method'.padEnd(5)} ${'service'.padEnd(8)} path / what it is for`,
     ...rows.flat(),

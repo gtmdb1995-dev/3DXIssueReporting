@@ -19,7 +19,8 @@ import {
 //    2. CALENDAR AND WORD LISTS
 //    3. ESCALATIONS
 //    4. CONTEXTS AND MILESTONES
-//    5. THE GENERATOR
+//    5. CLASSIFICATION (Engineering Main Issue)
+//    6. THE GENERATOR
 // ==============================================================================================
 
 // ==============================================================================================
@@ -149,7 +150,35 @@ function addContextsAndMilestones(seed: number, today: number, span: number, use
 }
 
 // ==============================================================================================
-// MODULE 5 · THE GENERATOR
+// MODULE 5 · CLASSIFICATION (Engineering Main Issue)
+// The four classification attributes on Issues (src/api/platform-model.ts), on their own random
+// stream, so no other generated value changes. Invented values only (CLAUDE.md rule 5).
+// ==============================================================================================
+const CHANGE_CATEGORIES = [['Design', 5], ['Manufacturing', 3], ['Supplier', 2], ['Documentation', 1.5]] as const;
+const ISSUE_NATURES = [['Defect', 6], ['Improvement', 3], ['Question', 1.5], ['Request', 1]] as const;
+const INPUT_MILESTONES = [['PDR', 3], ['CDR', 4], ['TRR', 1.5], ['', 1]] as const;
+
+function addClassification(seed: number, objects: DataObject[]): void {
+  const rng = new Random(seed * 6151 + 47);
+  objects.forEach((o, i) => {
+    if (o.concept !== 'Issue') return;
+    const external = rng.chance(0.35);
+    const inputMilestone = rng.weighted(INPUT_MILESTONES);
+    objects[i] = {
+      ...o,
+      attributes: {
+        ...o.attributes,
+        changeCategory: rng.weighted(CHANGE_CATEGORIES),
+        externalInputId: external ? `EXT-${String(rng.int(1000, 99999)).padStart(5, '0')}` : null,
+        inputMilestone: inputMilestone || null,
+        issueNature: rng.weighted(ISSUE_NATURES),
+      },
+    };
+  });
+}
+
+// ==============================================================================================
+// MODULE 6 · THE GENERATOR
 // Builds the whole data set from a seed in four steps (marked STEP below). The same seed and
 // date always give the same data.
 // ==============================================================================================
@@ -326,8 +355,10 @@ export function generateDataSet(options: GenerateOptions): DataSet {
     if (resolver) links.push({ from: id, relationship: 'resolvedBy', to: resolver.id });
   }
 
-  // STEP 4 · Contexts with their milestones, and the Escalation switch (own random streams).
+  // STEP 4 · Contexts with their milestones, the Escalation switch and the classification
+  // attributes (own random streams).
   addContextsAndMilestones(seed, today, span, usedIds, objects, links);
   addEscalations(seed, today, objects);
+  addClassification(seed, objects);
   return { seed, asOf: options.asOf, schema: SCHEMA, objects, links };
 }

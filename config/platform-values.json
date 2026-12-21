@@ -1,0 +1,102 @@
+{
+  "schemaVersion": 1,
+  "_readMe": [
+    "VALUES TO VERIFY ON OUR 3DEXPERIENCE PLATFORM. Every platform-specific value the widget needs is in this one file.",
+    "Edit only the text after \"value\", \"path\" or \"field\". Leave the names in front of the colons and the lines that start with an underscore (they are notes) as they are.",
+    "TODO_VERIFY means: not yet checked on our platform. When a value is checked, delete the TODO_VERIFY/ or TODO_VERIFY: in front of it. If the platform uses a different path or name, type that instead.",
+    "The lock: the widget will not connect to the platform while the 3DSpace address or any path still contains TODO_VERIFY, and while \"liveTransportEnabled\" in config/app.json is false. An attribute that still has TODO_VERIFY does not block anything: it simply stays empty in live reports.",
+    "Everything the widget asks the platform is a read (GET). Which calls are allowed and how is fixed in config/endpoints.json, which you do not need to change.",
+    "After editing: run npm test and npm run build. A mistake in this file (missing comma, unknown name) stops the tests with a message that names the line.",
+    "The checks per value are explained in docs/platform-admin-brief.md (for the platform admin) and below in each _howToCheck note."
+  ],
+
+  "spaceUrl": {
+    "_what": "The 3DSpace service address of our platform. Every call below is sent to this address + the path.",
+    "_example": "https://yourcompany-3dspace.example/3dspace",
+    "_howToCheck": "Ask the platform admin, or open 3DSpace in the browser and copy the address up to and including /3dspace. Must start with https:// and contain no ? or #.",
+    "value": "TODO_VERIFY"
+  },
+
+  "endpoints": {
+    "_readMe": "Paths are relative to the 3DSpace address above: do not put the address in front. {id} stays as it is; the widget fills it in.",
+    "issueSearch": {
+      "_what": "Find Issues by search text (returns references, not the Issues themselves).",
+      "_howToCheck": "Signed in to 3DEXPERIENCE, open in the same browser: <3DSpace address>/resources/v1/modeler/dsiss/issue/search?$searchStr=<name of an Issue you know>&$top=5 . Text that starts with { and lists your Issue: the path is right. 404: ask the admin for the right path on our release. A security context error is fine: it means the path exists (the widget sends that header itself).",
+      "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/search"
+    },
+    "issueRead": {
+      "_what": "Read one Issue with its attributes.",
+      "_howToCheck": "Take an \"identifier\" from the issueSearch answer and open <3DSpace address>/resources/v1/modeler/dsiss/issue/<identifier> . You should see one Issue with name, title, state and dates.",
+      "path": "TODO_VERIFY/resources/v1/modeler/dsiss/issue/{id}"
+    },
+    "changeActionSearch": {
+      "_what": "Find Change Actions by search text.",
+      "_howToCheck": "Open <3DSpace address>/resources/v1/modeler/dslc/changeaction/search?$searchStr=<name of a Change Action>&$top=5 . Same outcomes as issueSearch.",
+      "path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/search"
+    },
+    "changeActionRead": {
+      "_what": "Read one Change Action.",
+      "_howToCheck": "Take an \"identifier\" from the changeActionSearch answer and open <3DSpace address>/resources/v1/modeler/dslc/changeaction/<identifier> .",
+      "path": "TODO_VERIFY/resources/v1/modeler/dslc/changeaction/{id}"
+    },
+    "engItemSearch": {
+      "_what": "Find engineering items (parts, documents) by search text.",
+      "_howToCheck": "Open <3DSpace address>/resources/v1/modeler/dseng/dseng:EngItem/search?$searchStr=<name of a part>&$top=5 . The answer lists the items themselves under \"member\".",
+      "path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/search"
+    },
+    "engItemRead": {
+      "_what": "Read one engineering item.",
+      "_howToCheck": "Take an \"id\" from the engItemSearch answer and open <3DSpace address>/resources/v1/modeler/dseng/dseng:EngItem/<id> .",
+      "path": "TODO_VERIFY/resources/v1/modeler/dseng/dseng:EngItem/{id}"
+    },
+    "contextSearch": {
+      "_what": "Find context objects (DSKSystem, Design Space Reference, Manufacturing Space Reference). PLACEHOLDER: which service does this is not known yet.",
+      "_howToCheck": "Ask the platform admin which read-only (GET) web service searches these objects, and put its path here. Leave TODO_VERIFY until you know it.",
+      "path": "TODO_VERIFY/context/search"
+    },
+    "contextRead": {
+      "_what": "Read one context object (name, title, type). PLACEHOLDER, as contextSearch.",
+      "_howToCheck": "Ask the platform admin which read-only (GET) web service reads one of these objects by id, and put its path here with {id} where the id goes.",
+      "path": "TODO_VERIFY/context/{id}"
+    }
+  },
+
+  "attributes": {
+    "_readMe": "The name under which the Issue or item read answer (see issueRead and engItemRead) shows each attribute. Type the name exactly as it appears in that answer, before the colon.",
+    "Issue.milestoneReview": {
+      "_what": "Shown as \"Milestone Review\" (PDR, CDR, ...).",
+      "_howToCheck": "Look for this attribute in an issueRead answer. If it is not there, ask the admin which $fields value or service returns classification attributes.",
+      "field": "TODO_VERIFY:Milestone Review"
+    },
+    "Issue.escalated": {
+      "_what": "Shown as \"Escalation\": our yes/no switch that puts an Issue on the escalation list.",
+      "_howToCheck": "Ask the admin for the real attribute name, then look for it in an issueRead answer.",
+      "field": "TODO_VERIFY:Escalation"
+    },
+    "Issue.changeCategory": {
+      "_what": "Shown as \"Change Category\". Classification \"Engineering Main Issue\", attribute Change_CategoryCCMAttr.",
+      "_howToCheck": "Look for Change_CategoryCCMAttr in an issueRead answer of an Issue with that classification. The answer may show it with a prefix (for example extension name + dot): copy it exactly.",
+      "field": "TODO_VERIFY:Change_CategoryCCMAttr"
+    },
+    "Issue.externalInputId": {
+      "_what": "Shown as \"External Input ID\". Classification \"Engineering Main Issue\", attribute External_Input_IDCCMAttr.",
+      "_howToCheck": "As Change Category, for External_Input_IDCCMAttr.",
+      "field": "TODO_VERIFY:External_Input_IDCCMAttr"
+    },
+    "Issue.inputMilestone": {
+      "_what": "Shown as \"Input Milestone\". Classification \"Engineering Main Issue\", attribute Input_MilestoneCCMAttr.",
+      "_howToCheck": "As Change Category, for Input_MilestoneCCMAttr.",
+      "field": "TODO_VERIFY:Input_MilestoneCCMAttr"
+    },
+    "Issue.issueNature": {
+      "_what": "Shown as \"Issue Nature\". Classification \"Engineering Main Issue\", attribute Issue_NatureCCMAttr.",
+      "_howToCheck": "As Change Category, for Issue_NatureCCMAttr.",
+      "field": "TODO_VERIFY:Issue_NatureCCMAttr"
+    },
+    "Item.mass": {
+      "_what": "Shown as \"Mass (kg)\" on items.",
+      "_howToCheck": "Ask the admin which attribute holds the mass of a part, then look for it in an engItemRead answer.",
+      "field": "TODO_VERIFY:mass"
+    }
+  }
+}

@@ -18,8 +18,10 @@ All settings are files in `config/`, read at build time. They are checked when t
 | `app.json` | `liveTransportEnabled` | `false` | Master switch for the live connection. While `false`, the widget only shows synthetic data. |
 | `app.json` | `pageSize`, `maxRowsPerRefresh` | 100, 5000 | Search page size and the cap per dataset refresh. Every object found is read with its own call. |
 | `app.json` | `readConcurrency` | 6 | Platform calls in flight at once, per refresh. |
-| `endpoints.json` | `endpoints.*.path` | `TODO_VERIFY/resources/v1/modeler/...` | The six read-only GET calls (search and read for Issue, Change Action, Engineering Item), documented for R2026x. Remove the `TODO_VERIFY/` prefix once verified. |
-| `platform.json` | `services` | `TODO_VERIFY` | Base URL of `3dspace`, `https` only. |
+| `platform-values.json` | `spaceUrl.value` | `TODO_VERIFY` | Base URL of 3DSpace, `https` only. |
+| `platform-values.json` | `endpoints.*.path` | `TODO_VERIFY/resources/v1/modeler/...` | Paths of the read-only GET calls (search and read for Issue, Change Action, Engineering Item, context), documented for R2026x. Remove the `TODO_VERIFY/` prefix once verified. |
+| `platform-values.json` | `attributes.*.field` | `TODO_VERIFY:<name>` | Platform names of custom and classification attributes (Milestone Review, Escalation, the four *Engineering Main Issue* attributes, mass). Not a lock: an unverified one stays empty live. |
+| `endpoints.json` | `endpoints.*` | GET on `3dspace` | Which calls the gateway allows and how (method, service). No need to change. |
 | `platform.json` | `wafdataModule` | `DS/WAFData/WAFData` | Module name of the platform's request library. |
 | `platform.json` | `requestTimeoutMs` | 30000 | Timeout per platform call. |
 | `platform.json` | `preferences.maxBytes` | 100000 | Maximum size of the widget's saved settings. |
@@ -27,10 +29,10 @@ All settings are files in `config/`, read at build time. They are checked when t
 The live connection is locked until **both** are true:
 
 1. `liveTransportEnabled` is `true`,
-2. no endpoint path and no service URL contains `TODO_VERIFY`, and
+2. neither the 3DSpace address nor any endpoint path in `platform-values.json` contains `TODO_VERIFY`, and
 3. the widget preference `securityContext` holds the user's `Role.Organization.CollabSpace` (sent as the `SecurityContext` header).
 
-While locked, `widget.html` shows the synthetic data with a banner that says why. Verifying the paths and URLs is the job of the platform spike (`PLAN.md`); do not guess them.
+While locked, `widget.html` shows the synthetic data with a banner that says why. Verifying the paths and URLs is the job of the platform spike (`PLAN.md`); do not guess them. Each entry in `platform-values.json` says what it is and how to check it; `docs/platform-admin-brief.md` is the version for the platform admin.
 
 ## Hosting `widget.html` (on-premise)
 
